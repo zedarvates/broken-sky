@@ -1,4 +1,5 @@
 #include "BSHeroWay.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSAIPlayerData.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
@@ -48,6 +49,7 @@ namespace
 
 bool UBSHeroWaySubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return Super::ShouldCreateSubsystem(Outer) && World && World->IsGameWorld();
 }

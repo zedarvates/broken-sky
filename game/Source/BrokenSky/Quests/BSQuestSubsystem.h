@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Net/BSOdycerIsolation.h"
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -332,6 +333,11 @@ class BROKENSKY_API UBSQuestSession : public UGameInstanceSubsystem, public IBSS
 	GENERATED_BODY()
 
 public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override
+	{
+		return !BSIsOdycerClient() && Super::ShouldCreateSubsystem(Outer);
+	}
+
 	TMap<FName, FBSQuestProgress> Progress;
 	/** Active and ready quests in the order they were accepted: the log's and the tracker's order. */
 	TArray<FName> AcceptOrder;

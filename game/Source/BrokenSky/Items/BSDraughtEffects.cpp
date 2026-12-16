@@ -1,4 +1,5 @@
 #include "BSDraughtEffects.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSHeroPawn.h"
 #include "BSItemSettings.h"
 #include "BSNet.h"
@@ -68,6 +69,7 @@ UBSDraughtEffects* UBSDraughtEffects::Get(const UObject* WorldContext)
 
 bool UBSDraughtEffects::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

@@ -1,4 +1,5 @@
 #include "BSRuneSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSRuneCheats.h"
 #include "BSRuneSettings.h"
 #include "BSAudioSubsystem.h"
@@ -152,6 +153,7 @@ UBSRuneSubsystem* UBSRuneSubsystem::Get(const UObject* WorldContext)
 
 bool UBSRuneSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

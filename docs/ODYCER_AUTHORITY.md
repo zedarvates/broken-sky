@@ -10,9 +10,9 @@ server build supplied separately. The public fork alone cannot run that server.
 | Area | Zig profile today | Remaining work before switching the game |
 | --- | --- | --- |
 | Identity and admission | LoginServer authenticates. GameServer checks the manifest, account and selected character. | Map the full character creator to UO catalog IDs. |
-| World and collisions | UO test world `vates_carte` with optional [Dawnglade capsule grid](ODYCER_ZONE.md) enforced by Zig | Integrate L_Zone rendering, multi-level surfaces, dynamic obstacles and full map coverage. |
+| World and collisions | UO test world `vates_carte` with optional [Dawnglade capsule grid](ODYCER_ZONE.md) enforced by Zig | Verify rendered L_Zone play, then extend the single-layer grid to dynamic obstacles and full map coverage. |
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
-| Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Add interpolation, animation and equipment. |
+| Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |
 | Loot, inventory and economy | The welcome quest grants two item types and currency. Direct client writes are disabled. | Resolve ownership, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
@@ -58,7 +58,7 @@ For example, after entering, send one request at a time and increase the sequenc
 {"ask":5,"session":"<opaque handle>","sequence":1,"dx":1,"dz":0}
 ```
 
-Each axis is an integer from −1 to 1. Send zeroes when idle to read updates.
+Each axis is an integer from âˆ’1 to 1. Send zeroes when idle to read updates.
 Zig caps each step at 100 ms and normalizes diagonal input. Replace the peer
 set on a newer generation. Reconcile the local display to the acknowledged
 position even when blocked. Never send speed, elapsed time or coordinates.

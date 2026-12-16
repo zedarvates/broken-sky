@@ -1,0 +1,156 @@
+#include "BSOdycerZone.h"
+#include "BSOdycerIsolation.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "HAL/FileManager.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Subsystems/WorldSubsystem.h"
+
+namespace
+{
+	bool LocalAuthority(const USubsystem* System)
+	{
+		static const TSet<FName> Names = {
+			TEXT("BSSaveSubsystem"), TEXT("BSHeroWaySubsystem"), TEXT("BSNetRealm"),
+			TEXT("BSNetAccount"), TEXT("BSNetCombatSubsystem"), TEXT("BSCombatSubsystem"),
+			TEXT("BSQuestSession"), TEXT("BSQuestSubsystem"), TEXT("BSNpcSubsystem"),
+			TEXT("BSCreatureSubsystem"), TEXT("BSAIPlayerSubsystem"), TEXT("BSItemSubsystem"),
+			TEXT("BSDemonSubsystem"), TEXT("BSPartySubsystem"), TEXT("BSRuneSubsystem"),
+			TEXT("BSReturnSubsystem"), TEXT("BSTravelSubsystem"), TEXT("BSStableSubsystem")
+		};
+		return Names.Contains(System->GetClass()->GetFName());
+	}
+}
+
+bool FBSOdycerZone::Start(UWorld* World, int32 Direction, bool bWelcome)
+{
+	if (!BSIsOdycerClient() || !World || !World->GetGameInstance()) return false;
+	for (const USubsystem* S : World->GetSubsystemArrayCopy<UWorldSubsystem>())
+		if (LocalAuthority(S)) return false;
+	for (const USubsystem* S : World->GetGameInstance()->GetSubsystemArrayCopy<UGameInstanceSubsystem>())
+		if (LocalAuthority(S)) return false;
+	const FString Package = World->GetOutermost()->GetName();
+	bLoaded = Package == TEXT("/Game/BrokenSky/Maps/L_Zone");
+	if (!bLoaded && Package != TEXT("/Engine/Maps/Entry")) return false;
+	UE_LOG(LogTemp, Display, TEXT("SkyClient isolated map=%s"), *Package);
+	if (!bLoaded || Direction != 1 || !bWelcome) return true;
+
+	FString Path, Steps;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerRoute="), Path) ||
+		IFileManager::Get().FileSize(*Path) > 4096 || !FFileHelper::LoadFileToString(Steps, *Path)) return false;
+	Steps.TrimStartAndEndInline();
+	if (Steps.IsEmpty()) return false;
+	FIntPoint Cell(0, 0);
+	for (TCHAR Step : Steps)
+	{
+		switch (Step)
+		{
+		case 'E': ++Cell.X; break;
+		case 'W': --Cell.X; break;
+		case 'S': ++Cell.Y; break;
+		case 'N': --Cell.Y; break;
+		default: return false;
+		}
+		Route.Add(Cell);
+	}
+	return true;
+}
+
+FVector FBSOdycerZone::Project(FVector Relative) const
+{
+	if (!bLoaded) return Relative;
+	return FVector(-153125. + Relative.Y, 56750. + Relative.X, 924. + Relative.Z);
+}
+
+bool FBSOdycerZone::Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTalk)
+{
+	const FIntPoint Here(FMath::FloorToInt(Confirmed.Y / 50. + .5), FMath::FloorToInt(Confirmed.X / 50. + .5));
+	while (Route.IsValidIndex(Cursor) && Route[Cursor] == Here) ++Cursor;
+	if (Cursor == Route.Num())
+	{
+		bTalk = true;
+		UE_LOG(LogTemp, Display, TEXT("SkyClient completed path steps=%d feet=%s"), Cursor, *Project(Confirmed).ToString());
+		return true;
+	}
+	const FIntPoint Delta = Route[Cursor] - Here;
+	if (FMath::Abs(Delta.X) + FMath::Abs(Delta.Y) != 1) return false;
+	X = Delta.X;
+	Z = Delta.Y;
+	return true;
+}
+
+// Presentation only. These actors have no controller, gameplay components,
+// collision or replicated transform. All peers use the pilot human body.
+bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime)
+{
+	if (!Body.IsValid())
+	{
+		Body.Reset(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/BrokenSky/Characters/HumanM/SK_HumanM.SK_HumanM")));
+		Idle.Reset(LoadObject<UAnimSequence>(nullptr, TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Idle.A_Hero_Idle")));
+		Walk.Reset(LoadObject<UAnimSequence>(nullptr, TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Run.A_Hero_Run")));
+		if (!Body.IsValid() || !Idle.IsValid() || !Walk.IsValid()) return false;
+	}
+	for (auto It = Views.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsEmpty() && !Peers.Contains(It.Key()))
+		{
+			if (It.Value().Model.IsValid()) It.Value().Model->Destroy();
+			It.RemoveCurrent();
+		}
+	}
+	auto Place = [&](const FString& Id, const FVector& Relative)
+	{
+		FView& View = Views.FindOrAdd(Id);
+		const FVector Goal = Project(Relative);
+		ASkeletalMeshActor* Model = View.Model.Get();
+		if (!Model)
+		{
+			Model = World->SpawnActor<ASkeletalMeshActor>(Goal, FRotator::ZeroRotator);
+			if (!Model) return false;
+			View.Model = Model;
+			Model->SetActorEnableCollision(false);
+			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Mesh->SetSkeletalMesh(Body.Get());
+			Mesh->PlayAnimation(Idle.Get(), true);
+			UE_LOG(LogTemp, Display, TEXT("SkyClient human view local=%d collision=%d"), Id.IsEmpty(), Model->GetActorEnableCollision());
+		}
+		const FVector Old = Model->GetActorLocation();
+		const FVector NextLocation = Id.IsEmpty() || FVector::DistSquared(Old, Goal) > 40000.
+			? Goal : FMath::VInterpTo(Old, Goal, DeltaTime, 12.f);
+		const FVector Delta = NextLocation - Old;
+		if (Delta.SizeSquared2D() > 1.)
+		{
+			View.LastMove = World->GetTimeSeconds();
+			Model->SetActorRotation(FRotator(0., Delta.Rotation().Yaw - 90., 0.));
+		}
+		Model->SetActorLocation(NextLocation);
+		const bool bMoving = World->GetTimeSeconds() - View.LastMove < .16;
+		if (View.bWalking != bMoving)
+		{
+			View.bWalking = bMoving;
+			Model->GetSkeletalMeshComponent()->PlayAnimation(bMoving ? Walk.Get() : Idle.Get(), true);
+		}
+		return true;
+	};
+	if (!Place(FString(), Display)) return false;
+	for (const auto& Pair : Peers)
+		if (!Place(Pair.Key, Pair.Value)) return false;
+	return true;
+}
+
+void FBSOdycerZone::ClearView()
+{
+	for (auto& Pair : Views)
+		if (Pair.Value.Model.IsValid()) Pair.Value.Model->Destroy();
+	Views.Reset();
+	Idle.Reset();
+	Walk.Reset();
+	Body.Reset();
+}

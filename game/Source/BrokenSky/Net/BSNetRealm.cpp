@@ -1,4 +1,5 @@
 #include "BSNetRealm.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "BSAIPlayerData.h"
 #include "BSAIPlayerSettings.h"
@@ -91,6 +92,7 @@ UBSNetRealm* UBSNetRealm::Get(const UObject* WorldContext)
 
 bool UBSNetRealm::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	// (The switch with no file after it counts too: such a server lets nobody in, and never takes players without a record.)
 	return Super::ShouldCreateSubsystem(Outer) && World && World->IsGameWorld() && IsRunningDedicatedServer() && FCString::Stristr(FCommandLine::Get(), TEXT("-BSRealmFile"));

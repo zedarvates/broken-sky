@@ -36,12 +36,13 @@ void ABSOdycerMode::BeginPlay()
 	Super::BeginPlay();
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	Started = FPlatformTime::Seconds();
-	if (GetNetMode() != NM_Standalone || !GetWorld()->GetMapName().EndsWith(TEXT("Entry"))) return Fail();
+	if (GetNetMode() != NM_Standalone) return Fail();
 	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerProbe="), TestDirection);
 	bWelcome = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWelcome"));
 	Hero = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_HERO"));
 	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
 	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
+	if (!Zone.Start(GetWorld(), TestDirection, bWelcome)) return Fail();
 	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
 	Enter();
 #else
@@ -143,7 +144,7 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 		if (!Reply.Body->TryGetArrayField(TEXT("point"), Point) || Point->Num() != 2 ||
 			!(*Point)[0]->TryGetNumber(X) || !(*Point)[1]->TryGetNumber(Z) ||
 			!FMath::IsFinite(X) || !FMath::IsFinite(Z)) return Fail();
-		QuestPoint = FVector(Z, X, 0) * 100.;
+		QuestPoint = FVector(Z, X, Zone.bLoaded && QuestPhase == TEXT("active") ? 2.77 : 0.) * 100.;
 	}
 	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
 		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),
@@ -168,6 +169,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
 	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
+	if (!TestDirection && Zone.bLoaded) Z = -Z;
 	if (bWelcome)
 	{
 		const FVector Delta = QuestPoint - Confirmed;
@@ -181,7 +183,11 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		else if (TestDirection == 1)
 		{
 			X = Z = 0;
-			if (bSawPeer && (bOffered || bActive))
+			if (bSawPeer && bActive && Zone.bLoaded)
+			{
+				if (!Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
+			}
+			else if (bSawPeer && (bOffered || bActive))
 			{
 				X = FMath::Abs(Delta.Y) > 30 ? FMath::Sign(Delta.Y) : 0;
 				Z = FMath::Abs(Delta.X) > 30 ? FMath::Sign(Delta.X) : 0;
@@ -213,6 +219,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	}
 	const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
 	Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
+	if (Zone.bLoaded && !Zone.UpdateView(GetWorld(), Display, Peers, DeltaSeconds)) return Fail();
 	RenderPlayers();
 }
 
@@ -227,9 +234,13 @@ void ABSOdycerMode::RenderPlayers()
 		if (!Camera.IsValid()) return Fail();
 		PC->SetViewTarget(Camera.Get());
 	}
-	Camera->SetActorLocationAndRotation(Display + FVector(-800, 0, 900), FRotator(-45, 0, 0));
+	const FVector Feet = Zone.Project(Display);
+	if (Zone.bLoaded)
+		Camera->SetActorLocationAndRotation(Feet + FVector(0, 550, 630), FRotator(-45, -90, 0));
+	else
+		Camera->SetActorLocationAndRotation(Feet + FVector(-800, 0, 900), FRotator(-45, 0, 0));
 	const FVector Origin(Display.X - FMath::Fmod(Display.X, 100.), Display.Y - FMath::Fmod(Display.Y, 100.), Display.Z);
-	for (int I = -15; I <= 15; ++I)
+	for (int I = -15; !Zone.bLoaded && I <= 15; ++I)
 	{
 		DrawDebugLine(World, Origin + FVector(I*100,-1500,0), Origin + FVector(I*100,1500,0), FColor::Silver);
 		DrawDebugLine(World, Origin + FVector(-1500,I*100,0), Origin + FVector(1500,I*100,0), FColor::Silver);
@@ -237,16 +248,17 @@ void ABSOdycerMode::RenderPlayers()
 	const FVector Lift(0,0,85);
 	if (bWelcome && (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active")))
 	{
-		const FVector Offset = QuestPoint - Display;
-		DrawDebugDirectionalArrow(World, Display + Lift, Display + Lift + Offset.GetClampedToMaxSize(350.),
+		const FVector Offset = Zone.Project(QuestPoint) - Feet;
+		DrawDebugDirectionalArrow(World, Feet + Lift, Feet + Lift + Offset.GetClampedToMaxSize(350.),
 			30.f, FColor::Yellow, false, -1, 0, 4.f);
-		DrawDebugCapsule(World, QuestPoint + Lift, 85, 32, FQuat::Identity, FColor::Yellow, false, -1, 0, 3);
+		DrawDebugCapsule(World, Zone.Project(QuestPoint) + Lift, 85, 32, FQuat::Identity, FColor::Yellow, false, -1, 0, 3);
 		GEngine->AddOnScreenDebugMessage(710002, 1.f, FColor::Yellow, FString::Printf(TEXT("E | %s | %.1f m"),
 			QuestPhase == TEXT("offered") ? TEXT("Hegga") : TEXT("Maera"), Offset.Size2D() / 100.));
 	}
-	DrawDebugCapsule(World, Display + Lift, 85, 32, FQuat::Identity, FColor::Cyan, false, -1, 0, 3);
+	if (Zone.bLoaded) return;
+	DrawDebugCapsule(World, Feet + Lift, 85, 32, FQuat::Identity, FColor::Cyan, false, -1, 0, 3);
 	for (const auto& Pair : Peers)
-		DrawDebugCapsule(World, Pair.Value + Lift, 85, 32, FQuat::Identity, FColor::Orange, false, -1, 0, 3);
+		DrawDebugCapsule(World, Zone.Project(Pair.Value) + Lift, 85, 32, FQuat::Identity, FColor::Orange, false, -1, 0, 3);
 }
 
 void ABSOdycerMode::Fail()
@@ -257,6 +269,7 @@ void ABSOdycerMode::Fail()
 
 void ABSOdycerMode::Finish()
 {
+	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())
 	{

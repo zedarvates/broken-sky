@@ -1,4 +1,5 @@
 #include "BSAIPlayerSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSAnimCost.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -74,6 +75,7 @@ UBSAIPlayerSubsystem* UBSAIPlayerSubsystem::Get(const UObject* WorldContext)
 
 bool UBSAIPlayerSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

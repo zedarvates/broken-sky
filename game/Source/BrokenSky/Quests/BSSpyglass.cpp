@@ -1,4 +1,5 @@
 #include "BSSpyglass.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
 #include "BSLoadingSubsystem.h"
@@ -27,6 +28,7 @@ UBSSpyglassSubsystem* UBSSpyglassSubsystem::Get(const UObject* WorldContext)
 
 bool UBSSpyglassSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

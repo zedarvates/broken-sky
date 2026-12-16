@@ -1,4 +1,5 @@
 #include "BSPartySubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSAIPlayerSettings.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
@@ -286,6 +287,7 @@ UBSPartySubsystem* UBSPartySubsystem::Get(const UObject* WorldContext)
 
 bool UBSPartySubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

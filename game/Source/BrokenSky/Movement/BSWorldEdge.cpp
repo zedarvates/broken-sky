@@ -1,4 +1,5 @@
 #include "BSWorldEdge.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSGlideComponent.h"
 #include "BSUISettings.h"
 #include "BSUISubsystem.h"
@@ -21,6 +22,7 @@ UBSWorldEdgeSubsystem* UBSWorldEdgeSubsystem::Get(const UObject* WorldContext)
 
 bool UBSWorldEdgeSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

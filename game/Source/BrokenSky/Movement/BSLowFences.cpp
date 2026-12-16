@@ -1,4 +1,5 @@
 #include "BSLowFences.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -47,6 +48,7 @@ UBSFenceSubsystem* UBSFenceSubsystem::Get(const UObject* WorldContext)
 
 bool UBSFenceSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

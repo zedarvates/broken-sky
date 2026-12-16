@@ -1,4 +1,5 @@
 #include "BSCreatureSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
 #include "BSCombatSubsystem.h"
@@ -29,6 +30,7 @@ UBSCreatureSubsystem* UBSCreatureSubsystem::Get(const UObject* WorldContext)
 
 bool UBSCreatureSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

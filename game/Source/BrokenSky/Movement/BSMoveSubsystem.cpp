@@ -1,4 +1,5 @@
 #include "BSMoveSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSHeroCharacter.h"
 #include "BSCameraCheats.h"
 #include "BSMoveCheats.h"
@@ -20,6 +21,7 @@ UBSMoveSubsystem* UBSMoveSubsystem::Get(const UObject* WorldContext)
 
 bool UBSMoveSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

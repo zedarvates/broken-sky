@@ -1,4 +1,5 @@
 #include "BSStableSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "BSGameSettings.h"
 #include "BSMountTypes.h"
@@ -27,6 +28,7 @@ UBSStableSubsystem* UBSStableSubsystem::Get(const UObject* WorldContext)
 
 bool UBSStableSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

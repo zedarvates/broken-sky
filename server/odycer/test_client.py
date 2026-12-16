@@ -48,3 +48,19 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(client.main(), 0)
         self.assertEqual(self.api.call_args_list[2].kwargs, {"name": "Lunoria"})
         self.assertEqual(self.start.call_args.kwargs["env"]["BS_UO_TEST_HERO"], "42")
+
+    def test_zone_launch_and_loading_lease(self):
+        self.api.side_effect = [{"session": "opaque-handle"}, {"heroes": [{"name": "Lunoria", "id": "42"}]},
+                                {"heroes": []}, OSError("selected"), {}]
+        with patch("sys.argv", self.args + ["--zone", "--welcome"]), patch("subprocess.Popen") as start:
+            game = start.return_value.__enter__.return_value
+            game.wait.side_effect = [client.subprocess.TimeoutExpired("ue", 15),
+                                     client.subprocess.TimeoutExpired("ue", 15), 0]
+            self.assertEqual(client.main(), 0)
+        command = start.call_args.args[0]
+        self.assertIn("/Game/BrokenSky/Maps/L_Zone?game=/Script/BrokenSky.BSOdycerMode", command)
+        self.assertIn("-BSOdycerWelcome", command)
+        self.assertNotIn("opaque-handle", str(command))
+        self.assertEqual([x.args[0] for x in self.api.call_args_list],
+                         ["login", "heroes", "heroes", "heroes", "logout"])
+        self.start.assert_not_called()

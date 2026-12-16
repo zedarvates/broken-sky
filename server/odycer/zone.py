@@ -63,7 +63,7 @@ def validate(doc, anchors, digest):
     raise ValueError("No supported walking route from Hegga to Maera")
 
 
-def audit(path):
+def audit(path, directions=None):
     if path.stat().st_size > 4_000_000:
         raise ValueError("Oversized zone")
     doc = json.loads(path.read_bytes())
@@ -72,6 +72,13 @@ def audit(path):
     with (DATA.parent / "Maps/L_Zone.umap").open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     route = validate(doc, anchors, digest)
+    if directions is not None:
+        axes = {(.5, 0): "E", (-.5, 0): "W", (0, .5): "S", (0, -.5): "N"}
+        steps = "".join(axes[(b[0]-a[0], b[2]-a[2])] for a, b in zip(route, route[1:]))
+        if not 0 < len(steps) <= 4096:
+            raise ValueError("Route exceeds the Unreal probe limit")
+        with directions.open("x", encoding="ascii") as output:
+            output.write(steps)
     return dict(map_sha256=digest, cells=len(doc["floors"]), blocked=doc["floors"].count(None),
                 steps=len(route)-1, start=route[0], end=route[-1])
 
@@ -79,4 +86,6 @@ def audit(path):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("grid", type=Path)
-    print(json.dumps(audit(parser.parse_args().grid)))
+    parser.add_argument("--directions", type=Path, help="Write cardinal inputs for the Unreal probe")
+    args = parser.parse_args()
+    print(json.dumps(audit(args.grid, args.directions)))

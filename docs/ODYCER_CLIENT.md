@@ -1,6 +1,8 @@
 # Run two Unreal movement clients locally
 
-This development mode runs the Broken Sky module on Unreal's empty Entry map.
+By default this development mode runs the Broken Sky module on Unreal's empty Entry map.
+Use [the L_Zone setup](ODYCER_ZONE.md#launch-two-l_zone-clients) for the
+Dawnglade grid with human meshes. The following instructions cover Entry.
 It draws a grid and debug capsules to test movement independently of valley
 assets. It does not load a solo save, request an Unreal realm ticket, or
 spawn the normal local hero. Combat and the full valley are still unavailable.

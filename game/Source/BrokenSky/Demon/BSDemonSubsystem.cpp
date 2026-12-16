@@ -2,6 +2,7 @@
 // is in BSDemonLook.cpp.
 
 #include "BSDemonSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSDemonCheats.h"
 #include "BSDemonSettings.h"
 #include "BSAudioSubsystem.h"
@@ -113,6 +114,7 @@ UBSDemonSubsystem* UBSDemonSubsystem::Get(const UObject* WorldContext)
 
 bool UBSDemonSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

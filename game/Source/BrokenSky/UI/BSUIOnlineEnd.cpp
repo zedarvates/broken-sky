@@ -1,4 +1,5 @@
 #include "BSUIOnlineEnd.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSLoadingSubsystem.h"
 #include "BSNet.h"
 #include "BSNetAccount.h"
@@ -352,6 +353,7 @@ UBSOnlineEndSubsystem* UBSOnlineEndSubsystem::Get(const UObject* WorldContext)
 
 bool UBSOnlineEndSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	return Super::ShouldCreateSubsystem(Outer) && !IsRunningDedicatedServer() && !IsRunningCommandlet();
 }
 

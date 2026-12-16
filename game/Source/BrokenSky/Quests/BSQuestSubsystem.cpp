@@ -1,4 +1,5 @@
 #include "BSQuestSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSChatSubsystem.h"
 #include "BSAIPlayerSubsystem.h"
 #include "BSCombatComponent.h"
@@ -82,6 +83,7 @@ UBSQuestSubsystem* UBSQuestSubsystem::Get(const UObject* WorldContext)
 
 bool UBSQuestSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

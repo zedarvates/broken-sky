@@ -1,4 +1,5 @@
 #include "BSTravelSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSTravelCheats.h"
 #include "BSTravelSettings.h"
 #include "BSCombatComponent.h"
@@ -127,6 +128,7 @@ UBSTravelSubsystem* UBSTravelSubsystem::Get(const UObject* WorldContext)
 
 bool UBSTravelSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

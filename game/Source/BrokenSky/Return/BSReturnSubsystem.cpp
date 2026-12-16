@@ -1,4 +1,5 @@
 #include "BSReturnSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSReturnCheats.h"
 #include "BSReturnSettings.h"
 #include "BSCombatComponent.h"
@@ -155,6 +156,7 @@ UBSReturnSubsystem* UBSReturnSubsystem::Get(const UObject* WorldContext)
 
 bool UBSReturnSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

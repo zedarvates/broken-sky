@@ -1,4 +1,5 @@
 #include "BSUISubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSBodyStance.h"
 #include "BSUIIcons.h"
 #include "BSUICost.h"
@@ -156,6 +157,7 @@ UBSUISubsystem* UBSUISubsystem::Get(const UObject* WorldContext)
 
 bool UBSUISubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

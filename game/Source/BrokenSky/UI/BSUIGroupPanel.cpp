@@ -3,6 +3,7 @@
 // /invite are BSUIParty.cpp's; the rules are the server's (Party/BSPartySubsystem.h).
 
 #include "BSUIGroupPanel.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSBodyTop.h"
 #include "BSMountComponent.h"
 #include "BSNet.h"
@@ -34,6 +35,7 @@ UBSUIGroupPanel* UBSUIGroupPanel::Get(const UObject* WorldContext)
 
 bool UBSUIGroupPanel::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

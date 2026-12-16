@@ -2,6 +2,7 @@
 // BSHandWorkData.cpp, the network's part is at the end.
 
 #include "BSHandWork.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "BSActionAnimator.h"
 #include "BSCombatComponent.h"
@@ -155,6 +156,7 @@ UBSHandWorkSubsystem* UBSHandWorkSubsystem::Get(const UObject* WorldContext)
 
 bool UBSHandWorkSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return Super::ShouldCreateSubsystem(Outer) && World && World->IsGameWorld();
 }

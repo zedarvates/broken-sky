@@ -1,4 +1,5 @@
 #include "BSDevSubsystem.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSDevCheats.h"
 #include "BSDevSettings.h"
 #include "SBSDevPanel.h"
@@ -287,6 +288,7 @@ UBSDevSubsystem* UBSDevSubsystem::Get(const UObject* WorldContext)
 
 bool UBSDevSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
+	if (BSIsOdycerClient()) return false;
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 

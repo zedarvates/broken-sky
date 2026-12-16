@@ -2,11 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "BSOdycerZone.h"
 #include "BSOdycerMode.generated.h"
 
 struct FBSNetAnswer;
 
-/** Development-only UO transport and movement view on the empty engine map. */
+/** Development-only UO transport and movement view on Entry or L_Zone. */
 UCLASS()
 class BROKENSKY_API ABSOdycerMode : public AGameModeBase
 {
@@ -19,6 +20,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	FBSOdycerZone Zone;
 	void Fail();
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);

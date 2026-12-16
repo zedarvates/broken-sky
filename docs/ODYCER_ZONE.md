@@ -54,9 +54,41 @@ confirm elevation changes when moving north. Stop if either check fails.
 
 The current server uses the nearest sample, validates every crossing, and
 requires both cardinal paths for a diagonal. Existing movement checks still
-apply. Use manual directional input or a route following open edges. The
-UE automated straight-line quest probe was written for flat terrain and can
-get stuck behind static obstacles. The UE development view still uses Entry.
+apply. Use manual directional input or a route following open edges. For the
+development client use a fresh standalone process and the matching map.
+The client currently cannot negotiate the map digest with the server.
+
+## Launch two L_Zone clients
+
+Follow the [development client setup](ODYCER_CLIENT.md). In two terminals,
+use different disposable accounts and new heroes. Run one command per terminal.
+
+~~~powershell
+python -B -m server.odycer.client --engine "C:/Program Files/Epic Games/UE_5.9" --zone --welcome --hero Lunoria --create
+python -B -m server.odycer.client --engine "C:/Program Files/Epic Games/UE_5.9" --zone --welcome --hero Solaris --create
+~~~
+
+Use WASD to move. Press E near Hegga to accept the quest, then again at
+Maera to turn it in. Follow the arrow around obstacles. Only the baked
+region is walkable. All players currently use the human presentation mesh.
+The camera faces north. The launcher checks the hero list during initial
+loading for up to eight intervals of 15 seconds. Once admitted, the client
+sends only movement and interaction intents. Close the process to switch
+back to solo or realm play.
+
+For automated movement, export cardinal directions on the test machine.
+
+~~~powershell
+python -B -m server.odycer.zone $env:BS_ZONE_OUT --directions "$env:TEMP/sky-steps.txt"
+~~~
+
+Use the two [probe launches](ODYCER_CLIENT.md) with the map URL
+`/Game/BrokenSky/Maps/L_Zone?game=/Script/BrokenSky.BSOdycerMode`.
+Add `-BSOdycerWelcome` to both and `-BSOdycerRoute=<absolute-path-to-sky-steps.txt>`
+to the positive probe. Quote the full argument if the path contains spaces.
+Each letter requests a direction until the server confirms the next cell.
+The route contains no credentials, player positions or rewards. The negative
+probe walks west against a blocked cell and waits for departure.
 
 ## Grid contract
 
@@ -107,4 +139,11 @@ one character at X = -2.743 m. The other reached Maera at Y = 2.77 m.
 The test compared each movement reply with the exported floor. A forced
 exit 28.6 ms after the reward response preserved position, quest and items.
 A repeat turn-in failed and the second hero's journal stayed unchanged.
-The two UE clients have yet to repeat this scenario on the grid.
+Two Unreal 5.9 processes subsequently loaded L_Zone with the private grid
+and NullRHI. Both instantiated local and remote human meshes with collision
+disabled and reported reciprocal movement. The west probe stopped at
+X = -2.52 m. The other crossed 387 edges, reached Y = 2.77 m and confirmed
+one reward. Both exited with code zero. HTTP checks after restarting Zig
+verified both positions within 1 cm, separate journals and a rejected
+second turn-in. The local DLL included unpublished diagnostic UI. This run
+did not measure rendering, manual input, combat or the rest of the map.

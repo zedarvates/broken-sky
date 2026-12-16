@@ -1,4 +1,5 @@
 #include "BSNetAccount.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "BSNet.h"
 #include "BSNetCall.h"
@@ -37,6 +38,7 @@ UBSNetAccount* UBSNetAccount::Get(const UObject* WorldContext)
 
 bool UBSNetAccount::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	return Super::ShouldCreateSubsystem(Outer) && !IsRunningDedicatedServer();
 }
 

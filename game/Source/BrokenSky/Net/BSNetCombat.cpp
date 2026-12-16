@@ -1,4 +1,5 @@
 #include "BSNetCombat.h"
+#include "Net/BSOdycerIsolation.h"
 #include "BSNetChat.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
@@ -372,6 +373,7 @@ bool UBSNetCombatSubsystem::FindAimGround(const UWorld* World, const AActor* Ask
 
 bool UBSNetCombatSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
+	if (BSIsOdycerClient()) return false;
 	const UWorld* World = Cast<UWorld>(Outer);
 	return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
 }

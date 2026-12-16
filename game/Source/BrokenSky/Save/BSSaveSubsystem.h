@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Net/BSOdycerIsolation.h"
 #include "CoreMinimal.h"
 #include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -44,6 +45,11 @@ class BROKENSKY_API UBSSaveSubsystem : public UGameInstanceSubsystem, public IBS
 	GENERATED_BODY()
 
 public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override
+	{
+		return !BSIsOdycerClient() && Super::ShouldCreateSubsystem(Outer);
+	}
+
 	static UBSSaveSubsystem* Get(const UObject* WorldContext);
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;

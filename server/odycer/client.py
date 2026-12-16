@@ -33,6 +33,21 @@ class LocalAccount:
             conn.close()
 
 
+def launch_zone(command, env, account):
+    # A cold L_Zone load can exceed the gateway idle lease. Read only the
+    # character list until selection. This route closes once in the world.
+    with subprocess.Popen(command, env=env) as game:
+        for _ in range(8):
+            try:
+                return game.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                try:
+                    account.call("heroes")
+                except (OSError, ValueError):
+                    break
+        return game.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, required=True, help="UE 5.9 installation directory")
@@ -40,6 +55,7 @@ def main():
     parser.add_argument("--hero", required=True, help="Existing UO character name")
     parser.add_argument("--create", action="store_true", help="Create this character if missing")
     parser.add_argument("--welcome", action="store_true", help="Use the installed welcome quest fixture")
+    parser.add_argument("--zone", action="store_true", help="Load L_Zone with a grid-enabled private server")
     args = parser.parse_args()
     editor = args.engine / "Engine/Binaries/Win64/UnrealEditor.exe"
     project = Path(__file__).resolve().parents[2] / "game/BrokenSky.uproject"
@@ -54,11 +70,15 @@ def main():
             matches.append(account.call("create", name=args.hero)["id"])
         if len(matches) != 1:
             parser.error("Expected one owned character with that exact name")
-        return subprocess.call(
-            [editor.resolve(), project, "/Engine/Maps/Entry?game=/Script/BrokenSky.BSOdycerMode",
-             "-game", "-BSNoLoading", "-NoLiveCoding", f"-BSAccountsPort={args.port}",
-             *(["-BSOdycerWelcome"] if args.welcome else [])],
-            env=dict(os.environ, BS_UO_TEST_SESSION=account.session, BS_UO_TEST_HERO=matches[0]))
+        level = "/Game/BrokenSky/Maps/L_Zone" if args.zone else "/Engine/Maps/Entry"
+        command = [editor.resolve(), project, level + "?game=/Script/BrokenSky.BSOdycerMode",
+                   "-game", "-BSNoLoading", "-NoLiveCoding", f"-BSAccountsPort={args.port}"]
+        if args.welcome:
+            command.append("-BSOdycerWelcome")
+        env = dict(os.environ, BS_UO_TEST_SESSION=account.session, BS_UO_TEST_HERO=matches[0])
+        if args.zone:
+            return launch_zone(command, env, account)
+        return subprocess.call(command, env=env)
     except (OSError, ValueError, KeyError):
         parser.error("Failed to start the UO client. Check the local service, credentials and editor build.")
     finally:
