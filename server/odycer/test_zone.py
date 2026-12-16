@@ -22,6 +22,20 @@ class ZoneTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No supported"):
             self.route()
 
+    def test_detour_preserves_origin_height_and_return_path(self):
+        route = validate(self.grid, self.anchors, "a"*64, via=[-152825, 56750])
+        self.assertEqual([x for x, _, _ in route], [0, .5, 1, 1.5, 2, 2.5])
+        self.anchors[1] = [-153125, 56750]
+        route = validate(self.grid, self.anchors, "a"*64, via=[-152825, 56750])
+        self.assertEqual(route[-2:], [(2.5, .5, 0), (2, .4, 0)])
+
+    def test_unreachable_waypoint_fails_even_when_destination_reachable(self):
+        self.grid["edges"][4] = 0
+        self.assertTrue(self.route())
+        for via in ([-152825, 56750], [-152725, 56750], [float("nan"), 56750]):
+            with self.assertRaises(ValueError):
+                validate(self.grid, self.anchors, "a"*64, via=via)
+
     def test_negative_coordinates_and_reverse_edges(self):
         self.grid["low"] = [-6, -1]
         self.grid["floors"].reverse()

@@ -11,7 +11,7 @@ from .catalog import DATA, read_catalog
 MAP = "/Game/BrokenSky/Maps/L_Zone"
 
 
-def validate(doc, anchors, digest):
+def validate(doc, anchors, digest, *, via=None):
     if (doc["map"] != MAP or doc["sha256"] != digest or doc["anchors"] != anchors
             or type(doc["version"]) is not int or doc["version"] != 1
             or type(doc["step"]) is not int or doc["step"] != 50):
@@ -44,14 +44,33 @@ def validate(doc, anchors, digest):
     tx, tz = mx - x, my - y
     if not (left*50 <= tx <= (left+w-1)*50 and top*50 <= tz <= (top+h-1)*50):
         raise ValueError("Destination outside grid")
+    route = []
+    current = start
+    if via is not None:
+        vx, vz = via
+        if not all(type(v) in (float, int) and math.isfinite(v) for v in via):
+            raise ValueError("Invalid waypoint")
+        route = _segment(doc, current, vx-x, vz-y, 50)
+        current = route[-1]
+        route.pop()
+    route.extend(_segment(doc, current, tx, tz, 200))
+    return [((left+i%w)/2, (floors[i]-floors[start])/100, (top+i//w)/2) for i in route]
+
+
+def _segment(doc, start, tx, tz, radius):
+    w, h = doc["width"], doc["height"]
+    left, top = doc["low"]
+    edges = doc["edges"]
+    if not (left*50 <= tx <= (left+w-1)*50 and top*50 <= tz <= (top+h-1)*50):
+        raise ValueError("Route target outside grid")
     queue = deque([start])
     parent = {start: None}
     while queue:
         i = queue.popleft()
-        if math.hypot((left+i%w)*50-tx, (top+i//w)*50-tz) <= 200:
+        if math.hypot((left+i%w)*50-tx, (top+i//w)*50-tz) <= radius:
             route = []
             while i is not None:
-                route.append(((left+i%w)/2, (floors[i]-floors[start])/100, (top+i//w)/2))
+                route.append(i)
                 i = parent[i]
             return route[::-1]
         for j, mask in ((i-1, edges[i] & 1), (i-w, edges[i] & 2),
@@ -60,18 +79,23 @@ def validate(doc, anchors, digest):
             if mask and j not in parent:
                 parent[j] = i
                 queue.append(j)
-    raise ValueError("No supported walking route from Hegga to Maera")
+    raise ValueError("No supported walking route to target")
 
 
-def audit(path, directions=None):
+def audit(path, directions=None, *, west_field=False):
     if path.stat().st_size > 4_000_000:
         raise ValueError("Oversized zone")
     doc = json.loads(path.read_bytes())
-    spots = read_catalog()["npc_spots"]
+    catalog = read_catalog()
+    spots = catalog["npc_spots"]
     anchors = [spots[k]["cm"] for k in ("npc_hegga", "npc_maera")]
     with (DATA.parent / "Maps/L_Zone.umap").open("rb") as f:
         digest = hashlib.file_digest(f, "sha256").hexdigest()
-    route = validate(doc, anchors, digest)
+    via = None
+    if west_field:
+        via, = [s["cm"] for s in catalog["creatures"]["cr_driftstone"]["spawns"]
+                if s["place"] == "pl_west_field"]
+    route = validate(doc, anchors, digest, via=via)
     if directions is not None:
         axes = {(.5, 0): "E", (-.5, 0): "W", (0, .5): "S", (0, -.5): "N"}
         steps = "".join(axes[(b[0]-a[0], b[2]-a[2])] for a, b in zip(route, route[1:]))
@@ -87,5 +111,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("grid", type=Path)
     parser.add_argument("--directions", type=Path, help="Write cardinal inputs for the Unreal probe")
+    parser.add_argument("--west-field", action="store_true", help="Visit the Driftstone camp en route to Maera")
     args = parser.parse_args()
-    print(json.dumps(audit(args.grid, args.directions)))
+    print(json.dumps(audit(args.grid, args.directions, west_field=args.west_field)))

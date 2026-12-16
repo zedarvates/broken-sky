@@ -58,8 +58,17 @@ def bake():
     anchors = [next(s["cm"] for s in spots if s["id"] == key)
                for key in ("npc_hegga", "npc_maera")]
     origin = anchors[0]
-    low = [math.floor((min(axis) - zero) / STEP) - PAD for axis, zero in zip(zip(*anchors), origin)]
-    high = [math.ceil((max(axis) - zero) / STEP) + PAD for axis, zero in zip(zip(*anchors), origin)]
+    bounds = list(anchors)
+    region = os.environ.get("BS_ZONE_REGION", "welcome")
+    if region == "west-field":
+        rows = json.loads((base / "Data/creatures.json").read_text(encoding="utf-8-sig"))["creatures"]
+        camp, = [spawn for row in rows if row["id"] == "cr_driftstone"
+                 for spawn in row["spawns"] if spawn["place"] == "pl_west_field"]
+        bounds.append(camp["cm"])
+    elif region != "welcome":
+        raise ValueError("Unknown BS_ZONE_REGION")
+    low = [math.floor((min(axis) - zero) / STEP) - PAD for axis, zero in zip(zip(*bounds), origin)]
+    high = [math.ceil((max(axis) - zero) / STEP) + PAD for axis, zero in zip(zip(*bounds), origin)]
     width, height = (b - a + 1 for a, b in zip(low, high))
     if width * height > 250000:
         raise ValueError("Split the region before baking")

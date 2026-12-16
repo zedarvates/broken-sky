@@ -13,6 +13,7 @@ new output file in an existing writable directory. Use Python 3.11 or newer.
 
 ~~~powershell
 $env:BS_ZONE_OUT = Join-Path $env:TEMP ("dawnglade-" + [guid]::NewGuid() + ".json")
+$env:BS_ZONE_REGION = "welcome"
 $project = (Resolve-Path game/BrokenSky.uproject).Path
 $script = (Resolve-Path game/Tools/export_odycer_zone.py).Path
 & "C:/Program Files/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" $project -run=pythonscript "-script=`"$script`"" -nullrhi -unattended -nosound -nop4 -NoLiveCoding
@@ -25,6 +26,31 @@ python -B -m unittest server.odycer.test_zone
 Require ZONE_BAKED and repeat with a fresh filename. Compare SHA-256 hashes
 before using the result. Rebuild whenever the level, collision assets, hero
 capsule or NPC layout changes. The map digest alone excludes referenced meshes.
+
+### Include West Field
+
+For the extended export, set `$env:BS_ZONE_REGION = "west-field"` in place
+of the welcome setting above. Use a fresh output path for each run. The
+exporter reads the Driftstone camp at `pl_west_field` from the creature
+catalogue and expands the bounds while retaining the original coordinate
+origin and quest anchors. Only part of the camp's 50 m radius fits inside
+this grid. Check support at every intended spawn point.
+
+~~~powershell
+$steps = Join-Path $env:TEMP ("west-" + [guid]::NewGuid() + ".txt")
+python -B -m server.odycer.zone $env:BS_ZONE_OUT --west-field --directions $steps
+if ($LASTEXITCODE) { throw "Unreachable West Field route" }
+~~~
+
+Two independent UE 5.9 exports of the 3.14 assets produced 533 × 443
+samples, including 4,695 blocked cells. The SHA-256 was
+`27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987`.
+Use this value for `$expected` below only when testing the extended
+profile. The ordinary route still takes 387 crossings. The optional
+route takes 1,291 crossings from Hegga via a cell within 50 cm of the
+camp center to Maera. The directions file contains only cardinal inputs.
+Zig checks movement against the grid at runtime. No creature spawns
+automatically when the region loads.
 
 ## Enable the grid on an isolated Zig GameServer
 
