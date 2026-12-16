@@ -86,8 +86,15 @@ def main():
 
     try:
         pointers = git("lfs", "ls-files", "--long")
-    except (OSError, subprocess.CalledProcessError):
-        raise SystemExit("Git LFS is missing. Install it from https://git-lfs.com and run 'git lfs install'.")
+    except OSError:
+        raise SystemExit("Cannot run Git. Check the Git installation and PATH.") from None
+    except subprocess.CalledProcessError:
+        try:
+            git("lfs", "version")
+        except (OSError, subprocess.CalledProcessError):
+            raise SystemExit("Git LFS is missing. Install it from https://git-lfs.com and run 'git lfs install'.") from None
+        raise SystemExit("Git LFS is installed but cannot list assets. Check 'git lfs ls-files --long' "
+                         "and verify that this checkout includes the game content and Git objects.") from None
     wanted = {}
     for line in pointers.splitlines():
         oid, _, name = line.split(" ", 2)

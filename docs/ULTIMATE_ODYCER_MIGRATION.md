@@ -133,6 +133,38 @@ the VPS administrator. Size the host from measured load with the cooked map.
   Verify Python, venv, pip, Git, PostgreSQL 18 and its client tools on the target.
   Keep the accounts cluster separate from UO's database.
 
+### Package a Linux realm on a build machine
+
+Use a complete checkout with the matching game content. Follow the asset
+instructions in [BUILDING.md](BUILDING.md). Use a Linux x86-64 build machine
+with Python 3.11+, Bash, Git LFS, a source-built Unreal 5.9 editor, the Linux
+toolchain and the project's required plugins. Keep build work off the live VPS.
+From the repository root, preview the Shipping server command first.
+
+```bash
+export UE_SOURCE=/opt/UnrealEngine
+export ARCHIVE=/srv/builds/sky-linux-001
+python3 -B -m server.odycer.linux_server package --engine "$UE_SOURCE" --output "$ARCHIVE"
+```
+
+The [helper](../server/odycer/linux_server.py) prints a JSON report. Review
+`errors` and `argv`. The preview never invokes Unreal or creates the archive.
+It checks the source engine layout and version, server target, checkout,
+LFS pointers and the size and SHA-256 of the separately distributed valley map.
+Choose a new archive path outside both the checkout and engine.
+
+After the checks pass, run the build explicitly on that machine.
+
+```bash
+python3 -B -m server.odycer.linux_server package --engine "$UE_SOURCE" --output "$ARCHIVE" --execute
+```
+
+The helper returns Unreal Automation Tool's exit code. Keep the build log.
+Verify the launcher, binary, runtime libraries and cooked map in the archive,
+then start it privately with a compatible client. Record the revision and
+checksums before transfer. A successful preview alone does not establish that
+the toolchain can compile or cook the game. The full Linux build is unverified.
+
 ### Network layout for a single host
 
 | Listener | Reachability | Purpose |
@@ -167,8 +199,19 @@ from the player's network.
    export BS_ODYCER_GAME_HOST=game.internal.example.org
    export BS_ODYCER_GAME_PORT=9002
    export BS_HOME=/var/lib/broken-sky/accounts
+   export REALM_LAUNCHER=/srv/broken-sky/LinuxServer/BrokenSkyServer.sh
 
-   python3 -m unittest -v server.odycer.test_bridge
+   python3 -B -m server.odycer.linux_server host --launcher "$REALM_LAUNCHER"
+   ```
+
+   Substitute the actual package launcher. Resolve every reported error before
+   continuing. The offline host check inspects local dependencies, file access,
+   platform and provider settings. It does not open a connection, install
+   software, verify DNS or inspect firewall rules. A zero exit code only covers
+   these local checks. The JSON always reports `deployment_verified: false`.
+
+   ```bash
+   python3 -B -m unittest -v server.odycer.test_bridge server.odycer.test_linux_server
    python3 server/accounts/run.py setup
    python3 server/accounts/run.py start --home "$BS_HOME" --players-port 7702
    python3 server/accounts/run.py status --home "$BS_HOME"

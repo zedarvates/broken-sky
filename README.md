@@ -140,11 +140,16 @@ Trusted checksums, TLS materials and configuration: <secure references only>
    other instances. Do not reinstall the OS, buy upgrades or replace the panel.
    Verify artifact versions, checksums and map availability. If a dependency
    is missing, report exactly what is needed and what can still be tested.
+   For a missing realm package, run the guide's package preview on a Linux
+   build machine. Keep Unreal compilation off the live VPS.
 2. Back up affected configuration and data. Stage an isolated release with
    unprivileged services and persistent data outside the checkout. Use the
    approved UO package instructions and matching templates. Verify LoginServer
    and GameServer TLS. Keep their databases separate from Broken Sky's.
-3. Configure the BS_ODYCER_* settings from the guide. Start Broken Sky
+3. Configure the BS_ODYCER_* settings from the guide. From the fork root run
+   python3 -B -m server.odycer.linux_server host --launcher "$REALM_LAUNCHER"
+   as the service user with the staged launcher path. Resolve any errors before
+   starting services. This offline check cannot certify connectivity. Start Broken Sky
    accounts with --players-port 7702. Proxy HTTPS only to the loopback
    player port and overwrite X-Real-IP. Keep 7700, 7701, 7702, databases
    and admin interfaces private. Never enable test logins on this host.

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 // The dedicated server (online stage 2, task online-003): the game's own rules with no window, no sound and no
 // drawing. It needs the engine built from source; the launcher's engine cannot build
-// it. How to build and package it: game/Tools/Online/README.md and server/README.md.
+// it. Linux packaging and staging are described in docs/ULTIMATE_ODYCER_MIGRATION.md.
 public class BrokenSkyServerTarget : TargetRules
 {
 	public BrokenSkyServerTarget(TargetInfo Target) : base(Target)
