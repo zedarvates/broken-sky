@@ -180,8 +180,57 @@ void FBSOdycerZone::SyncContact(UWorld* World, int32 Index, const FString& Actor
 	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s actor=%s"), bGiver ? TEXT("Hegga") : TEXT("Maera"), *ActorId);
 }
 
+bool FBSOdycerZone::SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot)
+{
+	if (!World || !bLoaded) return false;
+	if (!Snapshot.IsEmpty())
+	{
+		if (!StoneBody.IsValid())
+			StoneBody.Reset(LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/BrokenSky/Mounts/Driftstone/SK_Driftstone.SK_Driftstone")));
+		if (!StoneIdle.IsValid())
+			StoneIdle.Reset(LoadObject<UAnimSequence>(nullptr, TEXT("/Game/BrokenSky/Mounts/Driftstone/Animations/A_Driftstone_Idle.A_Driftstone_Idle")));
+		if (!StoneBody.IsValid() || !StoneIdle.IsValid()) return false;
+	}
+	for (auto It = CreatureModels.CreateIterator(); It; ++It)
+	{
+		if (Snapshot.Contains(It.Key())) continue;
+		if (It.Value().IsValid()) It.Value()->Destroy();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient Driftstone removed actor=%s"), *It.Key());
+		It.RemoveCurrent();
+	}
+	for (const auto& Pair : Snapshot)
+	{
+		const FVector Point = Project(Pair.Value.Feet);
+		auto& View = CreatureModels.FindOrAdd(Pair.Key);
+		if (View.IsValid())
+		{
+			if (!View->GetActorLocation().Equals(Point)) View->SetActorLocation(Point);
+			continue;
+		}
+		// A plain mesh has no local combat, AI, movement or respawn logic.
+		ASkeletalMeshActor* Actor = World->SpawnActor<ASkeletalMeshActor>(Point, FRotator::ZeroRotator);
+		if (!Actor) return false;
+		View = Actor;
+		Actor->SetActorEnableCollision(false);
+		USkeletalMeshComponent* Model = Actor->GetSkeletalMeshComponent();
+		Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Model->SetSkeletalMesh(StoneBody.Get());
+		Model->PlayAnimation(StoneIdle.Get(), true);
+		UE_LOG(LogTemp, Display, TEXT("SkyClient Driftstone view actor=%s level=%u hp=%u/%u collision=%d"),
+			*Pair.Key, uint32(Pair.Value.Level), Pair.Value.Health, Pair.Value.Maximum, int32(Actor->GetActorEnableCollision()));
+	}
+	Creatures = MoveTemp(Snapshot);
+	return true;
+}
+
 void FBSOdycerZone::ClearView()
 {
+	for (auto& Pair : CreatureModels)
+		if (Pair.Value.IsValid()) Pair.Value->Destroy();
+	CreatureModels.Reset();
+	Creatures.Reset();
+	StoneIdle.Reset();
+	StoneBody.Reset();
 	for (int32 Index = 0; Index < 2; ++Index)
 	{
 		if (Contacts[Index].IsValid()) Contacts[Index]->Destroy();

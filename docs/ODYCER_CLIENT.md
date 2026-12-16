@@ -52,8 +52,17 @@ Each build pins both digests. A mismatch stops admission. Check the
 server's grid and both launch commands before logging in again.
 
 The camp center is 81.25 m west and 145 m south of the starting anchor.
-Walk around the obstacle just west of the spawn. The region extends the
-walkable area. Creature encounters remain unavailable.
+Walk around the obstacle just west of the spawn. To populate the camp,
+install the [version 2 creature index](ODYCER_CATALOG.md#west-field-population)
+and matching templates before starting Zig. Use the gateway supporting
+movement layout 3. Older West Field gateways omit the required creature list.
+
+Leave one character at Hegga and walk the other to the field. Three
+Driftstones should appear near the camp and disappear as the visitor
+leaves their 64 m visibility radius. The character at Hegga should see
+none. The client animates each server instance with the game's idle clip.
+These models have collision disabled and never run local AI. Targeting,
+damage, loot and respawn remain unavailable.
 
 An automated run on the private Zig server used one offscreen D3D12
 client and one NullRHI peer. The first client crossed 1,291 edges in
@@ -63,6 +72,11 @@ After a server restart, both positions and inventories matched their
 last confirmed states. A repeated turn-in returned `wrong_stage`.
 The local build included private diagnostics. Manual controls and
 frame rate were outside this test.
+
+A repeat run with the creature catalogue recorded three level 2 models
+at 50/50 HP on the visiting client, then three removals. The distant
+peer created none. Two glowing cores are distinguishable in the field
+capture. The third model was confirmed by the client log only.
 
 ## What to check
 

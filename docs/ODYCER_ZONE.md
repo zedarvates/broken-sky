@@ -49,8 +49,9 @@ Use this value for `$expected` below only when testing the extended
 profile. The ordinary route still takes 387 crossings. The optional
 route takes 1,291 crossings from Hegga via a cell within 50 cm of the
 camp center to Maera. The directions file contains only cardinal inputs.
-Zig checks movement against the grid at runtime. No creature spawns
-automatically when the region loads.
+Zig checks movement against the grid at runtime. To include three
+Driftstones, install the [West Field population](ODYCER_CATALOG.md#west-field-population).
+The grid also works without that optional catalogue.
 
 ## Enable the grid on an isolated Zig GameServer
 

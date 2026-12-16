@@ -13,6 +13,13 @@ struct FBSOdycerZone
 	bool Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTalk);
 	bool UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime);
 	void SyncContact(UWorld* World, int32 Index, const FString& ActorId, const FVector& Point);
+	struct FCreature
+	{
+		FVector Feet = FVector::ZeroVector;
+		uint32 Health = 0, Maximum = 0;
+		uint16 Level = 0;
+	};
+	bool SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot);
 	void ClearView();
 	double PreviewStart = 0.;
 	bool bLoaded = false;
@@ -25,6 +32,10 @@ private:
 		bool bWalking = false;
 	};
 	TMap<FString, FView> Views;
+	TMap<FString, FCreature> Creatures;
+	TMap<FString, TWeakObjectPtr<class ASkeletalMeshActor>> CreatureModels;
+	TStrongObjectPtr<class USkeletalMesh> StoneBody;
+	TStrongObjectPtr<class UAnimSequence> StoneIdle;
 	TWeakObjectPtr<class ASkeletalMeshActor> Contacts[2];
 	FString ContactIds[2];
 	TStrongObjectPtr<class UAnimSequence> Idle, Walk;

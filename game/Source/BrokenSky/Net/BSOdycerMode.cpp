@@ -132,6 +132,31 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			bBagOpen = bBagRefresh = true;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
 	}
+	if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+		if (!Reply.Body->TryGetArrayField(TEXT("creatures"), Rows) || Rows->Num() > 3) return Fail();
+		TMap<FString, FBSOdycerZone::FCreature> Next;
+		for (const auto& Value : *Rows)
+		{
+			const TSharedPtr<FJsonObject>* Row = nullptr;
+			FString Key, Instance;
+			FBSOdycerZone::FCreature Mob;
+			uint32 Level = 0;
+			if (!Value->TryGetObject(Row) || !Row->IsValid() ||
+				!(*Row)->TryGetStringField(TEXT("template"), Key) || Key != TEXT("bs_cr_driftstone") ||
+				!(*Row)->TryGetStringField(TEXT("actor"), Instance) || Instance.IsEmpty() || !Instance.IsNumeric() ||
+				Instance == Id || Snapshot.Contains(Instance) || Next.Contains(Instance) ||
+				Instance == Contacts[0].Actor || Instance == Contacts[1].Actor ||
+				!(*Row)->TryGetNumberField(TEXT("level"), Level) || !Level || Level > MAX_uint16 ||
+				!(*Row)->TryGetNumberField(TEXT("hp"), Mob.Health) || !Mob.Health ||
+				!(*Row)->TryGetNumberField(TEXT("maximum"), Mob.Maximum) || Mob.Health > Mob.Maximum ||
+				!SkyPosition(**Row, Mob.Feet)) return Fail();
+			Mob.Level = uint16(Level);
+			Next.Add(Instance, Mob);
+		}
+		if (!Zone.SyncCreatures(GetWorld(), MoveTemp(Next))) return Fail();
+	}
 	// Rebase every prediction, including a rejected or obstructed move.
 	Display = Confirmed = Position;
 	Peers = MoveTemp(Snapshot);
