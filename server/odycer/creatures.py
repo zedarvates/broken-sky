@@ -1,8 +1,9 @@
 """Adapt authored creature data to the UO biome loader and Sky profile."""
+import json
 import math
 import re
 
-from .catalog import integer
+from .catalog import DATA, integer
 
 
 def number(value):
@@ -22,6 +23,22 @@ def level(value):
     if integer(value, 1) > 65535:
         raise ValueError("Invalid creature level")
     return value
+
+
+def knight_hew(catalog, classes_path=DATA / "classes.json"):
+    skill, = [s for s in catalog["classes"]["cl_knight"]["skills"] if s["id"] == "sk_hew"]
+    if (skill["slot"] != 1 or skill["target"] != "enemy" or skill["cast_time_s"] != 0
+            or skill["damage_kind"] != "slashing" or set(skill["power"]) != {"damage"}):
+        raise ValueError("Unsupported Hew profile")
+    cooldown = json.loads(classes_path.read_text(encoding="utf-8-sig"))["global_cooldown_s"]
+    millis = round(1000 * max(number(cooldown), number(skill["cooldown_s"])))
+    damage = skill["power"]["damage"]
+    bounds(damage)
+    reach = integer(skill["range_cm"], 1)
+    if not 1 <= millis <= 65535 or reach > 300 or damage[1] > 65535:
+        raise ValueError("Hew exceeds runtime limits")
+    return dict(damage=damage, range_cm=reach, cooldown_ms=millis,
+                min_level=level(skill["learned_at_level"]))
 
 
 def monster_templates(catalog):
@@ -82,5 +99,5 @@ def monster_templates(catalog):
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
                             aggro_radius_cm=aggro, leash_cm=leash,
                             respawn_s=integer(row["respawn_s"]), drops=row["drops"]))
-    docs["broken_sky_creatures.json"] = dict(version=2, ids=ids)
+    docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog))
     return docs

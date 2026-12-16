@@ -8,6 +8,7 @@ from .world import World
 from .quest import interact
 from .inventory import equipment, inventory
 from .kits import CLASSES
+from .combat import hew
 
 
 class Link:
@@ -18,6 +19,7 @@ class Link:
         self.input_id = 0
         self.quest_id = 0
         self.gear_id = 0
+        self.attack_id = 0
 
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
@@ -30,6 +32,14 @@ class Link:
 
     def dispatch(self, path, body):
         world = self.world
+        if path == "/attack":
+            seq = body.get("sequence")
+            if (type(seq) is not int or seq <= self.attack_id or body.get("skill") != "sk_hew"
+                    or set(body) - {"ask", "session", "sequence", "skill", "target"}):
+                raise ValueError
+            reply = hew(world, seq, body.get("target"))
+            self.attack_id = seq
+            return reply
         if path == "/equipment":
             seq = body.get("sequence")
             if (type(seq) is not int or seq <= self.gear_id
@@ -90,7 +100,7 @@ class Link:
 
 class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
-             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/logout")
+             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/logout")
 
     def __init__(self, provider, manifest):
         self.provider = provider

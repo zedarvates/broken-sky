@@ -141,8 +141,12 @@ start at level 2 with 50 HP each. Their template specifies 8 m awareness,
 a 30 m leash and a 45 second respawn delay.
 
 Inspect the [scoped snapshots](ODYCER_AUTHORITY.md#west-field-creatures)
-with two characters. The other camps, autonomous behavior, respawn,
-combat and loot still need integration.
+with two characters. Re-export the catalogue to include the Knight's
+`sk_hew` entry in the index. It carries level 1, 250 cm reach, a 9–12
+physical damage roll and the 1,000 ms global cooldown from `classes.json`.
+Use the Knight starting kit. Older indices without this skill leave the
+attack unavailable. The other camps, autonomous behavior, respawn,
+additional abilities and loot still need integration.
 
 ## Runtime limits
 

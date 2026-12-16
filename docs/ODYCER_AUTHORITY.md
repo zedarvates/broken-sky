@@ -15,7 +15,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstone entities in West Field with scoped health and position snapshots | Add behavior, combat, respawn and more camps. |
-| Combat | Unavailable through the gateway | Map ability and effect templates. Validate range, cooldowns and defeat on Zig. |
+| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills, enemy behavior, loot and respawn. |
 | Loot, inventory and economy | Zig grants rewards and handles equipment changes for class kits and the badge. | Add consumable use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -109,6 +109,33 @@ snapshot must omit those entities while the other character retains them.
 Zig checks world membership, private scope, health and distance. A creature
 ID submitted for a welcome quest interaction must return `wrong_contact`
 when the action otherwise matches the journal stage.
+
+## Knight's Hew
+
+Use the [West Field population](ODYCER_CATALOG.md#west-field-population)
+and a Knight with the starting main hand equipped. POST to `/uo/attack`
+using the latest creature instance and an independent increasing sequence.
+
+```json
+{"ask":42,"session":"<handle>","skill":"sk_hew","target":"<creature actor>","sequence":1}
+```
+
+Opcode 40 uses `!BIIQ` with version 1 for Hew, admission nonce, sequence
+and target. Opcode 44 echoes those fields and appends `!BIIQ` with result
+code, applied damage, remaining health and attacker XP. In order from zero
+the results are `ok`, `stale`, `invalid_target`, `unavailable`,
+`out_of_range`, `obstructed`, `cooldown` and `defeated`. Only successful
+hits return `damage`, `hp` and decimal string `xp` through the gateway.
+Consume a sequence even on refusal. On a lost response reconnect and
+read the journal and nearby population before choosing another action.
+
+Zig checks the selected living character, world, session, class, gear,
+living creature, 3D range, traversable grid segment and cooldown. It uses
+the native damage calculator, corpse and death systems. The Sky profile
+credits only the authored monster XP before checkpointing the character.
+The grid segment check approximates melee clearance on one terrain layer.
+World population is rebuilt on restart. Corpse recovery, timed respawn
+and a crash during the save remain outside this check.
 
 ## Reading the bag
 
