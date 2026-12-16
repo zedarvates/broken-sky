@@ -10,7 +10,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Area | Zig profile today | Remaining work before switching the game |
 | --- | --- | --- |
 | Identity and admission | LoginServer authenticates. GameServer checks the manifest, account and selected character. | Map the full character creator to UO catalog IDs. |
-| World and collisions | UO test world `vates_carte` and its movement checks | Load the [Dawnglade capsule grid](ODYCER_ZONE.md) in Zig, compare runtime probes and extend coverage to the full zone. |
+| World and collisions | UO test world `vates_carte` with optional [Dawnglade capsule grid](ODYCER_ZONE.md) enforced by Zig | Integrate L_Zone rendering, multi-level surfaces, dynamic obstacles and full map coverage. |
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Add interpolation, animation and equipment. |
 | NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |

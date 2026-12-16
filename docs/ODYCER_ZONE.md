@@ -1,8 +1,8 @@
 # Baking the Dawnglade walking area
 
 This offline export measures a single layer of the official L_Zone map around
-Hegga and Maera. The dedicated Zig profile still needs a compatible runtime
-loader to enforce this grid. Keep the output private and outside the checkout.
+Hegga and Maera. The dedicated Zig profile can enforce the grid with the optional
+loader described below. Keep the output private and outside the checkout.
 The gateway and the client must never supply floor heights or collision flags.
 
 ## Generate and verify
@@ -25,6 +25,38 @@ python -B -m unittest server.odycer.test_zone
 Require ZONE_BAKED and repeat with a fresh filename. Compare SHA-256 hashes
 before using the result. Rebuild whenever the level, collision assets, hero
 capsule or NPC layout changes. The map digest alone excludes referenced meshes.
+
+## Enable the grid on an isolated Zig GameServer
+
+Use a compatible server build that supports UO_BROKEN_SKY_ZONE_SHA256.
+An older binary can silently ignore this variable. Start with a new test
+database and the [welcome templates](ODYCER_QUEST.md). Keep the original
+flat-world test characters separate. The two profiles use different floors.
+
+From the game server's private working directory, after validation, run
+the following in a fresh PowerShell session with BS_ZONE_OUT set to the
+verified file. Compare the digest against an independently trusted bake.
+
+~~~powershell
+$expected = "620fce723bb383f68b4d535eb60140e7cb28c35c70b0b4cdb250ae67350eeeaf"
+if ((Get-FileHash $env:BS_ZONE_OUT).Hash -ne $expected) { throw "Unexpected grid" }
+[IO.File]::Copy($env:BS_ZONE_OUT, (Join-Path $PWD "broken_sky_zone.json"), $false)
+$env:UO_BROKEN_SKY = "1"
+$env:UO_BROKEN_SKY_ZONE_SHA256 = $expected
+~~~
+
+Launch the isolated GameServer from that directory with the regular private
+TLS and database configuration. The profile reads the grid once. When the
+digest is configured, missing or mismatched bytes invalidate the profile.
+Leaving the variable unset selects the legacy flat test surface in Sky mode.
+Check that moving west from the origin stops before X = -2.75 m, then
+confirm elevation changes when moving north. Stop if either check fails.
+
+The current server uses the nearest sample, validates every crossing, and
+requires both cardinal paths for a diagonal. Existing movement checks still
+apply. Use manual directional input or a route following open edges. The
+UE automated straight-line quest probe was written for flat terrain and can
+get stuck behind static obstacles. The UE development view still uses Entry.
 
 ## Grid contract
 
@@ -67,3 +99,12 @@ reward response. On restart, position differed by less than 0.1 mm.
 The journal retained 55 XP, 125 silver, one badge and two loaves.
 A second turn-in failed. This covers a process exit after acknowledgement.
 Power loss, other quests and rendered play on L_Zone remain unverified.
+
+
+With the grid enabled on a separate private Zig build, two TLS connections
+tested the west obstacle and a route of 387 crossings. The server stopped
+one character at X = -2.743 m. The other reached Maera at Y = 2.77 m.
+The test compared each movement reply with the exported floor. A forced
+exit 28.6 ms after the reward response preserved position, quest and items.
+A repeat turn-in failed and the second hero's journal stayed unchanged.
+The two UE clients have yet to repeat this scenario on the grid.
