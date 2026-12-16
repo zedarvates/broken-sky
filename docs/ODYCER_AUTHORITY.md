@@ -47,7 +47,7 @@ on every call after login. Keep all identifiers as decimal strings.
 | `/uo/login` | `username`, `password` | Opaque session |
 | `/uo/heroes` | none | Owned heroes |
 | `/uo/create` | `name` | New human warrior ID |
-| `/uo/enter` | `hero` | Runtime actor, position, sequence, roster generation and peers |
+| `/uo/enter` | `hero`, plus `zone` for [Dawnglade](ODYCER_ZONE.md#profile-check-at-admission) | Runtime actor, position, sequence, roster generation, peers and confirmed grid digest when requested |
 | `/uo/input` | `sequence`, `dx`, `dz` | Updated snapshot and `blocked` |
 | `/uo/quest` | Separate `sequence`, `action` | Journal, proximity refusal or reward state |
 | `/uo/logout` | none | Handle invalidated |
@@ -58,7 +58,7 @@ For example, after entering, send one request at a time and increase the sequenc
 {"ask":5,"session":"<opaque handle>","sequence":1,"dx":1,"dz":0}
 ```
 
-Each axis is an integer from âˆ’1 to 1. Send zeroes when idle to read updates.
+Each axis is an integer from -1 to 1. Send zeroes when idle to read updates.
 Zig caps each step at 100 ms and normalizes diagonal input. Replace the peer
 set on a newer generation. Reconcile the local display to the acknowledged
 position even when blocked. Never send speed, elapsed time or coordinates.

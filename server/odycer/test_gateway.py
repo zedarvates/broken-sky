@@ -71,6 +71,23 @@ class GatewayTests(unittest.TestCase):
             self.request("heroes")
         self.assertNotIn(self.key, self.gateway.links)
 
+    def test_terrain_is_bound_to_the_selected_world(self):
+        digest = "bc"*32
+        self.world.zone = digest
+        for extra in ({"position": [1, 0, 0]}, {"zone": None}, {"zone": digest.upper()}, {"height": 2.77}):
+            with self.assertRaises(ValueError):
+                self.request("enter", hero="3", **extra)
+        self.world.enter.assert_not_called()
+        self.assertEqual(self.request("enter", hero="3", zone=digest)["zone"], digest)
+        self.world.enter.assert_called_once_with(3, digest)
+
+    def test_mismatched_selection_revokes_link(self):
+        self.world.zone = "ab"*32
+        with self.assertRaises(OSError):
+            self.request("enter", hero="3", zone="cd"*32)
+        self.assertNotIn(self.key, self.gateway.links)
+        self.world.close.assert_called_once()
+
     def test_no_client_state_or_replays(self):
         self.world.runtime = 9
         self.world.position = (1, 2, 3)

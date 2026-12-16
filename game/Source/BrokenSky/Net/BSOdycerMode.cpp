@@ -11,6 +11,9 @@
 
 namespace
 {
+	// Collision bake paired with the 3.14 Dawnglade map and capsule.
+	constexpr TCHAR DawngladeGrid[] = TEXT("620fce723bb383f68b4d535eb60140e7cb28c35c70b0b4cdb250ae67350eeeaf");
+
 	bool SkyPosition(const FJsonObject& Record, FVector& Result)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
@@ -56,6 +59,7 @@ void ABSOdycerMode::Enter()
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("hero"), Hero);
+	if (Zone.bLoaded) Request->SetStringField(TEXT("zone"), DawngladeGrid);
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/enter"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
 		{
@@ -85,6 +89,11 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	}
 	if (Sequence == 0)
 	{
+		if (Zone.bLoaded)
+		{
+			if (Reply.Text(TEXT("zone")) != DawngladeGrid) return Fail();
+			UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Dawnglade grid"));
+		}
 		ActorId = Id;
 		Initial = Position;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
@@ -148,7 +157,10 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 		if (!Reply.Body->TryGetArrayField(TEXT("point"), Point) || Point->Num() != 2 ||
 			!(*Point)[0]->TryGetNumber(X) || !(*Point)[1]->TryGetNumber(Z) ||
 			!FMath::IsFinite(X) || !FMath::IsFinite(Z)) return Fail();
-		QuestPoint = FVector(Z, X, Zone.bLoaded && QuestPhase == TEXT("active") ? 2.77 : 0.) * 100.;
+		double Height = 0.;
+		if (Zone.bLoaded && (!Reply.Body->TryGetNumberField(TEXT("height"), Height) ||
+			!FMath::IsFinite(Height) || FMath::Abs(Height) > 2000.)) return Fail();
+		QuestPoint = FVector(Z, X, Height) * 100.;
 	}
 	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
 		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),

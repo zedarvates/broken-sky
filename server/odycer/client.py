@@ -1,11 +1,23 @@
 """Launch one isolated Unreal movement client against the local accounts service."""
 import argparse
 import getpass
+import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
 import subprocess
+
+
+ZONE_MAP_SHA256 = "8a4348e9a17406c0e8d8db1d057ae413a93ca77e79d2122a9e6f74221be921d3"
+
+
+def compatible_zone(project):
+    try:
+        with (project.parent / "Content/BrokenSky/Maps/L_Zone.umap").open("rb") as file:
+            return hashlib.file_digest(file, "sha256").hexdigest() == ZONE_MAP_SHA256
+    except OSError:
+        return False
 
 
 class LocalAccount:
@@ -61,6 +73,8 @@ def main():
     project = Path(__file__).resolve().parents[2] / "game/BrokenSky.uproject"
     if not editor.is_file() or not project.is_file() or not 1 <= args.port <= 65535:
         parser.error("Check the engine path, game checkout and local port")
+    if args.zone and not compatible_zone(project):
+        parser.error("Missing or incompatible L_Zone map. Check the asset pack and grid version.")
     account = LocalAccount(args.port)
     try:
         account.session = account.call("login", username=input("UO user: "), password=getpass.getpass())["session"]

@@ -49,7 +49,27 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(self.api.call_args_list[2].kwargs, {"name": "Lunoria"})
         self.assertEqual(self.start.call_args.kwargs["env"]["BS_UO_TEST_HERO"], "42")
 
-    def test_zone_launch_and_loading_lease(self):
+    def test_wrong_map_prevents_login(self):
+        with patch("sys.argv", self.args + ["--zone"]), patch.object(client, "compatible_zone", return_value=False), \
+                contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            client.main()
+        self.api.assert_not_called()
+        self.start.assert_not_called()
+
+    def test_local_map_digest(self):
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root) / "BrokenSky.uproject"
+            level = project.parent / "Content/BrokenSky/Maps/L_Zone.umap"
+            self.assertFalse(client.compatible_zone(project))
+            level.parent.mkdir(parents=True)
+            level.write_bytes(b"fixture")
+            self.assertFalse(client.compatible_zone(project))
+            with patch.object(client, "ZONE_MAP_SHA256", client.hashlib.sha256(b"fixture").hexdigest()):
+                self.assertTrue(client.compatible_zone(project))
+
+    @patch.object(client, "compatible_zone", return_value=True)
+    def test_zone_launch_and_loading_lease(self, check):
+        self.addCleanup(check.assert_called_once)
         self.api.side_effect = [{"session": "opaque-handle"}, {"heroes": [{"name": "Lunoria", "id": "42"}]},
                                 {"heroes": []}, OSError("selected"), {}]
         with patch("sys.argv", self.args + ["--zone", "--welcome"]), patch("subprocess.Popen") as start:

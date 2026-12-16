@@ -17,17 +17,23 @@ def interact(world, sequence, action):
         raise ValueError("Invalid quest intent")
     world.send(70, REQUEST.pack(1, world.nonce, sequence, ACTIONS[action]))
     packet = world.receive(71, 10)
-    if len(packet) != REPLY.size:
+    terrain = world.zone is not None
+    if len(packet) != REPLY.size + (4 if terrain else 0):
         raise ProtocolError("Invalid interaction response")
-    version, result, phase, nonce, seq, x, z, level, xp, silver, badges, loaves = REPLY.unpack(packet)
-    if ((version, nonce, seq) != (1, world.nonce, sequence) or result >= len(RESULTS)
+    version, result, phase, nonce, seq, x, z, level, xp, silver, badges, loaves = REPLY.unpack_from(packet)
+    if ((version, nonce, seq) != (2 if terrain else 1, world.nonce, sequence) or result >= len(RESULTS)
             or phase >= len(PHASES) or not math.isfinite(x) or not math.isfinite(z)):
         raise ProtocolError("Invalid interaction response")
+    height = struct.unpack_from("!f", packet, REPLY.size)[0] if terrain else 0.0
+    if not math.isfinite(height):
+        raise ProtocolError("Invalid contact elevation")
     response = {"sequence": seq, "result": RESULTS[result]}
     if result in (1, 5):
         return response
     response.update(phase=PHASES[phase], level=level, xp=str(xp), silver=str(silver),
                     badges=badges, loaves=loaves)
     if phase < 2:
+        if terrain:
+            response["height"] = height
         response.update(target=["Hegga", "Maera"][phase], point=[x, z])
     return response

@@ -54,6 +54,15 @@ class Link:
             uid = body.get("hero")
             if not isinstance(uid, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", uid):
                 raise ValueError
+            if set(body) - {"ask", "session", "hero", "zone"}:
+                raise ValueError
+            if "zone" in body:
+                if not isinstance(body["zone"], str) or not re.fullmatch("[0-9a-f]{64}", body["zone"]):
+                    raise ValueError
+                world.enter(int(uid), body["zone"])
+                if world.zone != body["zone"]:
+                    raise OSError("Unconfirmed terrain")
+                return dict(self.snapshot(), zone=world.zone)
             world.enter(int(uid))
             return self.snapshot()
         raise ValueError

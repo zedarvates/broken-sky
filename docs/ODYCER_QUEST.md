@@ -35,9 +35,11 @@ IDs are never accepted as inputs. Unknown actions and extra fields fail as
 | `not_installed` | Hide the quest and check the server fixture. |
 | `unavailable` | Reload the journal and check the server log before retrying. |
 
-The pilot points are stationary on the flat test world. A three-metre
-server-side radius gates the interactions. `point` contains X and Z in
-metres. XP and silver are decimal strings to preserve 64-bit precision.
+A three-metre server-side radius gates each stationary interaction.
+`point` contains X and Z in metres. After [grid admission](ODYCER_ZONE.md#profile-check-at-admission)
+the v2 journal includes a finite `height` in metres from the server grid.
+The gateway requires exactly 51 bytes for v2 with the elevation appended
+as a big-endian float. Flat sessions retain the 47-byte v1 response. XP and silver are decimal strings to preserve 64-bit precision.
 Badge and loaf counts cover the bag only. The client must never apply
 the reward locally.
 
@@ -51,6 +53,5 @@ interaction, check the second character, log out and restart the isolated
 GameServer. Require identical journal state and item counts after re-entry.
 Test a full bag and interruption during the checkpoint independently.
 
-The interaction points do not provide NPC appearance, dialogue choices,
-navigation, or visibility checks against the valley terrain. Those features
-need the matching map, NPC actors and client presentation.
+The development client displays a static contact for each journal target.
+NPC navigation, dialogue choices and line-of-sight checks remain open.

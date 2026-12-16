@@ -1,5 +1,6 @@
 """One synchronous UO TLS session per player. Use from a single transport worker."""
 import math
+import re
 import secrets
 import socket
 import struct
@@ -70,6 +71,7 @@ class World:
         self.runtime = self.nonce = self.sequence = self.generation = 0
         self.players = {}
         self.position = None
+        self.zone = None
 
     @classmethod
     def connect(cls, provider, username, password, manifest):
@@ -142,12 +144,19 @@ class World:
             raise ProtocolError("Character creation refused")
         return int.from_bytes(reply[:8], "big")
 
-    def enter(self, uid):
+    def enter(self, uid, zone=None):
+        if zone is not None and (not isinstance(zone, str) or not re.fullmatch("[0-9a-f]{64}", zone)):
+            raise ValueError("Expected lowercase terrain SHA-256")
         if self.runtime or uid not in self.list_characters():
             raise ValueError("Select an owned character before joining")
+        selection = struct.pack("!Q", uid)
+        if zone is not None:
+            selection += bytes([2]) + bytes.fromhex(zone)
         deadline = time.monotonic() + 30
         while True:
-            self.send(22, struct.pack("!Q", uid))
+            self.send(22, selection)
+            if zone is not None and self.receive(22, deadline - time.monotonic()) != selection:
+                raise ProtocolError("Terrain profile not acknowledged")
             data = self.receive(22, deadline - time.monotonic())
             if data != struct.pack("!QB", uid, 2):
                 break
@@ -162,6 +171,7 @@ class World:
         if self.receive(580) != b"\0" + request:
             raise ProtocolError("World selection refused")
         self.runtime, self.nonce = runtime, nonce
+        self.zone = zone
         self.receive(587)
         self.move(0, 0)
         return self.position

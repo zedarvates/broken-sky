@@ -56,6 +56,33 @@ class WorldTests(unittest.TestCase):
             World(stream).enter(62)
         self.assertEqual(stream.requests, [frame(23, b"")])
 
+    def test_grid_selection_requires_exact_ack_before_spawn(self):
+        uid = struct.pack("!Q", 61)
+        selection = uid + bytes([2]) + bytes.fromhex("ab"*32)
+        old = uid + bytes(20) + struct.pack("!Q", 10)
+        for ack in (old, selection[:-1], uid + bytes([5]), bytes(8) + selection[8:],
+                    selection[:-1] + bytes([0])):
+            stream = Stream(frame(23, b"\0\1" + self.record) + frame(22, ack))
+            world = World(stream)
+            with self.assertRaises(ProtocolError):
+                world.enter(61, "ab"*32)
+            self.assertEqual(stream.requests, [frame(23, b""), frame(22, selection)])
+            self.assertEqual(world.runtime, 0)
+            self.assertIsNone(world.zone)
+
+    def test_missing_grid_uses_flat_selection_only(self):
+        uid = struct.pack("!Q", 61)
+        stream = Stream(frame(23, b"\0\1" + self.record) + frame(22, uid + bytes([5])))
+        with self.assertRaises(ProtocolError):
+            World(stream).enter(61)
+        self.assertEqual(stream.requests, [frame(23, b""), frame(22, uid)])
+
+    def test_reject_invalid_digest_before_contacting_server(self):
+        for bad in (False, 1, [], "a"*63, "0"*65, "AB"*32, "zz"*32):
+            with self.assertRaises(ValueError):
+                World(self.stream).enter(61, bad)
+        self.assertEqual(self.stream.requests, [])
+
     def test_directions_only_and_confirmed_state(self):
         for x in (-2, 1.0, False, 2, 0.1):
             with self.assertRaises(ValueError):

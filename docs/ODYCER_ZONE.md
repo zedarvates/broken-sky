@@ -56,7 +56,30 @@ The current server uses the nearest sample, validates every crossing, and
 requires both cardinal paths for a diagonal. Existing movement checks still
 apply. Use manual directional input or a route following open edges. For the
 development client use a fresh standalone process and the matching map.
-The client currently cannot negotiate the map digest with the server.
+The Python launcher hashes the local L_Zone.umap before requesting credentials.
+This covers the map package only, not referenced meshes.
+The L_Zone client pins the expected grid digest at build time. Deploy the
+matching client, accounts gateway and private Zig build together. For a new
+bake, review the geometry and update the pin before rebuilding the client.
+
+### Profile check at admission
+
+The client includes the expected lowercase 64-digit SHA-256 in the
+`zone` field of `/uo/enter`. The accounts gateway sends character selection
+over TLS as an eight-byte big-endian owned hero ID, version byte 2 and
+32 raw digest bytes. Zig compares the digest with the bytes it loaded at
+startup, before mounting the character. It acknowledges the exact request
+on opcode 22, then applies normal ownership, lease and recovery checks.
+The acknowledgement alone grants no access. Each pending selection retry
+must repeat both checks.
+
+A missing or mismatched binding on a grid server returns selection status
+5. The gateway drops the handle on refusal or missing acknowledgement.
+Log in again only after checking the deployment. The Entry pilot omits
+`zone` and uses the original eight-byte selection on a flat server.
+A grid client cannot select a hero on that server. These compatibility
+checks do not prove that a player's machine is trustworthy. Zig still
+validates each input, collision, elevation and interaction independently.
 
 ## Launch two L_Zone clients
 
@@ -173,7 +196,7 @@ verified both positions within 1 cm, separate journals and a rejected
 second turn-in. The local DLL included unpublished diagnostic UI. This run
 did not measure rendering, manual input, combat or the rest of the map.
 
-A subsequent run paired a rendered D3D12 client at 1280 × 720 with a
+A subsequent run paired a rendered D3D12 client at 1280 x 720 with a
 NullRHI peer. Inspection of three frames showed both heroes with Hegga,
 the moving hero with the direction to Maera, and the interaction prompt
 beside Maera at the fountain. The route matched all 388 cells in order
