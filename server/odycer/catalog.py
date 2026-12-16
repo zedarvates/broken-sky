@@ -102,8 +102,14 @@ def welcome(catalog):
     return docs
 
 
-def export(catalog, output):
+def export(catalog, output, *, kits=False):
     documents = welcome(catalog)
+    if kits:
+        from .kits import starting_kits
+        gear = starting_kits(catalog)
+        if documents.keys() & gear.keys():
+            raise ValueError("Conflicting kit and quest templates")
+        documents.update(gear)
     output.mkdir(parents=True, exist_ok=False)
     for name, body in documents.items():
         path = output / name
@@ -116,8 +122,11 @@ def export(catalog, output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh fixture directory outside the live server")
+    parser.add_argument("--kits", action="store_true", help="Include the five starting loadouts")
     args = parser.parse_args()
+    if args.kits and not args.output:
+        parser.error("--kits requires --output")
     source = read_catalog()
     print(json.dumps(audit(source), indent=2))
     if args.output:
-        export(source, args.output)
+        export(source, args.output, kits=args.kits)

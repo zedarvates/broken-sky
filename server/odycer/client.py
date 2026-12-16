@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from .kits import CLASSES
+
 
 ZONE_MAP_SHA256 = "8a4348e9a17406c0e8d8db1d057ae413a93ca77e79d2122a9e6f74221be921d3"
 
@@ -66,9 +68,12 @@ def main():
     parser.add_argument("--port", type=int, default=7700)
     parser.add_argument("--hero", required=True, help="Existing UO character name")
     parser.add_argument("--create", action="store_true", help="Create this character if missing")
+    parser.add_argument("--class", dest="hero_class", choices=CLASSES, help="Starting kit for a new hero")
     parser.add_argument("--welcome", action="store_true", help="Use the installed welcome quest fixture")
     parser.add_argument("--zone", action="store_true", help="Load L_Zone with a grid-enabled private server")
     args = parser.parse_args()
+    if args.hero_class and not args.create:
+        parser.error("--class requires --create")
     editor = args.engine / "Engine/Binaries/Win64/UnrealEditor.exe"
     project = Path(__file__).resolve().parents[2] / "game/BrokenSky.uproject"
     if not editor.is_file() or not project.is_file() or not 1 <= args.port <= 65535:
@@ -81,7 +86,8 @@ def main():
         rows = account.call("heroes")["heroes"]
         matches = [r["id"] for r in rows if r["name"] == args.hero]
         if not matches and args.create:
-            matches.append(account.call("create", name=args.hero)["id"])
+            options = {"class": args.hero_class} if args.hero_class else {}
+            matches.append(account.call("create", name=args.hero, **options)["id"])
         if len(matches) != 1:
             parser.error("Expected one owned character with that exact name")
         level = "/Game/BrokenSky/Maps/L_Zone" if args.zone else "/Engine/Maps/Entry"

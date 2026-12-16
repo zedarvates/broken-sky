@@ -7,6 +7,7 @@ import struct
 import time
 
 from .bridge import _login, _read
+from .kits import CLASSES
 
 WORLD = b"vates_carte"
 
@@ -135,10 +136,12 @@ class World:
         self.send(23)
         return characters(self.receive(23))
 
-    def create(self, name):
+    def create(self, name, hero_class="warrior"):
         if self.runtime:
             raise ValueError("Already in world")
-        self.send(20, _string(name.encode("utf-8")) + _string(b"human") + _string(b"warrior") + b"\0")
+        if hero_class not in (*CLASSES, "warrior"):
+            raise ValueError("Unknown starting class")
+        self.send(20, _string(name.encode("utf-8")) + _string(b"human") + _string(hero_class.encode("ascii")) + b"\0")
         reply = self.receive(20, 30)
         if len(reply) != 9 or reply[8] or not any(reply[:8]):
             raise ProtocolError("Character creation refused")

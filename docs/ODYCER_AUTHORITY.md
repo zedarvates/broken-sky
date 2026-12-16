@@ -9,7 +9,7 @@ server build supplied separately. The public fork alone cannot run that server.
 
 | Area | Zig profile today | Remaining work before switching the game |
 | --- | --- | --- |
-| Identity and admission | LoginServer authenticates. GameServer checks the manifest, account and selected character. | Map the full character creator to UO catalog IDs. |
+| Identity and admission | LoginServer authenticates. GameServer checks the manifest, account and selected character. Optional [class kits](ODYCER_CATALOG.md#optional-class-kits) cover five classes. | Map races, appearance and alternate outfits. |
 | World and collisions | UO test world `vates_carte` with optional [Dawnglade capsule grid](ODYCER_ZONE.md) enforced by Zig | Verify rendered L_Zone play, then extend the single-layer grid to dynamic obstacles and full map coverage. |
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
@@ -46,7 +46,7 @@ on every call after login. Keep all identifiers as decimal strings.
 | --- | --- | --- |
 | `/uo/login` | `username`, `password` | Opaque session |
 | `/uo/heroes` | none | Owned heroes |
-| `/uo/create` | `name` | New human warrior ID |
+| `/uo/create` | `name`, optional `class` from the kit table | New human character ID |
 | `/uo/enter` | `hero`, plus `zone` for [Dawnglade](ODYCER_ZONE.md#profile-check-at-admission) | Runtime actor, position, sequence, roster generation, peers and confirmed grid digest when requested |
 | `/uo/input` | `sequence`, `dx`, `dz` | Updated snapshot and `blocked` |
 | `/uo/quest` | Separate `sequence`, `action` | Journal, proximity refusal or reward state |
@@ -84,11 +84,10 @@ Opcode 51 must carry the native `ff 49 48 02` layout. The JSON result has
 and `defense`. The template field is a 32-bit display hint. Different keys
 can share its low bits. Never use it to authorize an action.
 
-The test warrior still receives UO's generic starter inventory. The original
-game selects starting pieces through `UBSGameSettings::FindGear` and
-`UBSInventoryComponent::StartingPieces`. Those class kits still need to be
-mapped into the server catalog. Keep the starter claim server-side and
-compare reward deltas against each character's own starting bag.
+The optional kit profile resolves the class on Zig and loads the item
+templates server-side. The gateway rejects client-supplied gear, slots
+and starting balances. Existing characters retain their original inventory.
+Compare reward deltas against each character's own starting bag.
 
 ## Verification gates
 

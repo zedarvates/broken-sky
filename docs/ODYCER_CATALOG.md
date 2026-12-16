@@ -1,4 +1,4 @@
-# Convert the welcome quest to UO templates
+# Convert the welcome quest and starting gear to UO templates
 
 Run these commands from the repository root with Python 3.11 or later.
 The first reads the game data without writing files. The second creates a
@@ -39,6 +39,58 @@ field. The welcome reward is 55 XP, 5 silver, one badge and two loaves.
 Badge XP bonuses and food regeneration still need server effect handlers.
 The sidecar records X and Z in metres relative to Hegga. Maera is at
 (152.5, −43.75). Ground height must come from the server collision map.
+
+## Optional class kits
+
+Use a private GameServer build that supports Broken Sky starting kits.
+Generate a fresh fixture from the same checkout as the clients.
+
+```powershell
+python -B -m server.odycer.catalog --kits --output "$env:TEMP/sky-class-fixture"
+python -B -m unittest server.odycer.test_catalog server.odycer.test_kits
+```
+
+This includes the welcome fixture above. It adds 26 item templates and
+`broken_sky_kits.json`. Merge the templates into the isolated server's
+catalog, checking for collisions. Place both JSON files from the fixture
+root in the test server's working directory before starting it with
+`UO_BROKEN_SKY=1`. The process reads the kit manifest once. Keep the
+templates and manifest together. A missing item or incompatible slot
+must prevent creation. Without the manifest, default creation retains
+the generic UO starter path.
+
+The exporter reads the hand assignments from `+ClassGear` in
+[DefaultGame.ini](../game/Config/DefaultGame.ini) and the four default
+armor pieces from `start_for` in `items.json`. A single paired item
+referenced by both hands produces one instance, as in `StartingPieces`.
+
+| Creation choice | Stored UO class | Equipped items |
+| --- | --- | --- |
+| `cl_knight` | `warrior` | 6 including the shield |
+| `cl_archer` | `ranger` | 5 |
+| `cl_mage` | `mage` | 5 |
+| `cl_mender` | `healer` | 5 |
+| `cl_skirmisher` | `adventurer` | 5 including the paired daggers |
+
+With the [Dawnglade setup](ODYCER_ZONE.md) active, launch a fresh hero.
+
+```powershell
+python -B -m server.odycer.client --engine "C:\Program Files\Epic Games\UE_5.9" --zone --welcome --hero Solaris --create --class cl_archer
+```
+
+The class applies only when creating a missing hero. Omit both creation
+options on subsequent logins. Existing saves keep their gear. The default
+choice with kits installed is the knight. Inspect the bag with **I**.
+The server creates the character, equipped rows and starter claim in one
+transaction. Expect zero initial silver, no generic items and one claim
+per new character. Restart before first selection and again after logout.
+Compare item IDs, counts, slots and currency after each mount. After the
+welcome reward, expect five silver and two additional stacks.
+
+These are default loadouts for human characters. The UO class names above
+are storage mappings. The skirmisher uses the adventurer base class until
+its abilities are ported. Class abilities, percentage bonuses, alternative
+starting outfits and mesh changes on the rendered hero remain outstanding.
 
 ## Runtime limits
 

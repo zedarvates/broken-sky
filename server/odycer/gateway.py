@@ -7,6 +7,7 @@ import time
 from .world import World
 from .quest import interact
 from .inventory import inventory
+from .kits import CLASSES
 
 
 class Link:
@@ -52,9 +53,11 @@ class Link:
             return {"heroes": [dict(row, id=str(uid)) for uid, row in world.list_characters().items()]}
         if path == "/create":
             name = body.get("name")
+            if set(body) - {"ask", "session", "name", "class"} or ("class" in body and body["class"] not in CLASSES):
+                raise ValueError
             if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{2,15}", name):
                 raise ValueError
-            return {"id": str(world.create(name))}
+            return {"id": str(world.create(name, body.get("class", "warrior")))}
         if path == "/enter":
             uid = body.get("hero")
             if not isinstance(uid, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", uid):
