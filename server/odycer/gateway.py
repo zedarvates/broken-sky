@@ -6,6 +6,7 @@ import time
 
 from .world import World
 from .quest import interact
+from .inventory import inventory
 
 
 class Link:
@@ -25,6 +26,10 @@ class Link:
 
     def dispatch(self, path, body):
         world = self.world
+        if path == "/inventory":
+            if set(body) - {"ask", "session"}:
+                raise ValueError
+            return inventory(world)
         if path == "/quest":
             seq = body.get("sequence")
             if (type(seq) is not int or seq <= self.quest_id
@@ -69,7 +74,8 @@ class Link:
 
 
 class Gateway:
-    paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input", "/uo/quest", "/uo/logout")
+    paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
+             "/uo/quest", "/uo/inventory", "/uo/logout")
 
     def __init__(self, provider, manifest):
         self.provider = provider

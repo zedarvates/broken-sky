@@ -14,7 +14,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |
-| Loot, inventory and economy | The welcome quest grants two item types and currency. Direct client writes are disabled. | Resolve ownership, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
+| Loot, inventory and economy | The welcome quest grants two item types and currency. The gateway reads the selected hero's native bag. | Add item use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -50,6 +50,7 @@ on every call after login. Keep all identifiers as decimal strings.
 | `/uo/enter` | `hero`, plus `zone` for [Dawnglade](ODYCER_ZONE.md#profile-check-at-admission) | Runtime actor, position, sequence, roster generation, peers and confirmed grid digest when requested |
 | `/uo/input` | `sequence`, `dx`, `dz` | Updated snapshot and `blocked` |
 | `/uo/quest` | Separate `sequence`, `action` | Journal, proximity refusal or reward state |
+| `/uo/inventory` | none | Full read-only bag and silver after admission |
 | `/uo/logout` | none | Handle invalidated |
 
 For example, after entering, send one request at a time and increase the sequence.
@@ -63,9 +64,35 @@ Zig caps each step at 100 ms and normalizes diagonal input. Replace the peer
 set on a newer generation. Reconcile the local display to the acknowledged
 position even when blocked. Never send speed, elapsed time or coordinates.
 
+## Reading the bag
+
+After entering, POST `{"ask":6,"session":"<opaque handle>"}` to
+`/uo/inventory`. Refresh on opening the bag and after a reward. Replace
+the entire view on success. Never add quest counters to the returned stacks.
+Discard the view on logout or transport failure.
+
+The gateway sends opcode 50 with bytes `00 05` and the admission nonce
+(big-endian uint32). The dedicated profile checks the selected character,
+world and nonce before invoking native inventory view 5. Require a server
+build with this check. Earlier builds ignore this request. A timeout ends
+the session. The profile ignores direct inventory mutations.
+
+Opcode 51 must carry the native `ff 49 48 02` layout. The JSON result has
+`silver` as a decimal string and `items` as an array. Each stack contains
+`id`, `template` (decimal strings), `name`, `quantity`, `durability`,
+`maxDurability`, `quality`, `kind`, `equipped`, `slot` (nullable), `healing`
+and `defense`. The template field is a 32-bit display hint. Different keys
+can share its low bits. Never use it to authorize an action.
+
+The test warrior still receives UO's generic starter inventory. The original
+game selects starting pieces through `UBSGameSettings::FindGear` and
+`UBSInventoryComponent::StartingPieces`. Those class kits still need to be
+mapped into the server catalog. Keep the starter claim server-side and
+compare reward deltas against each character's own starting bag.
+
 ## Verification gates
 
-Run `python -B -m unittest server.odycer.test_world server.odycer.test_gateway server.odycer.test_bridge`
+Run `python -B -m unittest server.odycer.test_inventory server.odycer.test_world server.odycer.test_gateway server.odycer.test_bridge`
 from the repository root. These tests use simulated transports. Separately,
 connect two disposable users to real servers, try selecting each other's
 characters, walk in opposite directions and verify mutual updates. Replay a
