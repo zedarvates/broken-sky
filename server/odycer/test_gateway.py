@@ -34,6 +34,37 @@ class GatewayTests(unittest.TestCase):
             self.request("heroes")
         self.world.close.assert_called_once()
 
+    def test_loading_heartbeat_does_not_extend_idle_lease(self):
+        link = self.gateway.links[self.key]
+        link.last -= 10
+        before = link.last
+        self.world.receive.return_value = bytes(10)
+        self.gateway._maintain(self.key, link)
+        self.world.send.assert_called_once_with(254)
+        self.world.receive.assert_called_once_with(253, 2)
+        self.assertEqual(link.last, before)
+        link.last -= 60
+        self.gateway._maintain(self.key, link)
+        self.world.close.assert_called_once()
+
+    def test_invalid_heartbeat_revokes_link(self):
+        link = self.gateway.links[self.key]
+        link.last -= 10
+        self.world.receive.return_value = b""
+        self.gateway._maintain(self.key, link)
+        self.assertNotIn(self.key, self.gateway.links)
+
+    def test_idle_world_drains_without_simulating_input(self):
+        self.world.runtime = 44
+        self.world.receive.return_value = bytes(10)
+        link = self.gateway.links[self.key]
+        link.last -= 2
+        self.gateway._maintain(self.key, link)
+        self.world.send.assert_called_once_with(254)
+        self.world.receive.assert_called_once_with(253, 2)
+        self.world.move.assert_not_called()
+        self.assertEqual(link.input_id, 0)
+
     def test_protocol_failure_evicts_stream(self):
         self.world.list_characters.side_effect = ProtocolError()
         with self.assertRaises(ProtocolError):

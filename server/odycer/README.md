@@ -1,5 +1,9 @@
 # Ultimate Odycer login for Broken Sky
 
+This page covers identity integration for the Unreal realm. For a character
+and world owned by the Zig server, follow the [world setup](../../docs/ODYCER_AUTHORITY.md)
+and [development client guide](../../docs/ODYCER_CLIENT.md).
+
 For other engines, migration stages and Linux hosting, see the
 [migration guide](../../docs/ULTIMATE_ODYCER_MIGRATION.md) and
 [Hostinger deployment prompt](../../README.md#hostinger-game-server-prompt).

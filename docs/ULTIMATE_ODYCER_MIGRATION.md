@@ -4,7 +4,12 @@ Start with one playable path. A player signs in, selects a hero, joins a world,
 moves, leaves and returns to the saved position. Record the current behavior before
 moving any part of that path. This guide uses Broken Sky as the worked example.
 
-| Capability | Owner in this fork | What a deeper migration requires |
+The table describes the original Unreal realm with optional UO login. The
+separate [Zig world pilot](ODYCER_AUTHORITY.md) uses UO characters and
+directional input. See the [two-client instructions](ODYCER_CLIENT.md) and
+[private Hostinger prompt](../README.md#hostinger-prompt-for-the-private-zig-world).
+
+| Capability | Owner in the Unreal realm | What a deeper migration requires |
 | --- | --- | --- |
 | Account authentication | Ultimate Odycer LoginServer over TLS when enabled | Provision existing UO identities and plan account recovery |
 | Local sessions, heroes, entry tickets and saves | Broken Sky accounts service and PostgreSQL | Migrate IDs and records with a tested reverse mapping |

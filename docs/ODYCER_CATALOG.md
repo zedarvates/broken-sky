@@ -42,9 +42,7 @@ The sidecar records X and Z in metres relative to Hegga. Maera is at
 
 ## Runtime limits
 
-The catalogue defines content. The sidecar still needs an interaction
-handler to bind instances to the two NPC roles and verify proximity in
-the correct world. Keep quest requests closed until those checks and
-durable reward delivery are connected. Verify distant interaction,
+The catalogue defines content. The optional [interaction handler](ODYCER_QUEST.md)
+binds the two roles to stationary points in the test world. Verify distant interaction,
 double turn-in, failed inventory insertion, reconnect and restart with
 two characters. The other 36 quests remain listed as unconverted.

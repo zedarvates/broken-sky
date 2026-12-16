@@ -12,10 +12,10 @@ server build supplied separately. The public fork alone cannot run that server.
 | Identity and admission | LoginServer authenticates. GameServer checks the manifest, account and selected character. | Map the full character creator to UO catalog IDs. |
 | World and collisions | UO test world `vates_carte` and its movement checks | Export L_Zone terrain, obstacles and spawn points, load through UO templates and compare collision probes. |
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
-| Presence | Scoped player rosters and authoritative positions | Render interpolation, animation, equipment and removal on the UE client. |
+| Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Add interpolation, animation and equipment. |
 | NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |
-| Loot, inventory and economy | Writes disabled | Resolve ownership, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
-| Quests and progression | Character list exposes level | Translate objectives and rewards to UO templates. Credit events once, including after a retry. |
+| Loot, inventory and economy | The welcome quest grants two item types and currency. Direct client writes are disabled. | Resolve ownership, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
+| Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
 Keep the original single-player and realm paths available. Within a Zig session,
@@ -49,6 +49,7 @@ on every call after login. Keep all identifiers as decimal strings.
 | `/uo/create` | `name` | New human warrior ID |
 | `/uo/enter` | `hero` | Runtime actor, position, sequence, roster generation and peers |
 | `/uo/input` | `sequence`, `dx`, `dz` | Updated snapshot and `blocked` |
+| `/uo/quest` | Separate `sequence`, `action` | Journal, proximity refusal or reward state |
 | `/uo/logout` | none | Handle invalidated |
 
 For example, after entering, send one request at a time and increase the sequence.

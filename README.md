@@ -6,7 +6,8 @@
 
 **Experimental fork · [Local setup](server/odycer/README.md) · [Migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hostinger prompt](#hostinger-game-server-prompt)**
 
-Build this branch to use the optional login provider. The downloads below are from the original project.
+Build this branch for optional Odycer login or the [private Zig world pilot](docs/ODYCER_CLIENT.md).
+The downloads below are from the original project.
 
 **An online MMO in Unreal Engine 5.9, built with AI agents.**
 
@@ -110,9 +111,49 @@ I'd like this to become a game people make together, so pull requests are open. 
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change and what gets checked.
 
+## Hostinger prompt for the private Zig world
+
+Use this prompt for the [Zig pilot](docs/ODYCER_AUTHORITY.md). You need
+compatible Linux server builds and permission to use them on the VPS.
+
+```text
+Prepare a private Broken Sky movement and welcome quest test on my existing
+Hostinger Game Server VPS <saved SSH connection>. Use zedarvates/broken-sky,
+branch ultimate-odycer, at <reviewed commit>. Read docs/ODYCER_AUTHORITY.md,
+docs/ODYCER_CLIENT.md, docs/ODYCER_CATALOG.md and docs/ODYCER_QUEST.md.
+
+Check architecture, RAM, free disk, available ports, PostgreSQL, SSH access
+and support for custom processes. Verify the supplied UO Linux LoginServer
+and GameServer builds support the Broken Sky profile and interaction replies.
+Stop and report missing prerequisites. Never install an unrelated game
+template, reset the VPS, change production data or open public ports.
+
+Use a new unprivileged service account, private working directories, separate
+test databases, durable PostgreSQL settings and verified TLS. Read secrets
+from the approved secret store. Keep them out of Git, logs and chat. Export
+the welcome fixture to a new directory. Check for collisions and stage it
+only in the disposable UO runtime. Start LoginServer, then GameServer with
+UO_BROKEN_SKY=1. Verify the catalog and manifest. Run one accounts gateway
+with the matching BS_ODYCER_WORLD_MANIFEST and private TLS endpoints.
+
+Bind a private reverse proxy to loopback. Permit only the documented player
+POST routes under /uo/, overwrite X-Real-IP, and forward to the player
+listener. Use an SSH tunnel to this proxy on each trusted test workstation.
+Keep admin, database and raw internal account listeners inaccessible.
+Run two matching UE development clients locally with --welcome and --port
+set to the forwarded port. Check mutual movement, early talk refusal,
+completion, logout, isolated restart and no duplicate rewards.
+
+Report the tested commits, redacted results, service status, private tunnel
+instructions, recovery and rollback steps. Clearly label untested checks.
+Do not treat this pilot as a complete MMO or deploy a public service.
+```
+
 ## Hostinger game server prompt
 
-For the separate Zig world experiment, read the [authority map and private test procedure](docs/ODYCER_AUTHORITY.md).
+For the separate Zig world experiment, read the [authority map](docs/ODYCER_AUTHORITY.md),
+[two-client Unreal development guide](docs/ODYCER_CLIENT.md) and
+[quest conversion example](docs/ODYCER_CATALOG.md).
 The following prompt targets the existing Unreal realm with optional Odycer login.
 
 Use the [migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) to prepare your artifacts.

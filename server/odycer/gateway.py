@@ -5,6 +5,7 @@ import threading
 import time
 
 from .world import World
+from .quest import interact
 
 
 class Link:
@@ -13,6 +14,7 @@ class Link:
         self.lock = threading.Lock()
         self.last = time.monotonic()
         self.input_id = 0
+        self.quest_id = 0
 
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
@@ -23,6 +25,14 @@ class Link:
 
     def dispatch(self, path, body):
         world = self.world
+        if path == "/quest":
+            seq = body.get("sequence")
+            if (type(seq) is not int or seq <= self.quest_id
+                    or set(body) - {"ask", "session", "sequence", "action"}):
+                raise ValueError
+            reply = interact(world, seq, body.get("action"))
+            self.quest_id = seq
+            return reply
         if path == "/input":
             seq = body.get("sequence")
             if (not world.runtime or type(seq) is not int or not self.input_id < seq <= 0x7fffffff
@@ -50,7 +60,7 @@ class Link:
 
 
 class Gateway:
-    paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input", "/uo/logout")
+    paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input", "/uo/quest", "/uo/logout")
 
     def __init__(self, provider, manifest):
         self.provider = provider
@@ -64,16 +74,32 @@ class Gateway:
         self.reaper.start()
 
     def _expire(self):
-        while not self.stop.wait(5):
+        while not self.stop.wait(1):
             with self.lock:
                 entries = list(self.links.items())
             for key, link in entries:
+                if self.stop.is_set():
+                    break
                 if link.lock.acquire(blocking=False):
                     try:
-                        if time.monotonic() - link.last > 60:
-                            self.remove(key)
+                        self._maintain(key, link)
                     finally:
                         link.lock.release()
+
+    def _maintain(self, key, link):
+        idle = time.monotonic() - link.last
+        if idle > 60:
+            self.remove(key)
+        elif idle >= (1 if link.world.runtime else 4):
+            # Loading can also stall UE between admission and the first tick.
+            # Drain pending TLS snapshots while waiting for the heartbeat.
+            # A transport keepalive must never extend the player's idle lease.
+            try:
+                link.world.send(254)
+                if len(link.world.receive(253, 2)) != 10:
+                    self.remove(key)
+            except OSError:
+                self.remove(key)
 
     def close(self):
         self.stop.set()

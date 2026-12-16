@@ -1,0 +1,73 @@
+"""Launch one isolated Unreal movement client against the local accounts service."""
+import argparse
+import getpass
+import http.client
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+class LocalAccount:
+    def __init__(self, port):
+        self.port = port
+        self.ask = 0
+        self.session = ""
+
+    def call(self, route, **fields):
+        self.ask += 1
+        if self.session:
+            fields["session"] = self.session
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=45)
+        try:
+            conn.request("POST", "/uo/" + route, json.dumps(dict(fields, ask=self.ask)),
+                         {"Content-Type": "application/json"})
+            reply = conn.getresponse()
+            if reply.status != 200:
+                raise OSError("Accounts service unavailable")
+            data = json.load(reply)
+            if data.get("ask") != self.ask or data.get("ok") is not True:
+                raise OSError("Accounts service refused " + route)
+            return data
+        finally:
+            conn.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", type=Path, required=True, help="UE 5.9 installation directory")
+    parser.add_argument("--port", type=int, default=7700)
+    parser.add_argument("--hero", required=True, help="Existing UO character name")
+    parser.add_argument("--create", action="store_true", help="Create this character if missing")
+    parser.add_argument("--welcome", action="store_true", help="Use the installed welcome quest fixture")
+    args = parser.parse_args()
+    editor = args.engine / "Engine/Binaries/Win64/UnrealEditor.exe"
+    project = Path(__file__).resolve().parents[2] / "game/BrokenSky.uproject"
+    if not editor.is_file() or not project.is_file() or not 1 <= args.port <= 65535:
+        parser.error("Check the engine path, game checkout and local port")
+    account = LocalAccount(args.port)
+    try:
+        account.session = account.call("login", username=input("UO user: "), password=getpass.getpass())["session"]
+        rows = account.call("heroes")["heroes"]
+        matches = [r["id"] for r in rows if r["name"] == args.hero]
+        if not matches and args.create:
+            matches.append(account.call("create", name=args.hero)["id"])
+        if len(matches) != 1:
+            parser.error("Expected one owned character with that exact name")
+        return subprocess.call(
+            [editor.resolve(), project, "/Engine/Maps/Entry?game=/Script/BrokenSky.BSOdycerMode",
+             "-game", "-BSNoLoading", "-NoLiveCoding", f"-BSAccountsPort={args.port}",
+             *(["-BSOdycerWelcome"] if args.welcome else [])],
+            env=dict(os.environ, BS_UO_TEST_SESSION=account.session, BS_UO_TEST_HERO=matches[0]))
+    except (OSError, ValueError, KeyError):
+        parser.error("Failed to start the UO client. Check the local service, credentials and editor build.")
+    finally:
+        if account.session:
+            try:
+                account.call("logout")
+            except (OSError, ValueError):
+                pass  # The game normally logs out first.
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

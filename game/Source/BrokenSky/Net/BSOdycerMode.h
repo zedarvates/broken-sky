@@ -1,0 +1,42 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "BSOdycerMode.generated.h"
+
+struct FBSNetAnswer;
+
+/** Development-only UO transport and movement view on the empty engine map. */
+UCLASS()
+class BROKENSKY_API ABSOdycerMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ABSOdycerMode();
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	void Fail();
+	void Enter();
+	void Receive(const FBSNetAnswer& Reply);
+	void RequestQuest(const TCHAR* Action);
+	void ReceiveQuest(const FBSNetAnswer& Reply);
+	void RenderPlayers();
+	void Finish();
+
+	FString Session, Hero, ActorId;
+	int32 Sequence = 0;
+	int32 QuestSequence = 0;
+	bool bWelcome = false, bInteract = false;
+	FVector QuestPoint = FVector::ZeroVector;
+	FString QuestPhase, Journal;
+	int32 TestDirection = 0;
+	double Started = 0, NextInput = 0, ReadyAt = 0;
+	bool bPending = true, bDone = false, bSawPeer = false, bPeerMoved = false, bMoved = false;
+	FVector Confirmed = FVector::ZeroVector, Initial = FVector::ZeroVector, Display = FVector::ZeroVector;
+	TMap<FString, FVector> Peers, FirstSeen;
+	TWeakObjectPtr<class ACameraActor> Camera;
+};

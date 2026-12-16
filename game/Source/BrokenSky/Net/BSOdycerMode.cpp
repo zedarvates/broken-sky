@@ -1,0 +1,275 @@
+#include "BSOdycerMode.h"
+#include "BSNetCall.h"
+#include "Camera/CameraActor.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+
+namespace
+{
+	bool SkyPosition(const FJsonObject& Record, FVector& Result)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+		if (!Record.TryGetArrayField(TEXT("position"), Values) || Values->Num() != 3) return false;
+		double XYZ[3];
+		for (int32 I = 0; I < 3; ++I)
+		{
+			if (!(*Values)[I]->TryGetNumber(XYZ[I]) || !FMath::IsFinite(XYZ[I]) || FMath::Abs(XYZ[I]) > 1.e6) return false;
+		}
+		Result = FVector(XYZ[2], XYZ[0], XYZ[1]) * 100.;
+		return true;
+	}
+}
+
+ABSOdycerMode::ABSOdycerMode()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	DefaultPawnClass = nullptr;
+	HUDClass = nullptr;
+}
+
+void ABSOdycerMode::BeginPlay()
+{
+	Super::BeginPlay();
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	Started = FPlatformTime::Seconds();
+	if (GetNetMode() != NM_Standalone || !GetWorld()->GetMapName().EndsWith(TEXT("Entry"))) return Fail();
+	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerProbe="), TestDirection);
+	bWelcome = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWelcome"));
+	Hero = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_HERO"));
+	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
+	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
+	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
+	Enter();
+#else
+	bDone = true;
+#endif
+}
+
+void ABSOdycerMode::Enter()
+{
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("hero"), Hero);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/enter"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->Receive(Reply);
+		}, 45.f);
+}
+
+void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	const auto Id = Reply.Text(TEXT("actor"));
+	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+	FVector Position;
+	if (!Reply.bOk || Id.IsEmpty() || (!ActorId.IsEmpty() && Id != ActorId) ||
+		Reply.Int(TEXT("sequence"), -1) != Sequence || !SkyPosition(*Reply.Body, Position) ||
+		!Reply.Body->TryGetArrayField(TEXT("peers"), List)) return Fail();
+
+	TMap<FString, FVector> Snapshot;
+	for (const auto& Value : *List)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FString Peer;
+		FVector Point;
+		if (!Value->TryGetObject(Row) || !Row->IsValid() || !(*Row)->TryGetStringField(TEXT("actor"), Peer) ||
+			Peer.IsEmpty() || Peer == Id || Snapshot.Contains(Peer) || !SkyPosition(**Row, Point)) return Fail();
+		Snapshot.Add(Peer, Point);
+	}
+	if (Sequence == 0)
+	{
+		ActorId = Id;
+		Initial = Position;
+		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
+	}
+	// Rebase every prediction, including a rejected or obstructed move.
+	Display = Confirmed = Position;
+	Peers = MoveTemp(Snapshot);
+	bPending = false;
+	if (TestDirection == 0) return;
+	bSawPeer |= !Peers.IsEmpty();
+	for (const auto& Pair : Peers)
+	{
+		const FVector& First = FirstSeen.FindOrAdd(Pair.Key, Pair.Value);
+		bPeerMoved |= (First.Y - Pair.Value.Y) * TestDirection > 10.;
+	}
+	bMoved |= (Position.Y - Initial.Y) * TestDirection > 10.;
+	if (ReadyAt == 0 && bMoved && bPeerMoved && !Peers.IsEmpty())
+	{
+		ReadyAt = FPlatformTime::Seconds();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed local and remote movement direction=%d sequence=%d"), TestDirection, Sequence);
+	}
+	// Allow the other client to collect its own proof. A departure during
+	// this grace period does not undo a previously confirmed movement.
+	if (!bWelcome && ReadyAt > 0 && FPlatformTime::Seconds() - ReadyAt > 8.) Finish();
+	if (bWelcome && TestDirection == -1 && ReadyAt > 0 && Peers.IsEmpty())
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed departure"));
+		Finish();
+	}
+}
+
+void ABSOdycerMode::RequestQuest(const TCHAR* Action)
+{
+	bPending = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("action"), Action);
+	Request->SetNumberField(TEXT("sequence"), ++QuestSequence);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/quest"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveQuest(Reply);
+		}, 15.f);
+}
+
+void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != QuestSequence) return Fail();
+	bPending = false;
+	const FString Result = Reply.Text(TEXT("result"));
+	QuestPhase = Reply.Text(TEXT("phase"));
+	if (TestDirection && Result != TEXT("ok")) return Fail();
+	if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active"))
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Point = nullptr;
+		double X, Z;
+		if (!Reply.Body->TryGetArrayField(TEXT("point"), Point) || Point->Num() != 2 ||
+			!(*Point)[0]->TryGetNumber(X) || !(*Point)[1]->TryGetNumber(Z) ||
+			!FMath::IsFinite(X) || !FMath::IsFinite(Z)) return Fail();
+		QuestPoint = FVector(Z, X, 0) * 100.;
+	}
+	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
+		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),
+		Reply.Int(TEXT("badges")), Reply.Int(TEXT("loaves")));
+	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
+	{
+		if (ReadyAt == 0 || Reply.Int(TEXT("badges")) != 1 || Reply.Int(TEXT("loaves")) != 2 ||
+			Reply.Text(TEXT("xp")) != TEXT("55")) return Fail();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed welcome reward"));
+		Finish();
+	}
+}
+
+void ABSOdycerMode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (bDone) return;
+	const double Now = FPlatformTime::Seconds();
+	if (TestDirection && Now - Started > (bWelcome ? 155. : 65.)) return Fail();
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || ActorId.IsEmpty()) return;
+	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
+		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
+	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
+	if (bWelcome)
+	{
+		const FVector Delta = QuestPoint - Confirmed;
+		const bool bOffered = QuestPhase == TEXT("offered");
+		const bool bActive = QuestPhase == TEXT("active");
+		if (!TestDirection)
+		{
+			bInteract |= PC->WasInputKeyJustPressed(EKeys::E);
+			if (GEngine) GEngine->AddOnScreenDebugMessage(710001, 1.f, FColor::White, Journal);
+		}
+		else if (TestDirection == 1)
+		{
+			X = Z = 0;
+			if (bSawPeer && (bOffered || bActive))
+			{
+				X = FMath::Abs(Delta.Y) > 30 ? FMath::Sign(Delta.Y) : 0;
+				Z = FMath::Abs(Delta.X) > 30 ? FMath::Sign(Delta.X) : 0;
+				bInteract = Delta.Size2D() < 190;
+			}
+		}
+		else if (FMath::Abs(Initial.Y - Confirmed.Y) > 800.) X = 0;
+		if (!bPending && (QuestSequence == 0 || bInteract))
+		{
+			bInteract = false;
+			RequestQuest(bOffered ? TEXT("accept") : bActive ? TEXT("talk") : TEXT("journal"));
+			return;
+		}
+	}
+	if (!bPending && Now >= NextInput)
+	{
+		NextInput = Now + .08;
+		bPending = true;
+		auto Request = MakeShared<FJsonObject>();
+		Request->SetStringField(TEXT("session"), Session);
+		Request->SetNumberField(TEXT("sequence"), ++Sequence);
+		Request->SetNumberField(TEXT("dx"), X);
+		Request->SetNumberField(TEXT("dz"), Z);
+		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/input"), Request,
+			[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+			{
+				if (Weak.IsValid()) Weak->Receive(Reply);
+			});
+	}
+	const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
+	Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
+	RenderPlayers();
+}
+
+void ABSOdycerMode::RenderPlayers()
+{
+	if (TestDirection) return;
+	UWorld* World = GetWorld();
+	APlayerController* PC = World->GetFirstPlayerController();
+	if (!Camera.IsValid())
+	{
+		Camera = World->SpawnActor<ACameraActor>();
+		if (!Camera.IsValid()) return Fail();
+		PC->SetViewTarget(Camera.Get());
+	}
+	Camera->SetActorLocationAndRotation(Display + FVector(-800, 0, 900), FRotator(-45, 0, 0));
+	const FVector Origin(Display.X - FMath::Fmod(Display.X, 100.), Display.Y - FMath::Fmod(Display.Y, 100.), Display.Z);
+	for (int I = -15; I <= 15; ++I)
+	{
+		DrawDebugLine(World, Origin + FVector(I*100,-1500,0), Origin + FVector(I*100,1500,0), FColor::Silver);
+		DrawDebugLine(World, Origin + FVector(-1500,I*100,0), Origin + FVector(1500,I*100,0), FColor::Silver);
+	}
+	const FVector Lift(0,0,85);
+	if (bWelcome && (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active")))
+	{
+		const FVector Offset = QuestPoint - Display;
+		DrawDebugDirectionalArrow(World, Display + Lift, Display + Lift + Offset.GetClampedToMaxSize(350.),
+			30.f, FColor::Yellow, false, -1, 0, 4.f);
+		DrawDebugCapsule(World, QuestPoint + Lift, 85, 32, FQuat::Identity, FColor::Yellow, false, -1, 0, 3);
+		GEngine->AddOnScreenDebugMessage(710002, 1.f, FColor::Yellow, FString::Printf(TEXT("E | %s | %.1f m"),
+			QuestPhase == TEXT("offered") ? TEXT("Hegga") : TEXT("Maera"), Offset.Size2D() / 100.));
+	}
+	DrawDebugCapsule(World, Display + Lift, 85, 32, FQuat::Identity, FColor::Cyan, false, -1, 0, 3);
+	for (const auto& Pair : Peers)
+		DrawDebugCapsule(World, Pair.Value + Lift, 85, 32, FQuat::Identity, FColor::Orange, false, -1, 0, 3);
+}
+
+void ABSOdycerMode::Fail()
+{
+	UE_LOG(LogTemp, Error, TEXT("SkyClient stopped sequence=%d admitted=%d peer=%d moved=%d remote=%d"), Sequence, !ActorId.IsEmpty(), bSawPeer, bMoved, bPeerMoved);
+	Finish();
+}
+
+void ABSOdycerMode::Finish()
+{
+	bDone = true;
+	if (!Session.IsEmpty())
+	{
+		auto Request = MakeShared<FJsonObject>();
+		Request->SetStringField(TEXT("session"), Session);
+		Session.Reset();
+		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/logout"), Request, [](const FBSNetAnswer&) {});
+	}
+	if (TestDirection) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
+}
+
+void ABSOdycerMode::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (!bDone) Finish();
+	Super::EndPlay(Reason);
+}

@@ -1,0 +1,75 @@
+# Run two Unreal movement clients locally
+
+This development mode runs the Broken Sky module on Unreal's empty Entry map.
+It draws a grid and debug capsules to test movement independently of valley
+assets. It does not load a solo save, request an Unreal realm ticket, or
+spawn the normal local hero. Combat and the full valley are still unavailable.
+
+## Setup on Windows
+
+1. Follow the [build guide](BUILDING.md) to build the **Development Editor**
+   target with Unreal 5.9. Use the same checkout for both clients.
+2. Set up [private Zig world mode](ODYCER_AUTHORITY.md#private-protocol-test)
+   and two disposable UO accounts. The launcher connects to the trusted
+   local Broken Sky accounts listener on 127.0.0.1, normally port 7700.
+   Keep this internal listener off the network. The gateway must trust the
+   certificates of both Zig servers.
+3. From the repository root, run one command in each PowerShell window.
+   Change the engine path to match your installation. Each window prompts
+   for a separate account. Use `--create` only when you want the server to
+   create a missing character. Omit it on later runs.
+
+```powershell
+python -B -m server.odycer.client --engine "C:\Program Files\Epic Games\UE_5.9" --hero Lunoria --create
+```
+
+```powershell
+python -B -m server.odycer.client --engine "C:\Program Files\Epic Games\UE_5.9" --hero Solaris --create
+```
+
+The launcher passes the short-lived session and character ID to its child
+process through the environment. The password stays in the launcher and
+local authentication path. Keep the terminal open while playing. If startup
+takes longer than the 60-second idle timeout, warm the editor build and
+launch again. A failed admission stops input.
+
+## What to check
+
+Use **WASD** to move. The cyan capsule is yours, and orange capsules show
+the other players in Zig's latest roster. Walk in opposite directions and
+check each window. The client predicts at most 42 cm ahead of the last
+confirmed position. Each reply replaces that prediction. Blocked movement
+must bring the character back to the server position.
+
+Close one window. Verify that the remaining client removes the departed
+actor. Relaunch the same character and check its saved position against the
+server. Use the [authority map](ODYCER_AUTHORITY.md) to track the gameplay
+systems still missing. Keep the ordinary title path for local and Unreal
+realm games.
+
+## Try the optional opening quest
+
+Install the [welcome fixture](ODYCER_QUEST.md) on an isolated compatible
+server. Add `--welcome` to the launch commands. The yellow capsule marks
+the current quest point and the arrow shows the direction. Press **E**
+beside Hegga to accept. Walk toward Maera and press **E** again to talk.
+Check the XP, silver, badge and bread counts reported by Zig. The second
+player has an independent journal. The capsules stand in for the NPCs
+until the valley map and character presentation are integrated.
+
+## Automated development probe
+
+An isolated harness may pass `BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO`
+directly to each game process. Supply a fresh handle from `/uo/login`
+and an owned decimal ID from `/uo/heroes`. Use the same local listener for both.
+Launch the project with `/Engine/Maps/Entry?game=/Script/BrokenSky.BSOdycerMode`,
+`-game -nullrhi -unattended -BSNoLoading -nosound`, the correct
+`-BSAccountsPort=7700` and opposing `-BSOdycerProbe=1` and `-BSOdycerProbe=-1`.
+Require a zero exit and the line `SkyClient confirmed local and remote movement`
+in **both** fresh logs. This headless check does not exercise drawing or keyboard input.
+
+For the quest variant add `-BSOdycerWelcome` to both probes. Use two new
+characters. The positive direction accepts and walks to Maera. The negative
+direction moves away and waits for the other actor to leave. Require
+`SkyClient confirmed welcome reward` and `SkyClient confirmed departure`
+respectively, then restart the private GameServer and inspect both journals.
