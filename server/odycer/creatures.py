@@ -1,0 +1,81 @@
+"""Adapt authored creature data to the UO biome loader and Sky profile."""
+import math
+import re
+
+from .catalog import integer
+
+
+def number(value):
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError("Invalid creature measurement")
+    return value
+
+
+def bounds(pair):
+    low, high = pair
+    integer(low, 1)
+    integer(high, low)
+    return low
+
+
+def level(value):
+    if integer(value, 1) > 65535:
+        raise ValueError("Invalid creature level")
+    return value
+
+
+def monster_templates(catalog):
+    ox, oz = map(number, catalog["npc_spots"]["npc_hegga"]["cm"])
+    docs, ids = {}, []
+    if not 1 <= len(catalog["creatures"]) <= 256:
+        raise ValueError("Invalid creature catalogue size")
+    for key, row in sorted(catalog["creatures"].items()):
+        if key != row["id"] or not re.fullmatch(r"cr_[a-z0-9_]{1,58}", key):
+            raise ValueError("Invalid creature ID")
+        uid = "bs_" + key
+        ids.append(uid)
+        health = integer(row["health"], 1)
+        behaviour = row["behaviour"]
+        if health > 2**24 or behaviour not in ("passive", "skittish", "territorial", "hostile"):
+            raise ValueError("Invalid creature profile")
+        hit = row["attack"]
+        strength = 1
+        if hit is not None:
+            strength = bounds(hit["damage"])
+            integer(hit["range_cm"], 1)
+            if number(hit["interval_s"]) <= 0:
+                raise ValueError("Invalid attack interval")
+        elif behaviour in ("hostile", "territorial"):
+            raise ValueError("Missing creature attack")
+        xp = row.get("xp")
+        if xp is not None:
+            integer(xp)
+        camps = []
+        for spawn in row["spawns"]:
+            x, z = map(number, spawn["cm"])
+            x, z = (x-ox)/100, (z-oz)/100
+            radius = number(spawn["radius_cm"])/100
+            count = integer(spawn["count"], 1)
+            if max(abs(x), abs(z), radius) > 100000 or radius <= 0 or count > 256:
+                raise ValueError("Invalid camp")
+            camps.append(dict(x=x, z=z, radius=radius, count=count, place=spawn["place"],
+                              level=level(spawn.get("level", row["level"]))))
+        for drop in row["drops"]:
+            if drop["item"] != "silver" and drop["item"] not in catalog["items"]:
+                raise ValueError("Unknown drop")
+            if "quest" in drop and drop["quest"] not in catalog["quests"]:
+                raise ValueError("Unknown drop condition")
+            if not 0 <= number(drop["chance"]) <= 1:
+                raise ValueError("Invalid drop probability")
+            qty = drop.get("count", 1)
+            if isinstance(qty, list):
+                bounds(qty)
+            else:
+                integer(qty, 1)
+        docs[f"templates/monsters/{uid}.json"] = dict(
+            id=uid, name=row["name"], template_type="monster",
+            base_stats=dict(health=health, level=level(row["level"]), strength=strength),
+            broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
+                            respawn_s=integer(row["respawn_s"]), drops=row["drops"]))
+    docs["broken_sky_creatures.json"] = dict(version=1, ids=ids)
+    return docs

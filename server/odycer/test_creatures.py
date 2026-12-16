@@ -1,0 +1,63 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from .catalog import export, read_catalog
+from .creatures import monster_templates
+
+
+class CreatureTests(unittest.TestCase):
+    def test_round_trip(self):
+        source = read_catalog()
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "fixture"
+            export(source, path, creatures=True, kits=True)
+            index = json.loads((path / "broken_sky_creatures.json").read_text())
+            self.assertEqual(index["ids"], sorted("bs_"+key for key in source["creatures"]))
+            self.assertEqual(len(index["ids"]), 24)
+            camps = population = 0
+            for uid in index["ids"]:
+                row = source["creatures"][uid[3:]]
+                doc = json.loads((path / "templates/monsters" / (uid+".json")).read_text("utf8"))
+                self.assertEqual(doc["id"], uid)
+                self.assertEqual(doc["base_stats"]["health"], row["health"])
+                data = doc["broken_sky"]
+                for key in ("xp", "attack", "drops", "behaviour", "respawn_s"):
+                    self.assertEqual(data[key], row.get(key))
+                for camp, spawn in zip(data["camps"], row["spawns"], strict=True):
+                    self.assertEqual(camp["level"], spawn.get("level", row["level"]))
+                    self.assertEqual(camp["count"], spawn["count"])
+                    self.assertEqual(camp["radius"]*100, spawn["radius_cm"])
+                    self.assertEqual([camp["x"]*100-153125, camp["z"]*100+56750], spawn["cm"])
+                    camps += 1
+                    population += camp["count"]
+            self.assertEqual((camps, population), (40, 118))
+
+    def test_no_implicit_export(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "fixture"
+            export(read_catalog(), path)
+            self.assertFalse((path / "templates/monsters").exists())
+            self.assertFalse((path / "broken_sky_creatures.json").exists())
+
+    def test_invalid_profiles(self):
+        for field, value in [("health", True), ("behaviour", "unknown"), ("attack", None),
+                             ("xp", -1), ("level", 65536), ("id", "../wolf")]:
+            source = read_catalog()
+            source["creatures"]["cr_grey_wolf"][field] = value
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+
+    def test_invalid_camps_attacks_and_drops(self):
+        for group, field, value in [
+                ("spawns", "cm", [0, float("nan")]), ("spawns", "count", 0),
+                ("spawns", "radius_cm", -1), ("spawns", "level", False),
+                ("attack", "damage", [9, 7]), ("attack", "interval_s", 0),
+                ("drops", "chance", 2), ("drops", "item", "missing"),
+                ("drops", "count", [3, 1]), ("drops", "quest", "missing")]:
+            source = read_catalog()
+            data = source["creatures"]["cr_grey_wolf"][group]
+            (data if group == "attack" else data[0])[field] = value
+            with self.assertRaises(ValueError):
+                monster_templates(source)

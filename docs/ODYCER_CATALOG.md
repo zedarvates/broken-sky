@@ -1,4 +1,4 @@
-# Convert the welcome quest and starting gear to UO templates
+# Convert the welcome quest, starting gear and creatures to UO templates
 
 Run these commands from the repository root with Python 3.11 or later.
 The first reads the game data without writing files. The second creates a
@@ -91,6 +91,44 @@ These are default loadouts for human characters. The UO class names above
 are storage mappings. The skirmisher uses the adventurer base class until
 its abilities are ported. Class abilities, percentage bonuses, alternative
 starting outfits and mesh changes on the rendered hero remain outstanding.
+
+## Optional creature catalogue
+
+Run the following command from the fork root with a fresh output path.
+
+```powershell
+python -B -m server.odycer.catalog --kits --creatures --output "$env:TEMP/sky-creatures"
+python -B -m unittest server.odycer.test_creatures
+```
+
+In an isolated test directory, merge the exported JSON files into their
+matching template directories. Keep the existing UO templates. Place
+`broken_sky_creatures.json` beside `broken_sky.json`. Use a compatible
+private Zig build with the Broken Sky profile enabled. Omit the creature
+index and templates to run the previous welcome fixture.
+
+The index lists the sorted IDs of 24 files under `templates/monsters`.
+The native UO biome loader reads health and strength from `base_stats`.
+Strength holds minimum authored damage. The native loader requires at
+least one, so a peaceful creature can have strength one and a null
+`broken_sky.attack`. Only a defined attack permits combat. The Sky
+section retains damage ranges, timing in seconds, reach in centimetres,
+ability IDs, behaviour, respawn delay, optional XP and drop conditions.
+Drop and quest references use the original game IDs. Missing XP and zero
+XP remain distinct.
+
+Camp X and Z are metres relative to Hegga's original map anchor.
+Each camp keeps its radius in metres, count, place and effective level.
+On the initial welcome grid the server reports
+`Sky creatures species=24 camps=40 population=118 supported_centers=0`.
+Population is the sum of authored counts. Supported centers count only
+camp origins with a sampled floor. Neither figure measures live actors.
+
+Check startup with a mismatched template ID and with a zero camp radius
+in disposable copies. Expect rejection before admission. This profile
+validates the catalogue. Runtime creature spawning, AI, combat and loot
+still need integration. Extend the collision grid and verify reachable
+positions before enabling a camp.
 
 ## Runtime limits
 

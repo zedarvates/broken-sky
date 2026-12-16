@@ -102,8 +102,11 @@ def welcome(catalog):
     return docs
 
 
-def export(catalog, output, *, kits=False):
+def export(catalog, output, *, kits=False, creatures=False):
     documents = welcome(catalog)
+    if creatures:
+        from .creatures import monster_templates
+        documents.update(monster_templates(catalog))
     if kits:
         from .kits import starting_kits
         gear = starting_kits(catalog)
@@ -123,10 +126,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh fixture directory outside the live server")
     parser.add_argument("--kits", action="store_true", help="Include the five starting loadouts")
+    parser.add_argument("--creatures", action="store_true", help="Include monster templates and camp data")
     args = parser.parse_args()
-    if args.kits and not args.output:
-        parser.error("--kits requires --output")
+    if (args.kits or args.creatures) and not args.output:
+        parser.error("Template export requires --output")
     source = read_catalog()
     print(json.dumps(audit(source), indent=2))
     if args.output:
-        export(source, args.output, kits=args.kits)
+        export(source, args.output, kits=args.kits, creatures=args.creatures)
