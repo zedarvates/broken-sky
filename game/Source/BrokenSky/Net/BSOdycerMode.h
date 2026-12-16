@@ -41,6 +41,10 @@ private:
 	void Fail();
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);
+	uint32 PlayerHP = 0, PlayerMaxHP = 0;
+	bool bLootPending = false;
+	double HurtUntil = 0.;
+	bool IsFallen() const { return PlayerMaxHP && !PlayerHP; }
 	void RequestLoot();
 	void ReceiveLoot(const FBSNetAnswer& Reply);
 	FString LootTarget;

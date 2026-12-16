@@ -137,6 +137,11 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
 		if (!Reply.Body->TryGetArrayField(TEXT("creatures"), Rows) || Rows->Num() > 3) return Fail();
+		const TSharedPtr<FJsonObject>* Vitals = nullptr;
+		uint32 HP = 0, Maximum = 0;
+		if (!Reply.Body->TryGetObjectField(TEXT("vitals"), Vitals) || !Vitals->IsValid() ||
+			!(*Vitals)->TryGetNumberField(TEXT("hp"), HP) ||
+			!(*Vitals)->TryGetNumberField(TEXT("maximum"), Maximum) || !Maximum || HP > Maximum) return Fail();
 		TMap<FString, FBSOdycerZone::FCreature> Next;
 		for (const auto& Value : *Rows)
 		{
@@ -157,6 +162,22 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			Next.Add(Instance, Mob);
 		}
 		if (!Zone.SyncCreatures(GetWorld(), MoveTemp(Next))) return Fail();
+		if (HP < PlayerHP) HurtUntil = FPlatformTime::Seconds() + .75;
+		if (TestDirection && (HP != PlayerHP || Maximum != PlayerMaxHP))
+			UE_LOG(LogTemp, Display, TEXT("SkyClient vitals %u/%u"), HP, Maximum);
+		if (HP == 0 || IsFallen())
+		{
+			GearIntent.Reset();
+			HewIntent.Reset();
+			bPickup = bInteract = false;
+			if (bBagOpen && HP != PlayerHP)
+			{
+				ClearBag();
+				bBagRefresh = true;
+			}
+		}
+		PlayerHP = HP;
+		PlayerMaxHP = Maximum;
 	}
 	// Rebase every prediction, including a rejected or obstructed move.
 	Display = Confirmed = Position;
@@ -322,7 +343,7 @@ void ABSOdycerMode::SelectCreature(bool bCycle)
 
 void ABSOdycerMode::RequestLoot()
 {
-	bPending = true;
+	bLootPending = bPending = true;
 	bPickup = false;
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
@@ -361,7 +382,7 @@ void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
 		bBagRefresh = true;
 	}
 	FeedbackUntil = FPlatformTime::Seconds() + 2.5;
-	bPickup = false;
+	bPickup = bLootPending = false;
 	bPending = false;
 	NextInput = 0.;
 }
@@ -400,7 +421,8 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		{
 			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
 			LootTarget = HewIntent;
-			if (bHewProbe) bHewComplete = bPickup = true;
+			bPickup = true;
+			if (bHewProbe) bHewComplete = true;
 		}
 		NextHew = Now + 1.05;
 	}
@@ -508,7 +530,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			if (Step) GearResult.Reset();
 			BagCursor = FMath::Clamp(BagCursor + Step, 0, BagRows.Num() - 1);
 			BagPage = BagCursor / BagPageSize;
-			if (PC->WasInputKeyJustPressed(EKeys::Enter))
+			if (!IsFallen() && PC->WasInputKeyJustPressed(EKeys::Enter))
 			{
 				GearIntent = BagIds[BagCursor];
 				bRemoveGear = BagWorn[BagCursor];
@@ -520,9 +542,9 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
 		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(210.);
 	if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
-	if (Mob && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
+	if (!IsFallen() && Mob && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
-	if (!bPending && !LootPoints.IsEmpty())
+	if (!bPending && !bPickup && !LootPoints.IsEmpty())
 	{
 		double Best = TNumericLimits<double>::Max();
 		for (const auto& Entry : LootPoints)
@@ -535,7 +557,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (!TestDirection && !LootTarget.IsEmpty() && PC->WasInputKeyJustPressed(EKeys::F)) bPickup = true;
+	if (!IsFallen() && !TestDirection && !LootTarget.IsEmpty() && PC->WasInputKeyJustPressed(EKeys::F)) bPickup = true;
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
@@ -544,7 +566,8 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
 	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
 	if (!TestDirection && Zone.bLoaded) Z = -Z;
-	if (bWelcome)
+	if (IsFallen()) X = Z = 0;
+	if (bWelcome && !IsFallen())
 	{
 		const FVector Delta = QuestPoint - Confirmed;
 		const bool bOffered = QuestPhase == TEXT("offered");

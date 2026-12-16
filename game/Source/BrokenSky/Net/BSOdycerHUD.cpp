@@ -29,6 +29,20 @@ void ABSOdycerHUD::DrawHUD()
 	DrawRect(Ink, Left, Left, U * 238, U * 39);
 	DrawRect(Mist, Left, Left, U * 3, U * 39);
 	Label(Status, Left + 14 * U, Left + 9 * U, 1.1f, White);
+	if (bReady && Mode->PlayerMaxHP)
+	{
+		const float W = 238 * U;
+		const float L = (Canvas->SizeX - W) * .5f;
+		const bool bHurt = FPlatformTime::Seconds() < Mode->HurtUntil;
+		const FLinearColor Red(1.f, .28f, .18f);
+		DrawRect(Ink, L, Left, W, 45 * U);
+		const FString Vitals = Mode->IsFallen() ? TEXT("Fallen  /  Returning to Dawnglade") :
+			FString::Printf(TEXT("Health     %u / %u"), Mode->PlayerHP, Mode->PlayerMaxHP);
+		Label(Vitals, L + 12 * U, Left + 6 * U, Mode->IsFallen() ? .85f : 1.f, bHurt ? Red : White);
+		DrawRect(Ink, L + 12 * U, Left + 31 * U, 214 * U, 6 * U);
+		DrawRect(bHurt ? Red : FLinearColor(.19f, .83f, .58f), L + 12 * U, Left + 31 * U,
+			214 * U * float(Mode->PlayerHP) / Mode->PlayerMaxHP, 6 * U);
+	}
 	if (bReady && !Mode->bBagOpen)
 	{
 		DrawRect(Ink, Left, Left + 44 * U, 112 * U, 32 * U);
@@ -88,7 +102,7 @@ void ABSOdycerHUD::DrawHUD()
 			}
 		}
 	}
-	if (bReady && !Mode->LootTarget.IsEmpty())
+	if (bReady && !Mode->IsFallen() && !Mode->LootTarget.IsEmpty() && !Mode->bPickup && !Mode->bLootPending)
 	{
 		const float X = Canvas->SizeX * .5f - 115 * U;
 		const float Y = Canvas->SizeY - 151 * U;

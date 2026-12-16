@@ -82,8 +82,14 @@ can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
 
-Press **F** to [loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops)
-the nearest Driftstone you defeated in this session. Stay within 2.5 m.
+The top bar shows server-confirmed health and flashes red on damage.
+At zero HP wait for the return to Dawnglade. The client keeps receiving
+world updates and disables movement prediction and combat while fallen.
+
+On a confirmed kill the client automatically requests
+[loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops). If the attempt
+is out of range or obstructed, move within 2.5 m and press **F** to retry
+the nearest Driftstone you defeated in this session.
 Open **I** to see the server's inventory. Either, both or neither item
 may drop. The client remembers the spot until pickup or a terminal
 refusal. It cannot rediscover unclaimed corpses after reconnecting.
@@ -197,8 +203,9 @@ its independent journal and inventory after restart.
 
 In the recorded two-client pickup test, an isolated export guaranteed
 both drops. Frame 2 showed the gold marker and 41/50 HP after a 9-point
-hit. Six hits removed the creature. The Knight's bag grew from six
+hit. Five hits removed the creature. The Knight's bag grew from six
 stacks to eight after pickup and ten after the quest. After restarting
-Zig the Knight retained both item IDs, 70 XP, five silver, the equipped
-badge and two loaves. The peer retained zero XP and its original bag.
+Zig the Knight retained 68/100 HP, both item IDs, 70 XP, five silver,
+the equipped badge and two loaves. The peer retained full health,
+zero XP and its original bag. The gateway refused a second turn-in.
 The run used scripted input and did not verify physical key presses.
