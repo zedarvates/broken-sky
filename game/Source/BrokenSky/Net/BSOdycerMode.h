@@ -20,6 +20,8 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+	friend class ABSOdycerHUD;
+	FString RewardSummary;
 	FBSOdycerZone Zone;
 	void Fail();
 	void Enter();

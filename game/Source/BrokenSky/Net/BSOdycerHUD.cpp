@@ -1,0 +1,81 @@
+#include "BSOdycerHUD.h"
+#include "BSOdycerMode.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+void ABSOdycerHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	const ABSOdycerMode* Mode = GetWorld()->GetAuthGameMode<ABSOdycerMode>();
+	if (!Mode || !Mode->Zone.bLoaded || !Canvas || !GEngine) return;
+	const float U = FMath::Clamp(Canvas->SizeY / 800.f, .75f, 2.f);
+	const FLinearColor Ink(.009f, .021f, .037f, .90f);
+	const FLinearColor Gold(1.f, .71f, .28f);
+	const FLinearColor Mist(.62f, .86f, .95f);
+	const FLinearColor White(.99f, .96f, .84f);
+	const float Left = 25 * U;
+	auto Label = [&](const FString& Text, float X, float Y, float Size, FLinearColor Color)
+	{
+		DrawText(Text, Color, X, Y, GEngine->GetMediumFont(), Size * U, false);
+	};
+	const bool bReady = !Mode->ActorId.IsEmpty() && !Mode->bDone;
+	const FString Status = Mode->bDone ? TEXT("Connection closed") : !bReady ? TEXT("Joining Dawnglade...") :
+		FString::Printf(TEXT("Dawnglade    /    %d nearby"), Mode->Peers.Num());
+	DrawRect(Ink, Left, Left, U * 238, U * 39);
+	DrawRect(Mist, Left, Left, U * 3, U * 39);
+	Label(Status, Left + 14 * U, Left + 9 * U, 1.1f, White);
+	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
+	const bool bComplete = Mode->QuestPhase == TEXT("completed");
+	const bool bOffered = Mode->QuestPhase == TEXT("offered");
+	const float X = Canvas->SizeX - 338 * U;
+	const float Y = Left;
+	DrawRect(Ink, X, Y, U * 313, U * 109);
+	DrawRect(Gold, X, Y, U * 313, U * 2);
+	Label(bComplete ? TEXT("QUEST COMPLETE") : TEXT("VALLEY QUEST"), X + 16 * U, Y + 12 * U, .85f, Gold);
+	Label(TEXT("The Reeve's Welcome"), X + 16 * U, Y + 34 * U, 1.35f, White);
+	const FVector Delta = Mode->QuestPoint - Mode->Confirmed;
+	const float Distance = Delta.Size() / 100.;
+	if (bComplete)
+	{
+		Label(Mode->RewardSummary, X + 16 * U, Y + 73 * U, .98f, Mist);
+	}
+	else
+	{
+		const FString Target = bOffered ? TEXT("Hegga Roadmender") : TEXT("Maera");
+		const FString Hint = Distance <= 3.f ? FString::Printf(TEXT("[E]  Talk to %s"), *Target) :
+			FString::Printf(TEXT("%s    %.1f m"), *Target, Distance);
+		Label(Hint, X + 16 * U, Y + 73 * U, 1.f, Mist);
+		if (Distance > 3.f)
+		{
+			// Fixed north-facing camera. Project east to the right, south down.
+			const FVector2D Axis = FVector2D(Delta.Y, Delta.X).GetSafeNormal();
+			const FVector2D Across(-Axis.Y, Axis.X);
+			const FVector2D Center(X + 278 * U, Y + 82 * U);
+			const FVector2D Tip = Center + Axis * (12 * U);
+			for (int32 Sign : {-1, 1})
+			{
+				const FVector2D Tail = Center - Axis * (9 * U) + Across * (9 * U * Sign);
+				DrawLine(Tail.X, Tail.Y, Tip.X, Tip.Y, Gold, 2.5f * U);
+			}
+		}
+	}
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
+		!FScreenshotRequest::IsScreenshotRequested() && Captured < 3)
+	{
+		const bool bFrame = Captured == 0 ? Mode->Zone.PreviewStart > 0. && FPlatformTime::Seconds() - Mode->Zone.PreviewStart >= 12. && !Mode->Peers.IsEmpty() :
+			Captured == 1 ? Mode->Confirmed.Y > 6000 : !bOffered && Distance < 2.85;
+		if (bFrame)
+		{
+			const FString File = FPaths::Combine(FPaths::ScreenShotDir(), FString::Printf(TEXT("Dawnglade-%d.png"), ++Captured));
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+			UE_LOG(LogTemp, Display, TEXT("SkyClient frame %d requested at sequence %d"), Captured, Mode->Sequence);
+		}
+	}
+#endif
+}

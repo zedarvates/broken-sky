@@ -12,7 +12,9 @@ struct FBSOdycerZone
 	FVector Project(FVector Relative) const;
 	bool Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTalk);
 	bool UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime);
+	void ShowContact(UWorld* World, bool bGiver, const FVector& Point);
 	void ClearView();
+	double PreviewStart = 0.;
 	bool bLoaded = false;
 
 private:
@@ -23,6 +25,7 @@ private:
 		bool bWalking = false;
 	};
 	TMap<FString, FView> Views;
+	TWeakObjectPtr<class ASkeletalMeshActor> Contacts[2];
 	TStrongObjectPtr<class UAnimSequence> Idle, Walk;
 	TStrongObjectPtr<class USkeletalMesh> Body;
 	TArray<FIntPoint> Route;

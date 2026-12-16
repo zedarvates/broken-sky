@@ -69,10 +69,17 @@ python -B -m server.odycer.client --engine "C:/Program Files/Epic Games/UE_5.9" 
 ~~~
 
 Use WASD to move. Press E near Hegga to accept the quest, then again at
-Maera to turn it in. Follow the arrow around obstacles. Only the baked
-region is walkable. All players currently use the human presentation mesh.
-The camera faces north. The launcher checks the hero list during initial
-loading for up to eight intervals of 15 seconds. Once admitted, the client
+Maera to turn it in. The gold arrow indicates the direction to the target.
+Steer around obstacles yourself. Only the baked region is walkable. All players currently use the human presentation mesh.
+The camera faces north and shortens its distance when geometry blocks
+the view. The quest panel displays distance and the current prompt from
+the last confirmed state. Hegga and Maera appear as non-colliding models
+when the server journal identifies their interaction points. Hegga stands
+one metre east of the shared spawn to avoid overlapping the player. These
+models have no AI, local quest logic or authority over interaction range.
+
+The launcher checks the hero list during initial loading for up to eight
+intervals of 15 seconds. Once admitted, the client
 sends only movement and interaction intents. Close the process to switch
 back to solo or realm play.
 
@@ -89,6 +96,24 @@ to the positive probe. Quote the full argument if the path contains spaces.
 Each letter requests a direction until the server confirms the next cell.
 The route contains no credentials, player positions or rewards. The negative
 probe walks west against a blocked cell and waits for departure.
+
+## Capture a rendered probe
+
+On the positive development probe replace `-nullrhi` with
+`-RenderOffscreen -windowed -ResX=1280 -ResY=720 -ForceRes -BSOdycerFrames`.
+Allow shader workers and give the process its own fresh `-UserDir`. Keep
+the other client running with NullRHI if graphics memory is limited.
+The capture run pauses briefly at Hegga and requests three screenshots
+under Saved/Screenshots in the client directory. Use a fresh directory
+for each run because frame names are fixed. Check that textures have
+finished compiling, both heroes are visible at the start, the objective
+changes along the path and the arrival prompt names Maera.
+
+Collect the admission cell as well as each distinct confirmed cell, then
+compare the ordered list with the exported path. Require a single accepted
+quest, a single reward, peer departure and both saved positions after
+restart. An editor exit code alone is insufficient. Search both logs for
+`SkyClient stopped` and reject the run if present.
 
 ## Grid contract
 
@@ -130,7 +155,7 @@ A separate TLS test killed the isolated GameServer 30.8 ms after the
 reward response. On restart, position differed by less than 0.1 mm.
 The journal retained 55 XP, 125 silver, one badge and two loaves.
 A second turn-in failed. This covers a process exit after acknowledgement.
-Power loss, other quests and rendered play on L_Zone remain unverified.
+Power loss and other quests remain unverified.
 
 
 With the grid enabled on a separate private Zig build, two TLS connections
@@ -147,3 +172,17 @@ one reward. Both exited with code zero. HTTP checks after restarting Zig
 verified both positions within 1 cm, separate journals and a rejected
 second turn-in. The local DLL included unpublished diagnostic UI. This run
 did not measure rendering, manual input, combat or the rest of the map.
+
+A subsequent run paired a rendered D3D12 client at 1280 × 720 with a
+NullRHI peer. Inspection of three frames showed both heroes with Hegga,
+the moving hero with the direction to Maera, and the interaction prompt
+beside Maera at the fountain. The route matched all 388 cells in order
+including admission. The server blocked the second player near X = -2.49 m.
+Both characters retained their positions and independent quest states on
+restart. The server refused another turn-in. The local test DLL included
+the same private diagnostics as before.
+
+These probes automate directions and interactions. They do not establish
+keyboard usability, frame rate or full campaign coverage. An earlier run
+exposed an interaction queued during acceptance, which the server rejected
+as out of range. The client now clears pending interaction on quest replies.

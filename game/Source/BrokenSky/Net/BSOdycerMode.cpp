@@ -1,4 +1,5 @@
 #include "BSOdycerMode.h"
+#include "BSOdycerHUD.h"
 #include "BSNetCall.h"
 #include "Camera/CameraActor.h"
 #include "DrawDebugHelpers.h"
@@ -28,7 +29,7 @@ ABSOdycerMode::ABSOdycerMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	DefaultPawnClass = nullptr;
-	HUDClass = nullptr;
+	HUDClass = ABSOdycerHUD::StaticClass();
 }
 
 void ABSOdycerMode::BeginPlay()
@@ -134,6 +135,9 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	if (bDone) return;
 	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != QuestSequence) return Fail();
 	bPending = false;
+	// Never carry an interaction across phases. An acceptance in flight
+	// can span multiple ticks, each still seeing the previous objective.
+	bInteract = false;
 	const FString Result = Reply.Text(TEXT("result"));
 	QuestPhase = Reply.Text(TEXT("phase"));
 	if (TestDirection && Result != TEXT("ok")) return Fail();
@@ -149,6 +153,8 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
 		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),
 		Reply.Int(TEXT("badges")), Reply.Int(TEXT("loaves")));
+	RewardSummary = FString::Printf(TEXT("%s XP    /    %s silver    /    %lld loaves"),
+		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")), Reply.Int(TEXT("loaves")));
 	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
 	{
 		if (ReadyAt == 0 || Reply.Int(TEXT("badges")) != 1 || Reply.Int(TEXT("loaves")) != 2 ||
@@ -163,7 +169,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (bDone) return;
 	const double Now = FPlatformTime::Seconds();
-	if (TestDirection && Now - Started > (bWelcome ? 155. : 65.)) return Fail();
+	if (TestDirection && Now - Started > (bWelcome ? 240. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
@@ -178,16 +184,19 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (!TestDirection)
 		{
 			bInteract |= PC->WasInputKeyJustPressed(EKeys::E);
-			if (GEngine) GEngine->AddOnScreenDebugMessage(710001, 1.f, FColor::White, Journal);
+			if (!Zone.bLoaded && GEngine) GEngine->AddOnScreenDebugMessage(710001, 1.f, FColor::White, Journal);
 		}
 		else if (TestDirection == 1)
 		{
 			X = Z = 0;
-			if (bSawPeer && bActive && Zone.bLoaded)
+			const bool bFrames = Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames"));
+			if (bFrames && bSawPeer && bOffered && Zone.PreviewStart == 0.) Zone.PreviewStart = Now;
+			const bool bHold = bFrames && bOffered && Now - Zone.PreviewStart < 14.;
+			if (!bPending && bSawPeer && bActive && Zone.bLoaded)
 			{
 				if (!Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
 			}
-			else if (bSawPeer && (bOffered || bActive))
+			else if (!bPending && !bHold && bSawPeer && (bOffered || bActive))
 			{
 				X = FMath::Abs(Delta.Y) > 30 ? FMath::Sign(Delta.Y) : 0;
 				Z = FMath::Abs(Delta.X) > 30 ? FMath::Sign(Delta.X) : 0;
@@ -220,12 +229,14 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
 	Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
 	if (Zone.bLoaded && !Zone.UpdateView(GetWorld(), Display, Peers, DeltaSeconds)) return Fail();
+	if (Zone.bLoaded && (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active")))
+		Zone.ShowContact(GetWorld(), QuestPhase == TEXT("offered"), QuestPoint);
 	RenderPlayers();
 }
 
 void ABSOdycerMode::RenderPlayers()
 {
-	if (TestDirection) return;
+	if (TestDirection && !FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames"))) return;
 	UWorld* World = GetWorld();
 	APlayerController* PC = World->GetFirstPlayerController();
 	if (!Camera.IsValid())
@@ -236,11 +247,20 @@ void ABSOdycerMode::RenderPlayers()
 	}
 	const FVector Feet = Zone.Project(Display);
 	if (Zone.bLoaded)
-		Camera->SetActorLocationAndRotation(Feet + FVector(0, 550, 630), FRotator(-45, -90, 0));
+	{
+		const FVector Focus = Feet + FVector(0, 0, 100);
+		const FVector Desired = Focus + FVector(0, 490, 355);
+		FHitResult Hit;
+		const bool bHit = World->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity,
+			ECC_Camera, FCollisionShape::MakeSphere(14.f));
+		const FVector Eye = bHit && !Hit.bStartPenetrating ? Hit.Location : Desired;
+		Camera->SetActorLocationAndRotation(Eye, (Focus - Eye).Rotation());
+		return;
+	}
 	else
 		Camera->SetActorLocationAndRotation(Feet + FVector(-800, 0, 900), FRotator(-45, 0, 0));
 	const FVector Origin(Display.X - FMath::Fmod(Display.X, 100.), Display.Y - FMath::Fmod(Display.Y, 100.), Display.Z);
-	for (int I = -15; !Zone.bLoaded && I <= 15; ++I)
+	for (int I = -15; I <= 15; ++I)
 	{
 		DrawDebugLine(World, Origin + FVector(I*100,-1500,0), Origin + FVector(I*100,1500,0), FColor::Silver);
 		DrawDebugLine(World, Origin + FVector(-1500,I*100,0), Origin + FVector(1500,I*100,0), FColor::Silver);
@@ -255,7 +275,6 @@ void ABSOdycerMode::RenderPlayers()
 		GEngine->AddOnScreenDebugMessage(710002, 1.f, FColor::Yellow, FString::Printf(TEXT("E | %s | %.1f m"),
 			QuestPhase == TEXT("offered") ? TEXT("Hegga") : TEXT("Maera"), Offset.Size2D() / 100.));
 	}
-	if (Zone.bLoaded) return;
 	DrawDebugCapsule(World, Feet + Lift, 85, 32, FQuat::Identity, FColor::Cyan, false, -1, 0, 3);
 	for (const auto& Pair : Peers)
 		DrawDebugCapsule(World, Zone.Project(Pair.Value) + Lift, 85, 32, FQuat::Identity, FColor::Orange, false, -1, 0, 3);

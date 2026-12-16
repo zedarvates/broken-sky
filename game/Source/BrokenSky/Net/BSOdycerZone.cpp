@@ -145,8 +145,36 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 	return true;
 }
 
+// These views only appear after the authenticated journal names the contact.
+// Dialogue eligibility and the interaction centre remain server-owned.
+void FBSOdycerZone::ShowContact(UWorld* World, bool bGiver, const FVector& Point)
+{
+	if (!bLoaded || !Idle.IsValid()) return;
+	auto& Contact = Contacts[bGiver ? 0 : 1];
+	if (Contact.IsValid()) return;
+	const TCHAR* Asset = bGiver
+		? TEXT("/Game/BrokenSky/Characters/TownWardenOrcF/SK_TownWardenOrcF.SK_TownWardenOrcF")
+		: TEXT("/Game/BrokenSky/Characters/TownRobeOldHumanF/SK_TownRobeOldHumanF.SK_TownRobeOldHumanF");
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, Asset);
+	if (!Mesh) return;
+	// Hegga's interaction centre doubles as the spawn. Keep her model one
+	// metre to the east so that a newly admitted player can see her.
+	const FVector Feet = Project(Point) + (bGiver ? FVector(100, 0, 0) : FVector::ZeroVector);
+	ASkeletalMeshActor* Actor = World->SpawnActor<ASkeletalMeshActor>(Feet, FRotator(0, 78, 0));
+	if (!Actor) return;
+	Contact = Actor;
+	Actor->SetActorEnableCollision(false);
+	USkeletalMeshComponent* Model = Actor->GetSkeletalMeshComponent();
+	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Model->SetSkeletalMesh(Mesh);
+	Model->PlayAnimation(Idle.Get(), true);
+	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s"), bGiver ? TEXT("Hegga") : TEXT("Maera"));
+}
+
 void FBSOdycerZone::ClearView()
 {
+	for (auto& Contact : Contacts)
+		if (Contact.IsValid()) Contact->Destroy();
 	for (auto& Pair : Views)
 		if (Pair.Value.Model.IsValid()) Pair.Value.Model->Destroy();
 	Views.Reset();
