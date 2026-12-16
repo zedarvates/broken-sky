@@ -103,6 +103,15 @@ def throttle(c, action, subject, source, windows):
         raise Refused("too_fast", retry_after=wait)
 
 
+def prepare_attempt(c, source, subject):
+    for namespace, key in enumerate((source, subject)):
+        c.execute("SELECT pg_advisory_xact_lock(%s::int, %s::int)",
+                  (namespace, int.from_bytes(key[:4], "big", signed=True)))
+    c.execute("DELETE FROM auth_events WHERE made <= now() - interval '1 day'")
+    c.execute("DELETE FROM sessions WHERE last_used <= now() - make_interval(secs => %s)",
+              (L.IDLE_SECONDS,))
+
+
 def record(c, action, subject, source):
     c.execute("INSERT INTO auth_events(action, subject, source) VALUES (%s,%s,%s)", (action, subject, source))
 
@@ -133,12 +142,7 @@ class Accounts:
             subject, source = self.digest("email", email), self.digest("ip", ip)
             with self.db() as c, c.transaction():
                 # IP then email, in disjoint namespaces, even before the first registration.
-                for namespace, key in enumerate((source, subject)):
-                    c.execute("SELECT pg_advisory_xact_lock(%s::int, %s::int)",
-                              (namespace, int.from_bytes(key[:4], "big", signed=True)))
-                c.execute("DELETE FROM auth_events WHERE made <= now() - interval '1 day'")
-                c.execute("DELETE FROM sessions WHERE last_used <= now() - make_interval(secs => %s)",
-                          (L.IDLE_SECONDS,))
+                prepare_attempt(c, source, subject)
                 row = c.execute("""
                     SELECT accounts.id, accounts.password_hash, accounts.confirmed,
                            account_codes.code_hash, account_codes.mistakes,
@@ -157,6 +161,44 @@ class Accounts:
             if isinstance(result, str):
                 raise Refused(result)
             return result
+        finally:
+            self.slots.release()
+
+    def odycer_login(self, provider, body, ip):
+        name, password = body.get("username"), body.get("password")
+        if (provider is None or not isinstance(name, str) or not name.isascii()
+                or not 3 <= len(name) <= 32 or not isinstance(password, str)):
+            raise Refused("login_refused")
+        try:
+            password = password.encode("utf-8")
+        except UnicodeError:
+            raise Refused("login_refused") from None
+        if not 6 <= len(password) <= 128:
+            raise Refused("login_refused")
+        if not self.slots.acquire(blocking=False):
+            raise Refused("too_fast", retry_after=1)
+        try:
+            subject, source = self.digest("odycer", name.lower()), self.digest("ip", ip)
+            # Reserve an attempt before network I/O. Never hold a DB lock across TLS.
+            with self.db() as c, c.transaction():
+                prepare_attempt(c, source, subject)
+                throttle(c, "odycer", subject, source, L.LOGIN_WINDOWS)
+                made = c.execute("INSERT INTO auth_events(action, subject, source) "
+                                 "VALUES ('odycer', %s, %s) RETURNING made", (subject, source)).fetchone()[0]
+            try:
+                player = provider.authenticate(name.encode("ascii"), password)
+            except OSError:
+                raise Refused("odycer_unavailable") from None
+            if not player:
+                raise Refused("login_refused")
+            with self.db() as c, c.transaction():
+                c.execute("DELETE FROM auth_events WHERE action='odycer' AND subject=%s AND source=%s AND made=%s",
+                          (subject, source, made))
+                account = c.execute(
+                    "INSERT INTO accounts (kind, login) VALUES ('odycer', %s) ON CONFLICT (kind, login) "
+                    "DO UPDATE SET login = EXCLUDED.login RETURNING id",
+                    (f"{provider.issuer}:{player}",)).fetchone()[0]
+                return session(c, account)
         finally:
             self.slots.release()
 

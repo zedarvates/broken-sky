@@ -24,6 +24,10 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Accounts")
 	FString AccountsOrigin;
 
+	/** Use an existing Ultimate Odycer identity via the configured accounts service. */
+	UPROPERTY(EditAnywhere, Config, Category = "Accounts")
+	bool bOdycerLogin = false;
+
 	// ---------------------------------------------------------------- the server's check of a reported move
 
 	/** The top speed of the hero's state (on foot, mount, gallop, glide, swim) times this is what his budget of way

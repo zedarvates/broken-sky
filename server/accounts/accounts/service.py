@@ -51,6 +51,9 @@ from .pg import Home, REALMS
 from .proc import created_of, own_created
 
 REPO = names.REPO
+sys.path.insert(0, os.path.join(REPO, "server"))
+from odycer.bridge import Provider
+
 LOOPBACK = LOCAL_IPV4
 
 SCHEMA_VERSION = 3
@@ -183,6 +186,7 @@ class App:
         self.classes = {c["id"] for c in design("classes.json")["classes"]}
         self.conninfo = cfg.home.conninfo()
         self.accounts = auth.Accounts(cfg.home, self.db)
+        self.odycer = Provider() if os.getenv("BS_ODYCER_HOST") else None
         self.pool, self.pool_lock = [], threading.Lock()
         self.calls = collections.defaultdict(collections.deque)
         self.calls_lock = threading.Lock()
@@ -248,8 +252,10 @@ class App:
         if players:
             if path not in PLAYER_PATHS:
                 raise Refused("bad_request")
-            if path == "/login" and body.get("kind") != "email":
+            if path == "/login" and body.get("kind") not in ("email", "odycer"):
                 raise Refused("login_refused")
+        if path == "/login" and body.get("kind") == "odycer":
+            return self.accounts.odycer_login(self.odycer, body, address)
         if path in auth.PATHS or (path == "/login" and body.get("kind") == "email"):
             return self.accounts.handle(path, body, address)
         route = self.routes.get(path)

@@ -5,6 +5,7 @@
 #include "BSHeroCharacter.h"
 #include "BSSaveSubsystem.h"
 #include "BSUISettings.h"
+#include "BSNetSettings.h"
 #include "BSLoadingSubsystem.h"
 #include "BSScenery.h"
 #include "Misc/ConfigCacheIni.h"
@@ -392,7 +393,7 @@ namespace
 		for (int32 I = 0; I < P.Fields; ++I)
 		{
 			const FBox2f Rect = LoginFieldRect(P.Box, I);
-			const TCHAR* Label = I == 0 ? (A.HasCode() ? BSLOC("Six-digit code") : BSLOC("Email address"))
+			const TCHAR* Label = I == 0 ? (A.HasCode() ? BSLOC("Six-digit code") : UBSNetSettings::Get()->bOdycerLogin ? BSLOC("Ultimate Odycer username") : BSLOC("Email address"))
 				: A.Page == Page::Reset ? BSLOC("New password") : BSLOC("Password");
 			Paint.Text(Label, Style.Type(TEXT("label")), FBox2f(Rect.Min - FVector2f(0.f, 22.f), FVector2f(Rect.Max.X, Rect.Min.Y - 4.f)), Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
 			const FBSUITypeStyle& Type = Style.Type(TEXT("body.bold"));
@@ -416,8 +417,11 @@ namespace
 				const FBox2f Rect = P.Half(P.Other, I);
 				Paint.Text(Label, Style.Type(TEXT("body.bold")), Rect, Style.Color(TitleInBox(Rect, Pointer) ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Centre);
 			};
-			Link(0, BSLOC("Create account"));
-			Link(1, BSLOC("Forgot password?"));
+			if (!UBSNetSettings::Get()->bOdycerLogin)
+			{
+				Link(0, BSLOC("Create account"));
+				Link(1, BSLOC("Forgot password?"));
+			}
 			BSUIPaintButton(Paint, P.Solo, BSLOC("Play alone on this PC"), Pointer, !A.bBusy, false);
 			BSUIPaintButton(Paint, P.Small(0), BSLOC("Settings"), Pointer, true, false);
 			BSUIPaintButton(Paint, P.Small(1), BSLOC("Quit"), Pointer, true, false);

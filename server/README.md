@@ -1,5 +1,7 @@
 # Local multiplayer
 
+This fork offers [optional Ultimate Odycer login](odycer/README.md). Local play remains the default.
+
 The authoritative game runs in Unreal. [Network code](../game/Source/BrokenSky/Net) handles player requests and replication. The [two-client tests](../game/Tools/Tests) use their own server. They can run without creating an account.
 
 ## Accounts

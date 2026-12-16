@@ -4,6 +4,10 @@
 
 <h1>World of Oldcraft: The Broken Sky</h1>
 
+**Experimental fork · [Ultimate Odycer login and setup](server/odycer/README.md)**
+
+Build this branch to use the optional login provider. The downloads below are from the original project.
+
 **An online MMO in Unreal Engine 5.9, built with AI agents.**
 
 [Watch the video](https://youtu.be/q_KPwp2OXBM) · [Play it on itch.io](https://witnesstodark.itch.io/the-broken-sky) · [How it was made](docs/HISTORY.md) · [Build the project](docs/BUILDING.md) · [Help out](#build-it-with-me)

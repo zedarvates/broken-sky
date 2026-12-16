@@ -3,12 +3,13 @@
 #include "BSNetAccount.h"
 #include "BSNetCall.h"
 #include "BSText.h"
+#include "BSNetSettings.h"
 
 namespace
 {
 	const TCHAR* AccountRefusal(const FString& Why)
 	{
-		if (Why == TEXT("login_refused")) return BSLOC("Check your email and password.");
+		if (Why == TEXT("login_refused")) return UBSNetSettings::Get()->bOdycerLogin ? BSLOC("Check your Ultimate Odycer login.") : BSLOC("Check your email and password.");
 		if (Why == TEXT("email_invalid")) return BSLOC("Enter a valid email address.");
 		if (Why == TEXT("password_invalid")) return BSLOC("Use 8 to 128 characters.");
 		if (Why == TEXT("email_unconfirmed")) return BSLOC("Confirm your email with the code.");
@@ -195,6 +196,7 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 	}
 	if (Action == Act::Register || Action == Act::Forgot)
 	{
+		if (UBSNetSettings::Get()->bOdycerLogin) return;
 		AccountPage(Action == Act::Register ? Page::Register : Page::Forgot);
 		return;
 	}
@@ -308,7 +310,7 @@ void UBSUISubsystem::CallAccount(EBSAccountCall Call)
 	switch (Call)
 	{
 	case Op::Login:
-		Body->SetStringField(TEXT("kind"), TEXT("email"));
+		Body->SetStringField(TEXT("kind"), UBSNetSettings::Get()->bOdycerLogin ? TEXT("odycer") : TEXT("email"));
 		Route = TEXT("/login");
 		break;
 	case Op::Register: Route = TEXT("/register"); break;
@@ -349,7 +351,7 @@ void UBSUISubsystem::CallAccount(EBSAccountCall Call)
 	}
 	else if (Call != Op::Realms)
 	{
-		Body->SetStringField(TEXT("email"), Model.TitleAccount);
+		Body->SetStringField(Call == Op::Login && UBSNetSettings::Get()->bOdycerLogin ? TEXT("username") : TEXT("email"), Model.TitleAccount);
 		if (Call != Op::Resend && Call != Op::RequestReset)
 		{
 			Body->SetStringField(TEXT("password"), Model.TitlePassword);
