@@ -41,6 +41,13 @@ private:
 	void Fail();
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);
+	void RequestHew();
+	void ReceiveHew(const FBSNetAnswer& Reply);
+	void SelectCreature(bool bCycle);
+	FString HewTarget, HewIntent, HewResult;
+	int32 HewSequence = 0;
+	double NextHew = 0., FeedbackUntil = 0.;
+	bool bHewProbe = false, bHewComplete = false;
 	void RequestQuest(const TCHAR* Action);
 	void ReceiveQuest(const FBSNetAnswer& Reply);
 	void RenderPlayers();

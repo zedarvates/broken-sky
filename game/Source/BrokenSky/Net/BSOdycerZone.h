@@ -20,6 +20,7 @@ struct FBSOdycerZone
 		uint16 Level = 0;
 	};
 	bool SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot);
+	const TMap<FString, FCreature>& GetCreatures() const { return Creatures; }
 	void ClearView();
 	double PreviewStart = 0.;
 	bool bLoaded = false;

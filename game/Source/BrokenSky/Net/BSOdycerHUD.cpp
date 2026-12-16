@@ -73,6 +73,26 @@ void ABSOdycerHUD::DrawHUD()
 				Label(FString::Printf(TEXT("PgUp/Dn  %d/%d"), Mode->BagPage + 1, Pages), Left + 218 * U, Footer + 23 * U, .75f, Mist);
 		}
 	}
+	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
+	const bool bFeedback = FPlatformTime::Seconds() < Mode->FeedbackUntil;
+	if (bReady && (Mob || bFeedback))
+	{
+		const float W = 328 * U;
+		const float L = (Canvas->SizeX - W) * .5f;
+		const float T = Canvas->SizeY - 112 * U;
+		DrawRect(Ink, L, T, W, 90 * U);
+		DrawRect(Gold, L, T, W, 2 * U);
+		if (Mob)
+		{
+			const double Range = FVector::Dist(Mode->Confirmed, Mob->Feet) / 100.;
+			Label(FString::Printf(TEXT("Driftstone   Lv %u     %.1f m     %u / %u HP"),
+				uint32(Mob->Level), Range, Mob->Health, Mob->Maximum), L + 14 * U, T + 10 * U, 1.f, White);
+			DrawRect(Ink, L + 14 * U, T + 35 * U, 300 * U, 6 * U);
+			DrawRect(FLinearColor(.91f, .26f, .15f), L + 14 * U, T + 35 * U, 300 * U * float(Mob->Health) / Mob->Maximum, 6 * U);
+			Label(TEXT("[Tab] Target     [1] Hew (Knight)"), L + 14 * U, T + 44 * U, .94f, Mist);
+		}
+		if (bFeedback) Label(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, Gold);
+	}
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
 	const bool bOffered = Mode->QuestPhase == TEXT("offered");
@@ -117,7 +137,8 @@ void ABSOdycerHUD::DrawHUD()
 	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
 		!FScreenshotRequest::IsScreenshotRequested() && Captured < 4)
 	{
-		const bool bMidpoint = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
+		const bool bMidpoint = Mode->bHewProbe ? Mob && Mob->Health < Mob->Maximum :
+			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
 			? Mode->Confirmed.X > 14400 && FMath::Abs(Mode->Confirmed.Y + 8125.) < 150.
 			: Mode->Confirmed.Y > 6000;
 		const bool bFrame = Captured == 0 ? Mode->Zone.PreviewStart > 0. && FPlatformTime::Seconds() - Mode->Zone.PreviewStart >= 12. && !Mode->Peers.IsEmpty() :

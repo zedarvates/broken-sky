@@ -61,8 +61,23 @@ Leave one character at Hegga and walk the other to the field. Three
 Driftstones should appear near the camp and disappear as the visitor
 leaves their 64 m visibility radius. The character at Hegga should see
 none. The client animates each server instance with the game's idle clip.
-These models have collision disabled and never run local AI. Targeting,
-damage, loot and respawn remain unavailable.
+These models have collision disabled and never run local AI.
+
+### Fight a Driftstone
+
+Use the [Hew server profile](ODYCER_AUTHORITY.md#knights-hew) with a fresh
+creature export and starting kits. For a new Knight add `--class cl_knight`
+to the West Field launch command above. Keep the starting main hand
+equipped. The client selects a nearby creature as it comes into view.
+Press **Tab** to cycle between visible targets. Check the target's level,
+distance and health at the bottom of the screen.
+
+Approach within 2.5 m and press **1** to request Hew. Repeat after the
+one-second cooldown. Zig checks the target and path, resolves the hit
+and sends the damage result. The health bar follows the next authoritative
+snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
+one victory and the welcome quest on a fresh Knight. The test creatures
+do not yet retaliate, drop collectible loot or respawn on a timer.
 
 An automated run on the private Zig server used one offscreen D3D12
 client and one NullRHI peer. The first client crossed 1,291 edges in
@@ -163,3 +178,16 @@ positive client to run the bread refusal and three badge actions. Expect
 `SkyClient equipment 1 unavailable` followed by results 2, 3 and 4 with
 `ok`. Check the final screenshot and compare the badge ID and neck slot
 against the inventory after restarting the private server.
+
+For a combat run, use the extended route generated with `--west-field`
+and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
+the positive Knight probe. It pauses within reach, requests Hew until
+Zig confirms defeat and then continues to Maera. Check frame 2 for the
+damaged target and frame 4 for the final reward. Confirm the peer keeps
+its independent journal and inventory after restart.
+
+In the recorded two-client test, frame 2 showed 40/50 HP after a
+10-point hit. The target was hard to distinguish in the grass. Six hits
+removed the creature. After restarting Zig the Knight retained 70 XP,
+five silver, one badge and two loaves. The peer retained zero XP.
+The run used scripted input and did not verify physical key presses.

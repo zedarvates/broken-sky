@@ -51,6 +51,7 @@ void ABSOdycerMode::BeginPlay()
 	Hero = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_HERO"));
 	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
 	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
+	bHewProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewProbe"));
 	if (!Zone.Start(GetWorld(), TestDirection, bWelcome)) return Fail();
 	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
 	Enter();
@@ -299,6 +300,71 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	}
 }
 
+void ABSOdycerMode::SelectCreature(bool bCycle)
+{
+	const auto& Mobs = Zone.GetCreatures();
+	if (Mobs.IsEmpty())
+	{
+		HewTarget.Reset();
+		return;
+	}
+	if (!bCycle && Mobs.Contains(HewTarget)) return;
+	TArray<FString> Ids;
+	Mobs.GetKeys(Ids);
+	Ids.Sort([&](const FString& A, const FString& B)
+	{
+		const double Left = FVector::DistSquared(Confirmed, Mobs.FindChecked(A).Feet);
+		const double Right = FVector::DistSquared(Confirmed, Mobs.FindChecked(B).Feet);
+		return Left == Right ? A < B : Left < Right;
+	});
+	HewTarget = Ids[(Ids.IndexOfByKey(HewTarget) + 1) % Ids.Num()];
+}
+
+void ABSOdycerMode::RequestHew()
+{
+	bPending = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("target"), HewIntent);
+	Request->SetStringField(TEXT("skill"), TEXT("sk_hew"));
+	Request->SetNumberField(TEXT("sequence"), ++HewSequence);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/attack"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveHew(Reply);
+		}, 15.f);
+}
+
+void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != HewSequence ||
+		Reply.Text(TEXT("target")) != HewIntent) return Fail();
+	const FString Result = Reply.Text(TEXT("result"));
+	const double Now = FPlatformTime::Seconds();
+	if (Result == TEXT("ok") || Result == TEXT("defeated"))
+	{
+		const bool bDead = Result == TEXT("defeated");
+		const int64 Damage = Reply.Int(TEXT("damage"), -1);
+		const int64 HP = Reply.Int(TEXT("hp"), -1);
+		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
+		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
+			FString::Printf(TEXT("Hew   /   %lld damage"), Damage);
+		if (bHewProbe && bDead) bHewComplete = true;
+		NextHew = Now + 1.05;
+	}
+	else
+	{
+		if (bHewProbe) return Fail();
+		HewResult = Result.Replace(TEXT("_"), TEXT(" "));
+	}
+	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient Hew %d %s actor=%s"), HewSequence, *Result, *HewIntent);
+	FeedbackUntil = Now + 2.5;
+	HewIntent.Reset();
+	bPending = false;
+	NextInput = 0.; // Refresh health and membership from the next world snapshot.
+}
+
 void ABSOdycerMode::RequestQuest(const TCHAR* Action)
 {
 	bPending = true;
@@ -355,7 +421,7 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
 	{
 		if (ReadyAt == 0 || Reply.Int(TEXT("badges")) != 1 || Reply.Int(TEXT("loaves")) != 2 ||
-			Reply.Text(TEXT("xp")) != TEXT("55")) return Fail();
+			Reply.Text(TEXT("xp")) != (bHewProbe ? TEXT("70") : TEXT("55"))) return Fail();
 		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed welcome reward"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
 			bBagOpen = bBagRefresh = true;
@@ -398,7 +464,15 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (!bPending && bBagRefresh) RequestBag();
+	SelectCreature(!TestDirection && PC->WasInputKeyJustPressed(EKeys::Tab));
+	const auto* Mob = Zone.GetCreatures().Find(HewTarget);
+	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
+		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(210.);
+	if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
+	if (Mob && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
+		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
+	if (!bPending && !HewIntent.IsEmpty()) RequestHew();
+	else if (!bPending && bBagRefresh) RequestBag();
 	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
@@ -422,7 +496,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			const bool bHold = bFrames && bOffered && Now - Zone.PreviewStart < 14.;
 			if (!bPending && bSawPeer && bActive && Zone.bLoaded)
 			{
-				if (!Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
+				if (!bStopForHew && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
 			}
 			else if (!bPending && !bHold && bSawPeer && (bOffered || bActive))
 			{
