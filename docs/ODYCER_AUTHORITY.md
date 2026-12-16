@@ -16,7 +16,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with territorial attacks, health and timed replacement | Add pursuit, roaming and more camps. |
 | Combat | Knight Hew, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
-| Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards and handles equipment changes for class kits and the badge. | Add other loot tables, consumable use, trades and purchases in durable transactions with unique operation IDs. |
+| Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards, equips kits and the badge, and handles Millwheel Loaf consumption. | Add other loot tables, medicines, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -240,6 +240,36 @@ equipment handler. Opcode 51 returns the action byte on success or
 gateway then reads the complete bag. Replace the displayed snapshot on
 every decision, including refusals. On transport failure, reconnect and
 read the bag before taking further action. Never retry a toggle blindly.
+
+## Eating a Millwheel Loaf
+
+Use the [food template](ODYCER_CATALOG.md#millwheel-loaf) and West Field
+profile. POST to `/uo/consume` using the selected stack's decimal instance ID.
+
+```json
+{"ask":7,"session":"<handle>","sequence":1,"item":"123","operation":"2012f5c2229944768be5b9da4551b643"}
+```
+
+Generate a fresh nonzero 128-bit operation ID for each new action. Send
+32 lowercase hex digits. On an uncertain result, reuse the same operation
+and stack ID with a fresh sequence. The gateway sends opcode 50 with
+`!BIII16s` (0xe2, admission nonce, food sequence, item ID, operation).
+Opcode 51 echoes the request and appends one byte. Codes 0–7 mean
+`ok`, `stale`, `unavailable`, `full`, `fighting`, `eating`, `replayed`,
+and `conflict`. Replace the bag from the response and observe HP on
+movement replies. Never grant health locally.
+
+Zig checks the selected hero, world, session, stack, life and combat
+state. One accepted request removes one unit. The native inventory-use
+receipt and character checkpoint share a local transaction. Replays on
+that server cannot start another heal or spend a second unit. Reusing the
+operation for another stack returns `conflict`. Keep the server's SQLite
+outbox across restarts. These receipts are local to that outbox.
+
+After combat, wait six seconds. Eating restores up to one full health bar
+evenly over ten seconds, capped at maximum HP. Combat interrupts the
+effect. Session loss or server restart ends the remaining healing time.
+The consumed unit stays spent. The server checkpoints health at completion.
 
 ## Verification gates
 

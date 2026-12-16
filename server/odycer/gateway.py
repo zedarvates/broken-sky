@@ -6,7 +6,7 @@ import time
 
 from .world import WEST_FIELD, World
 from .quest import interact
-from .inventory import equipment, inventory
+from .inventory import consume, equipment, inventory
 from .kits import CLASSES
 from .combat import hew, loot
 
@@ -21,6 +21,7 @@ class Link:
         self.gear_id = 0
         self.attack_id = 0
         self.loot_id = 0
+        self.food_id = 0
 
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
@@ -34,6 +35,14 @@ class Link:
 
     def dispatch(self, path, body):
         world = self.world
+        if path == "/consume":
+            seq = body.get("sequence")
+            if (type(seq) is not int or seq <= self.food_id
+                    or set(body) - {"ask", "session", "sequence", "item", "operation"}):
+                raise ValueError
+            reply = consume(world, seq, body.get("item"), body.get("operation"))
+            self.food_id = seq
+            return reply
         if path == "/loot":
             seq = body.get("sequence")
             if (type(seq) is not int or seq <= self.loot_id
@@ -110,7 +119,8 @@ class Link:
 
 class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
-             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/loot", "/uo/logout")
+             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/loot",
+             "/uo/consume", "/uo/logout")
 
     def __init__(self, provider, manifest):
         self.provider = provider

@@ -45,6 +45,13 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             welcome(self.source)
 
+    def test_loaf_uses_authored_effect(self):
+        food = welcome(self.source)["templates/item/bs_it_millwheel_loaf.json"]
+        self.assertEqual(food["broken_sky_food"], dict(duration_ms=10000, combat_ms=6000, max_health_percent=100))
+        self.source["items"]["it_millwheel_loaf"]["restores"] = "instant"
+        with self.assertRaises(ValueError):
+            welcome(self.source)
+
     def test_invalid_or_duplicate_reward_is_refused(self):
         items = self.source["quests"][WELCOME]["rewards"]["items"]
         items.append(items[0])

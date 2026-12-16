@@ -2,7 +2,7 @@
 import re
 import struct
 
-from .world import ProtocolError
+from .world import ProtocolError, WEST_FIELD
 
 
 HEADER = struct.Struct("!4sQI")
@@ -53,8 +53,26 @@ def inventory(world):
 
 
 GEAR = struct.Struct("!BBIII")
+FOOD = struct.Struct("!BIII16s")
+FOOD_RESULTS = ("ok", "stale", "unavailable", "full", "fighting", "eating", "replayed", "conflict")
 ACTIONS = {"equip": 1, "unequip": 2}
 REFUSALS = ("changed", "stale", "unavailable")
+
+
+def consume(world, sequence, item, operation):
+    if (not world.runtime or not world.nonce or world.zone != WEST_FIELD
+            or type(sequence) is not int or not 1 <= sequence <= 0x7fffffff
+            or not isinstance(item, str) or not re.fullmatch("[1-9][0-9]{0,9}", item)
+            or int(item) > 0xffffffff or not isinstance(operation, str)
+            or not re.fullmatch("[0-9a-f]{32}", operation) or operation == "0"*32):
+        raise ValueError("Invalid food intent")
+    request = FOOD.pack(0xe2, world.nonce, sequence, int(item), bytes.fromhex(operation))
+    world.send(50, request)
+    ack = world.receive(51)
+    if len(ack) != FOOD.size + 1 or not ack.startswith(request) or ack[-1] >= len(FOOD_RESULTS):
+        raise ProtocolError("Invalid food acknowledgement")
+    return dict(inventory(world), sequence=sequence, operation=operation,
+                item=item, result=FOOD_RESULTS[ack[-1]])
 
 
 def equipment(world, sequence, action, item):

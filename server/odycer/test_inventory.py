@@ -3,8 +3,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from .gateway import Gateway, Link
-from .inventory import decode
-from .world import ProtocolError
+from .inventory import FOOD, decode
+from .world import ProtocolError, WEST_FIELD
 
 
 def frame(*rows):
@@ -17,6 +17,34 @@ def stack(uid=1, name=b"Bread", count=2, equipped=0):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_consume_is_intent_only(self):
+        world = Mock(runtime=12, nonce=42, zone=WEST_FIELD)
+        link = Link(world)
+        intent = dict(sequence=1, item="99", operation="ab"*16)
+        for extra in (dict(sequence=True), dict(item=99), dict(item="0"), dict(item=str(2**32)),
+                      dict(operation="0"*32), dict(operation="ab"), dict(operation=None),
+                      dict(duration=1), dict(quantity=2), dict(heal=20), dict(actor="1")):
+            with self.assertRaises(ValueError):
+                link.dispatch("/consume", {**intent, **extra})
+        world.send.assert_not_called()
+        request = FOOD.pack(0xe2, 42, 1, 99, bytes.fromhex(intent["operation"]))
+        world.receive.side_effect = [request + bytes([6]), frame(stack(99, count=1))]
+        result = link.dispatch("/consume", intent)
+        self.assertEqual(result["result"], "replayed")
+        self.assertEqual(result["items"][0]["quantity"], 1)
+        self.assertEqual(world.send.call_args_list[0].args, (50, request))
+        with self.assertRaises(ValueError):
+            link.dispatch("/consume", intent)
+
+    def test_consume_requires_matching_receipt(self):
+        world = Mock(runtime=12, nonce=42, zone=WEST_FIELD)
+        link = Link(world)
+        request = FOOD.pack(0xe2, 42, 1, 99, bytes(16))
+        for response in (request, request + bytes([0]), request[:-1] + bytes([1, 8])):
+            world.receive.return_value = response
+            with self.assertRaises(ProtocolError):
+                link.dispatch("/consume", dict(sequence=1, item="99", operation="0"*31+"1"))
+
     def test_equipment_uses_only_an_instance_and_returns_fresh_bag(self):
         world = Mock(runtime=12, nonce=42)
         link = Link(world)

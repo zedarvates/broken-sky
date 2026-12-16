@@ -172,6 +172,16 @@ Use an isolated test export for deterministic checks. Set each entry's
 corpse. These substitutions also affect native rarity classification.
 Restore the authored export for gameplay.
 
+## Millwheel Loaf
+
+Regenerate the welcome export before testing food in West Field. The item
+file `templates/item/bs_it_millwheel_loaf.json` contains a
+`broken_sky_food` section. The item remains a native consumable. Its
+profile uses `duration_ms=10000`, `max_health_percent=100` and
+`combat_ms=6000`, matching the original food description and game
+settings. The converter rejects an unrecognized effect. Older templates
+without this section leave food unavailable.
+
 ## Runtime limits
 
 The catalogue defines content. The optional [interaction handler](ODYCER_QUEST.md)

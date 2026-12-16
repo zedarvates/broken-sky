@@ -82,6 +82,11 @@ def welcome(catalog):
         docs[path] = dict(id=uid, name=row["name"], description=row["description"],
                           category={"food": "consumable", "accessory": "armor"}[row["kind"]],
                           base_stats={"value": integer(row["vendor_price_silver"])})
+        if row["kind"] == "food":
+            if key != "it_millwheel_loaf" or row["restores"] != "health over 10 s, out of combat":
+                raise ValueError("Unmapped food effect")
+            # BSItemSettings.FoodHealShare and BSCombatSettings.CombatSeconds.
+            docs[path]["broken_sky_food"] = dict(duration_ms=10000, max_health_percent=100, combat_ms=6000)
         if row["kind"] == "accessory":
             if row["slot"] != "neck":
                 raise ValueError("Unmapped accessory slot")
