@@ -48,3 +48,24 @@ Run `python -m unittest -v server.odycer.test_bridge` from the repository root.
 For integration testing, use isolated databases. Sign in, create a hero, join a realm,
 save and leave. Sign in again and check hero identity and progress. Also check that
 an incorrect password and an untrusted certificate do not issue sessions.
+
+## Optional live GameServer status
+
+Set `BS_ODYCER_GAME_PORT` to the Zig GameServer TLS port in the accounts service
+environment. When it runs on another host, set `BS_ODYCER_GAME_HOST` to the DNS name
+on its certificate. Otherwise the login host is used. Both endpoints must be
+trusted by the same CA configuration. An absent or zero game port disables the feature.
+
+When enabled, authenticated `/realms` and `/heroes` responses include the following
+fields at the top level, separately from each Unreal realm's player count.
+
+| Field | Meaning |
+| --- | --- |
+| `odycer_sessions` | Number of active Zig GameServer sessions. Zero means empty. A value of -1 means unavailable. |
+| `odycer_version` | Version reported by the GameServer. Omitted on failure. |
+
+With Odycer login enabled, the realm and hero screens use the notice area for
+the count when no other message takes priority. Refresh after ten seconds to
+request a new sample. The service caches successes and failures for that interval.
+The read-only TLS exchange uses message 248 and response 249. It sends no player
+data, creates no game session and does not change realm admission or saves.

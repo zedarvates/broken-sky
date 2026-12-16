@@ -6,7 +6,7 @@ import struct
 import unittest
 from unittest.mock import MagicMock, patch
 
-from server.odycer.bridge import Provider, _exchange
+from server.odycer.bridge import Provider, _exchange, _status
 from server.accounts.accounts import auth
 
 
@@ -69,6 +69,41 @@ class BridgeTests(unittest.TestCase):
         os.environ["BS_ODYCER_ISSUER"] = "ambiguous:1"
         with self.assertRaises(ValueError):
             Provider()
+
+
+class StatusTests(unittest.TestCase):
+    def test_population_is_not_the_unreal_realm_count(self):
+        stream = Stream(frame(249, struct.pack("!IH", 1234, 5) + b"3.0.0"))
+        self.assertEqual(_status(stream), {"odycer_sessions": 1234, "odycer_version": "3.0.0"})
+        self.assertEqual(stream.requests, [frame(248, b"")])
+
+    def test_bad_version_or_length(self):
+        for version in (b"", b"longer", b"\x00", b"\xff", b"\n"):
+            with self.assertRaises(OSError):
+                _status(Stream(frame(249, struct.pack("!IH", 2, 1) + version)))
+
+    @patch.dict(os.environ, {"BS_ODYCER_HOST": "localhost", "BS_ODYCER_PORT": "9001",
+                             "BS_ODYCER_ISSUER": "test", "BS_ODYCER_CA": "",
+                             "BS_ODYCER_GAME_PORT": "0"})
+    @patch("server.odycer.bridge.socket.create_connection")
+    def test_disabled_cached_and_offline(self, connect):
+        provider = Provider()
+        self.assertEqual(provider.game_status(), {})
+        connect.assert_not_called()
+        provider.game_port = 9002
+        provider.context = MagicMock()
+        provider.context.wrap_socket.return_value.__enter__.return_value = Stream(
+            frame(249, struct.pack("!IH", 0, 5) + b"3.0.0"))
+        first = provider.game_status()
+        self.assertEqual(first["odycer_sessions"], 0)
+        first.clear()
+        self.assertEqual(provider.game_status()["odycer_sessions"], 0)
+        self.assertEqual(connect.call_count, 1)
+        connect.side_effect = ssl.SSLError()
+        provider._expires = 0
+        self.assertEqual(provider.game_status(), {"odycer_sessions": -1})
+        self.assertEqual(provider.game_status(), {"odycer_sessions": -1})
+        self.assertEqual(connect.call_count, 2)
 
 
 class AccountTests(unittest.TestCase):

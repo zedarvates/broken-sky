@@ -9,6 +9,7 @@ namespace
 {
 	const TCHAR* AccountRefusal(const FString& Why)
 	{
+		if (Why == TEXT("odycer_unavailable")) return BSLOC("Ultimate Odycer login unavailable. Try again later.");
 		if (Why == TEXT("login_refused")) return UBSNetSettings::Get()->bOdycerLogin ? BSLOC("Check your Ultimate Odycer login.") : BSLOC("Check your email and password.");
 		if (Why == TEXT("email_invalid")) return BSLOC("Enter a valid email address.");
 		if (Why == TEXT("password_invalid")) return BSLOC("Use 8 to 128 characters.");
@@ -442,6 +443,14 @@ void UBSUISubsystem::AccountReply(EBSAccountCall Call, const FBSNetAnswer& Answe
 	case Op::Heroes:
 	{
 		const bool bRealms = Call == Op::Realms;
+		const int64 Sessions = Answer.Int(TEXT("odycer_sessions"), -2);
+		auto ShowOdycer = [&]()
+		{
+			if (!UBSNetSettings::Get()->bOdycerLogin) return;
+			if (Sessions == -1) A.Notice = BSLOC("Ultimate Odycer status unavailable.");
+			else if (Sessions >= 0 && Sessions <= MAX_int32)
+				A.Notice = BSFMT("Ultimate Odycer: {Count} active sessions", { TEXT("Count"), static_cast<int32>(Sessions) });
+		};
 		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
 		if (!Answer.Body->TryGetArrayField(bRealms ? TEXT("realms") : TEXT("heroes"), Rows))
 		{
@@ -495,6 +504,7 @@ void UBSUISubsystem::AccountReply(EBSAccountCall Call, const FBSNetAnswer& Answe
 			else
 			{
 				AccountPage(Page::Realms);
+				ShowOdycer();
 			}
 		}
 		else
@@ -513,6 +523,7 @@ void UBSUISubsystem::AccountReply(EBSAccountCall Call, const FBSNetAnswer& Answe
 			if (!Realm.bUp) Refused(TEXT("realm_down"));
 			else if (Realm.Players >= Realm.Limit) Refused(TEXT("realm_full"));
 			else if (!A.CanCreate()) Refused(TEXT("too_many_heroes"));
+			else ShowOdycer();
 		}
 		break;
 	}

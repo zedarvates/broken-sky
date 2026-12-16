@@ -370,6 +370,9 @@ class App:
             if isinstance(body.get("session"), str):
                 c.execute("DELETE FROM sessions WHERE token = %s", (body["session"],))
 
+    def game_status(self):
+        return self.odycer.game_status() if self.odycer else {}
+
     def realms(self, body, address):
         with self.db() as c:
             account = self.account_of(c, body)
@@ -378,7 +381,7 @@ class App:
                 "(SELECT count(*) FROM heroes h WHERE h.online_realm = r.id), "
                 "(SELECT count(*) FROM heroes h WHERE h.realm = r.id AND h.account = %s) "
                 "FROM realms r ORDER BY r.id", (account,)).fetchall()
-        return {"realms": [{"id": i, "name": n, "up": u, "players": p if u else 0, "limit": lim, "my_heroes": m}
+        return {**self.game_status(), "realms": [{"id": i, "name": n, "up": u, "players": p if u else 0, "limit": lim, "my_heroes": m}
                            for i, n, u, lim, p, m in rows]}
 
     def heroes(self, body, address):
@@ -390,7 +393,7 @@ class App:
                 f"(h.online_realm IS NOT NULL AND {self.up()}) FROM heroes h JOIN realms r ON r.id = h.realm "
                 "WHERE h.account = %s AND h.realm = %s ORDER BY h.last_played DESC NULLS LAST, h.id",
                 (account, realm)).fetchall()
-        return {"heroes": [self.listed(*row) for row in rows], "most": self.cfg.most}
+        return {**self.game_status(), "heroes": [self.listed(*row) for row in rows], "most": self.cfg.most}
 
     @staticmethod
     def listed(hero, name, identity, level, place, last_played, online):
