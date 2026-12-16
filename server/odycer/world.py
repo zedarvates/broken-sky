@@ -12,6 +12,8 @@ from .kits import CLASSES
 WORLD = b"vates_carte"
 NPC_TEMPLATES = ("bs_npc_hegga", "bs_npc_maera")
 NPC_ROW = struct.Struct("!QBfffB")
+WEST_FIELD = "27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987"
+CREATURE_ROW = struct.Struct("!QBfffIIH")
 
 
 class ProtocolError(OSError):
@@ -26,6 +28,10 @@ def _position(values):
 
 def contacts(packet, runtime, players):
     """Decode one complete NPC set, scoped to the movement recipient."""
+    return population(packet, runtime, players, False)[0]
+
+
+def population(packet, runtime, players, with_creatures):
     if len(packet) < 9:
         raise ProtocolError("Missing contact snapshot")
     owner, count = struct.unpack_from("!QB", packet)
@@ -54,9 +60,23 @@ def contacts(packet, runtime, players):
         roles.add(role)
         result.append(dict(actor=str(uid), template=NPC_TEMPLATES[role], name=name,
                            position=_position((x, y, z))))
-    if offset != len(packet):
+    creatures = []
+    if with_creatures:
+        if offset == len(packet):
+            raise ProtocolError("Missing creature snapshot")
+        count = packet[offset]
+        offset += 1
+        if count > 3 or len(packet) - offset != count * CREATURE_ROW.size:
+            raise ProtocolError("Invalid creature count")
+        for uid, kind, x, y, z, hp, maximum, level in CREATURE_ROW.iter_unpack(packet[offset:]):
+            if not uid or uid in seen or kind != 1 or not 1 <= hp <= maximum or not level:
+                raise ProtocolError("Invalid creature")
+            seen.add(uid)
+            creatures.append(dict(actor=str(uid), template="bs_cr_driftstone",
+                                  position=_position((x, y, z)), hp=hp, maximum=maximum, level=level))
+    elif offset != len(packet):
         raise ProtocolError("Trailing contact data")
-    return result
+    return result, creatures
 
 
 def _string(raw):
@@ -109,6 +129,7 @@ class World:
         self.runtime = self.nonce = self.sequence = self.generation = 0
         self.players = {}
         self.npcs = []
+        self.creatures = []
         self.position = None
         self.zone = None
 
@@ -241,7 +262,7 @@ class World:
         if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
             raise ValueError("Expected two direction axes")
         self.sequence += 1
-        layout = 2 if self.zone is not None else 1
+        layout = 3 if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
         self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz))
         ack = self.receive(31, 5)
         if len(ack) < 22 or (layout == 1 and len(ack) != 22):
@@ -249,6 +270,6 @@ class World:
         version, status, nonce, sequence, x, y, z = struct.unpack_from("!BBIIfff", ack)
         if (version, nonce, sequence) != (layout, self.nonce, self.sequence) or status not in (0, 2):
             raise ProtocolError("Unexpected input acknowledgement")
-        npcs = contacts(ack[22:], self.runtime, self.players) if layout == 2 else []
-        self.position, self.npcs = _position((x, y, z)), npcs
+        npcs, creatures = population(ack[22:], self.runtime, self.players, layout == 3) if layout >= 2 else ([], [])
+        self.position, self.npcs, self.creatures = _position((x, y, z)), npcs, creatures
         return status

@@ -113,7 +113,8 @@ Strength holds minimum authored damage. The native loader requires at
 least one, so a peaceful creature can have strength one and a null
 `broken_sky.attack`. Only a defined attack permits combat. The Sky
 section retains damage ranges, timing in seconds, reach in centimetres,
-ability IDs, behaviour, respawn delay, optional XP and drop conditions.
+ability IDs, behaviour, aggro radius and leash in centimetres, respawn
+delay, optional XP and drop conditions.
 Drop and quest references use the original game IDs. Missing XP and zero
 XP remain distinct.
 
@@ -125,10 +126,23 @@ Population is the sum of authored counts. Supported centers count only
 camp origins with a sampled floor. Neither figure measures live actors.
 
 Check startup with a mismatched template ID and with a zero camp radius
-in disposable copies. Expect rejection before admission. This profile
-validates the catalogue. Runtime creature spawning, AI, combat and loot
-still need integration. Extend the collision grid and verify reachable
-positions before enabling a camp.
+in disposable copies. Expect rejection before admission.
+
+### West Field population
+
+Export a fresh version 2 creature index and use the
+[West Field grid](ODYCER_ZONE.md#include-west-field). Version 1 retains
+catalogue validation only. With the new profile the server should report
+one supported center and three distinct `Sky Driftstone` entries. Zig
+checks each position against the camp radius and follows walkable edges
+from the player origin to verify connectivity before admitting players.
+The positions are fixed around the authored center. The three constructs
+start at level 2 with 50 HP each. Their template specifies 8 m awareness,
+a 30 m leash and a 45 second respawn delay.
+
+Inspect the [scoped snapshots](ODYCER_AUTHORITY.md#west-field-creatures)
+with two characters. The other camps, autonomous behavior, respawn,
+combat and loot still need integration.
 
 ## Runtime limits
 

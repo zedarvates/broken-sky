@@ -23,6 +23,7 @@ class Link:
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
         return {"actor": str(self.world.runtime), "position": self.world.position,
                 "npcs": self.world.npcs,
+                "creatures": self.world.creatures,
                 "sequence": self.input_id, "generation": str(self.world.generation),
                 "peers": [{"actor": str(actor), "position": pos}
                           for actor, pos in self.world.players.items() if actor != self.world.runtime]}

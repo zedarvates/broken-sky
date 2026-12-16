@@ -50,6 +50,10 @@ def monster_templates(catalog):
         xp = row.get("xp")
         if xp is not None:
             integer(xp)
+        aggro = integer(row.get("aggro_radius_cm", 0))
+        leash = integer(row.get("leash_cm", 0))
+        if leash < aggro or (key == "cr_driftstone" and aggro == 0):
+            raise ValueError("Invalid creature pursuit distances")
         camps = []
         for spawn in row["spawns"]:
             x, z = map(number, spawn["cm"])
@@ -76,6 +80,7 @@ def monster_templates(catalog):
             id=uid, name=row["name"], template_type="monster",
             base_stats=dict(health=health, level=level(row["level"]), strength=strength),
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
+                            aggro_radius_cm=aggro, leash_cm=leash,
                             respawn_s=integer(row["respawn_s"]), drops=row["drops"]))
-    docs["broken_sky_creatures.json"] = dict(version=1, ids=ids)
+    docs["broken_sky_creatures.json"] = dict(version=2, ids=ids)
     return docs

@@ -14,6 +14,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
+| Creatures | Three shared Driftstone entities in West Field with scoped health and position snapshots | Add behavior, combat, respawn and more camps. |
 | Combat | Unavailable through the gateway | Map ability and effect templates. Validate range, cooldowns and defeat on Zig. |
 | Loot, inventory and economy | Zig grants rewards and handles equipment changes for class kits and the badge. | Add consumable use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
@@ -74,7 +75,7 @@ movement or idle acknowledgement carries a full set of visible contacts.
 The server checks world membership, entity identity, health and position.
 Journal progress belongs to each character separately.
 
-Opcode 31 uses network byte order. Grid input uses `!BIIbb` with version 2,
+Opcode 31 uses network byte order. Welcome grid input uses `!BIIbb` with version 2,
 nonce, sequence and two axes. The acknowledgement starts with `!BBIIfff`
 (version, status, nonce, sequence, XYZ), then `!QB` (recipient ID, count).
 At most two `!QBfffB` rows follow. Each carries an instance ID, role,
@@ -86,6 +87,28 @@ The gateway replaces `npcs` atomically, including removal on an empty set.
 Each row contains `actor` as a decimal string, `template`, `name` and
 `position`. Discard instance IDs on disconnect. See the
 [dialogue contract](ODYCER_QUEST.md) for intent validation.
+
+## West Field creatures
+
+Use the [version 2 creature catalogue](ODYCER_CATALOG.md#west-field-population)
+with a compatible private Zig build. The gateway chooses movement layout 3
+for the pinned West Field grid. The input fields remain identical to v2.
+After the NPC rows, the response adds a one-byte count and zero to three
+`!QBfffIIH` rows. Each row contains an instance ID, species code (1 for
+Driftstone), XYZ in metres, current HP, maximum HP and level.
+
+The gateway returns `creatures` alongside `npcs` on entry and every input.
+An actor has a decimal string `actor`, `template` set to `bs_cr_driftstone`,
+`position`, `hp`, `maximum` and `level`. Replace the complete set on each
+valid reply. Clear missing actors. Instance IDs are valid for this session
+only. An empty set is normal at Hegga.
+
+Walk both characters to the camp. Match the three IDs, positions and
+health values. Move just one character beyond 64 m in 3D. Its next
+snapshot must omit those entities while the other character retains them.
+Zig checks world membership, private scope, health and distance. A creature
+ID submitted for a welcome quest interaction must return `wrong_contact`
+when the action otherwise matches the journal stage.
 
 ## Reading the bag
 

@@ -1,0 +1,69 @@
+import struct
+import unittest
+from unittest.mock import Mock
+
+from .catalog import read_catalog
+from .creatures import monster_templates
+from .gateway import Link
+from .world import ProtocolError, WEST_FIELD, World, population
+
+
+def creature(actor=4, kind=1, hp=50, maximum=50, level=2, x=-81):
+    return struct.pack("!QBfffIIH", actor, kind, x, 1.65, 145, hp, maximum, level)
+
+
+def frame(*rows):
+    npc = struct.pack("!QBfffB", 3, 0, 0, -0.03, 1, 5) + b"Hegga"
+    return struct.pack("!QB", 1, 1) + npc + bytes([len(rows)]) + b"".join(rows)
+
+
+class SpawnTests(unittest.TestCase):
+    def test_authored_camp(self):
+        source = read_catalog()
+        docs = monster_templates(source)
+        self.assertEqual(docs["broken_sky_creatures.json"]["version"], 2)
+        profile = docs["templates/monsters/bs_cr_driftstone.json"]["broken_sky"]
+        self.assertEqual((profile["aggro_radius_cm"], profile["leash_cm"]), (800, 3000))
+        camp, = [c for c in profile["camps"] if c["place"] == "pl_west_field"]
+        self.assertEqual((camp["x"], camp["z"], camp["count"]), (-81.25, 145, 3))
+        stone = source["creatures"]["cr_driftstone"]
+        for value in (0, 3001, True):
+            stone["aggro_radius_cm"] = value
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+
+    def test_invalid_identity_and_stats(self):
+        for row in (creature(0), creature(1), creature(2), creature(3), creature(kind=2),
+                    creature(hp=0), creature(hp=51), creature(level=0), creature(x=float("inf"))):
+            with self.assertRaises(ProtocolError):
+                population(frame(row), 1, {2}, True)
+
+    def test_exact_framing(self):
+        packet = frame(creature(), creature(5), creature(6))
+        for n in range(len(packet)):
+            with self.assertRaises(ProtocolError):
+                population(packet[:n], 1, {}, True)
+        for bad in (packet+b"x", frame(creature(), creature()),
+                    frame(*(creature(i) for i in range(4, 8)))):
+            with self.assertRaises(ProtocolError):
+                population(bad, 1, {}, True)
+        with self.assertRaises(ProtocolError):
+            population(packet, 1, {}, False)
+
+    def test_atomic_replacement_and_removal(self):
+        def ack(seq, rows, version=3):
+            return struct.pack("!BBIIfff", version, 0, 7, seq, seq, 0, 0) + rows
+        w = Mock(runtime=1, players={1: (), 2: ()}, sequence=0, nonce=7, zone=WEST_FIELD)
+        link = Link(w)
+        w.receive.side_effect = [ack(1, frame(creature(2**64-1))), ack(2, frame(creature(3))),
+                                 ack(3, frame()[:-1], 2), ack(4, frame())]
+        World.move(w, 0, 0)
+        w.send.assert_called_once_with(31, struct.pack("!BIIbb", 3, 7, 1, 0, 0))
+        for _ in range(2):
+            with self.assertRaises(ProtocolError):
+                World.move(w, 0, 0)
+            self.assertEqual(w.position[0], 1)
+            self.assertEqual(link.snapshot()["creatures"][0]["actor"], str(2**64-1))
+        World.move(w, 0, 0)
+        self.assertEqual(link.snapshot()["creatures"], [])
+        self.assertEqual(w.npcs[0]["actor"], "3")
