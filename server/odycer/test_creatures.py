@@ -8,6 +8,27 @@ from .creatures import monster_templates
 
 
 class CreatureTests(unittest.TestCase):
+    def test_native_driftstone_loot(self):
+        docs = monster_templates(read_catalog())
+        table = docs["templates/monsters/bs_cr_driftstone.json"]["loot_table"]
+        self.assertIs(table["category_fallback"], False)
+        self.assertEqual(table["currency"], {"enabled": False, "chance": 0})
+        self.assertEqual(table["common_drops"], [
+            dict(item="bs_it_driftstone_core", chance=.35, min_quantity=1, max_quantity=1),
+            dict(item="bs_it_drift_pebble", chance=.05, min_quantity=1, max_quantity=1)])
+        pebble = docs["templates/item/bs_it_drift_pebble.json"]
+        self.assertEqual(pebble["broken_sky"]["slot"], "trinket")
+        self.assertEqual(pebble["requirements"], {"level": 2})
+        self.assertEqual(docs["templates/item/bs_it_driftstone_core.json"]["base_stats"], {"value": 4})
+
+    def test_no_silent_drop_conversion(self):
+        for extra in (dict(quest=next(iter(read_catalog()["quests"]))),
+                      dict(item="silver"), dict(count=2), dict(item="it_drift_pebble")):
+            source = read_catalog()
+            source["creatures"]["cr_driftstone"]["drops"][0].update(extra)
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+
     def test_round_trip(self):
         source = read_catalog()
         with tempfile.TemporaryDirectory() as root:

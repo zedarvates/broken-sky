@@ -41,6 +41,31 @@ def knight_hew(catalog, classes_path=DATA / "classes.json"):
                 min_level=level(skill["learned_at_level"]))
 
 
+def driftstone_loot(catalog, drops, docs):
+    entries = []
+    kinds = {"it_driftstone_core": "loot", "it_drift_pebble": "accessory"}
+    for drop in drops:
+        key = drop["item"]
+        if set(drop) != {"item", "chance"} or key not in kinds:
+            raise ValueError("Unsupported Driftstone drop")
+        row = catalog["items"][key]
+        if row["id"] != key or row["kind"] != kinds.pop(key):
+            raise ValueError("Invalid Driftstone item")
+        uid = "bs_" + key
+        item = dict(id=uid, name=row["name"], description=row["description"],
+                    category="material", base_stats={"value": integer(row["vendor_price_silver"])})
+        if row["kind"] == "accessory":
+            if row["slot"] != "trinket":
+                raise ValueError("Unsupported Driftstone accessory")
+            item.update(category="armor", requirements={"level": level(row["level"])},
+                        broken_sky=dict(slot=row["slot"], stats=row["stats"], role=row["role"]))
+        docs[f"templates/item/{uid}.json"] = item
+        entries.append(dict(item=uid, chance=drop["chance"], min_quantity=1, max_quantity=1))
+    if kinds:
+        raise ValueError("Incomplete Driftstone drops")
+    return dict(category_fallback=False, currency=dict(enabled=False, chance=0), common_drops=entries)
+
+
 def monster_templates(catalog):
     ox, oz = map(number, catalog["npc_spots"]["npc_hegga"]["cm"])
     docs, ids = {}, []
@@ -99,5 +124,7 @@ def monster_templates(catalog):
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
                             aggro_radius_cm=aggro, leash_cm=leash,
                             respawn_s=integer(row["respawn_s"]), drops=row["drops"]))
+        if key == "cr_driftstone":
+            docs[f"templates/monsters/{uid}.json"]["loot_table"] = driftstone_loot(catalog, row["drops"], docs)
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog))
     return docs

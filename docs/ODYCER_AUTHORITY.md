@@ -15,8 +15,8 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstone entities in West Field with scoped health and position snapshots | Add behavior, combat, respawn and more camps. |
-| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills, enemy behavior, loot and respawn. |
-| Loot, inventory and economy | Zig grants rewards and handles equipment changes for class kits and the badge. | Add consumable use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
+| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills, enemy behavior and respawn. |
+| Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards and handles equipment changes for class kits and the badge. | Add other loot tables, consumable use, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -136,6 +136,22 @@ credits only the authored monster XP before checkpointing the character.
 The grid segment check approximates melee clearance on one terrain layer.
 World population is rebuilt on restart. Corpse recovery, timed respawn
 and a crash during the save remain outside this check.
+
+## Picking up Driftstone drops
+
+After `defeated`, POST `{"ask":7,"session":"<handle>","sequence":1,"target":"123"}`
+to `/uo/loot`. Use the defeated actor's decimal ID and a separate increasing
+pickup sequence. Stay within 2.5 metres. The gateway sends opcode 40 with
+`!BIIQ` (tag 2, admission nonce, sequence, target). Opcode 44 echoes those
+17 bytes and appends a result byte, in order from zero through eight,
+`ok`, `stale`, `invalid_target`, `unavailable`, `out_of_range`, `obstructed`,
+`empty`, `already_looted`, `not_owner`.
+
+The server checks world membership, character health, range, grid clearance,
+ownership and corpse identity. The native solo transfer checks the spawn
+incarnation and records the award before publishing inventory. An expired
+roll can return `empty`. Refresh the bag after a decision or a reconnect.
+Never infer the items from the kill or roll them on the client.
 
 ## Reading the bag
 

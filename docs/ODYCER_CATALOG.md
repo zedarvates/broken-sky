@@ -146,7 +146,25 @@ with two characters. Re-export the catalogue to include the Knight's
 physical damage roll and the 1,000 ms global cooldown from `classes.json`.
 Use the Knight starting kit. Older indices without this skill leave the
 attack unavailable. The other camps, autonomous behavior, respawn,
-additional abilities and loot still need integration.
+additional abilities and other species' loot still need integration.
+
+### Driftstone drops
+
+Regenerate the creature export and install both the monster and item folders
+before starting the compatible private server. The native monster loot loader
+reads `loot_table.common_drops` in `templates/monsters/bs_cr_driftstone.json`.
+The authored chances are 35% for one Driftstone Core and 5% for one Drift
+Pebble. Each rolls separately. The table disables currency and sets
+`category_fallback` to false so that disabling both drops cannot inject
+generic items. Use a server build that supports this flag. Keep the two
+`templates/item/bs_it_drift*.json` files alongside the existing kit and
+quest items. The Pebble retains its level, trinket slot and caster modifiers
+as content data. Equipping it and applying its modifiers remain unsupported.
+
+Use an isolated test export for deterministic checks. Set each entry's
+`chance` to 1.0 to exercise both grants and to 0.0 to exercise an empty
+corpse. These substitutions also affect native rarity classification.
+Restore the authored export for gameplay.
 
 ## Runtime limits
 
