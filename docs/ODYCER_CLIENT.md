@@ -55,7 +55,7 @@ The camp center is 81.25 m west and 145 m south of the starting anchor.
 Walk around the obstacle just west of the spawn. To populate the camp,
 install the [version 2 creature index](ODYCER_CATALOG.md#west-field-population)
 and matching templates before starting Zig. Use the gateway supporting
-movement layout 3. Older West Field gateways omit the required creature list.
+movement layout 4 to receive both the creature list and player health.
 
 Leave one character at Hegga and walk the other to the field. Three
 Driftstones should appear near the camp and disappear as the visitor
@@ -77,8 +77,9 @@ Approach within 2.5 m and press **1** to request Hew. Repeat after the
 one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on a fresh Knight. The test creatures
-do not yet retaliate. Each defeated Driftstone returns after 45 seconds
+one victory and the welcome quest on a fresh Knight. The creatures
+can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
+Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
 
 Press **F** to [loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops)

@@ -130,6 +130,7 @@ class World:
         self.players = {}
         self.npcs = []
         self.creatures = []
+        self.vitals = None
         self.position = None
         self.zone = None
 
@@ -262,7 +263,7 @@ class World:
         if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
             raise ValueError("Expected two direction axes")
         self.sequence += 1
-        layout = 3 if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
+        layout = 4 if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
         self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz))
         ack = self.receive(31, 5)
         if len(ack) < 22 or (layout == 1 and len(ack) != 22):
@@ -270,6 +271,16 @@ class World:
         version, status, nonce, sequence, x, y, z = struct.unpack_from("!BBIIfff", ack)
         if (version, nonce, sequence) != (layout, self.nonce, self.sequence) or status not in (0, 2):
             raise ProtocolError("Unexpected input acknowledgement")
-        npcs, creatures = population(ack[22:], self.runtime, self.players, layout == 3) if layout >= 2 else ([], [])
+        vitals = None
+        if layout == 4:
+            if len(ack) < 30:
+                raise ProtocolError("Missing player health")
+            hp, maximum = struct.unpack("!II", ack[-8:])
+            if maximum == 0 or hp > maximum:
+                raise ProtocolError("Invalid player health")
+            vitals = dict(hp=hp, maximum=maximum)
+            ack = ack[:-8]
+        npcs, creatures = population(ack[22:], self.runtime, self.players, layout == 4) if layout >= 2 else ([], [])
         self.position, self.npcs, self.creatures = _position((x, y, z)), npcs, creatures
+        self.vitals = vitals
         return status

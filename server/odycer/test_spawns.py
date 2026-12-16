@@ -51,14 +51,15 @@ class SpawnTests(unittest.TestCase):
             population(packet, 1, {}, False)
 
     def test_atomic_replacement_and_removal(self):
-        def ack(seq, rows, version=3):
-            return struct.pack("!BBIIfff", version, 0, 7, seq, seq, 0, 0) + rows
+        def ack(seq, rows, version=4):
+            return struct.pack("!BBIIfff", version, 0, 7, seq, seq, 0, 0) + rows + struct.pack("!II", 85, 100)
         w = Mock(runtime=1, players={1: (), 2: ()}, sequence=0, nonce=7, zone=WEST_FIELD)
         link = Link(w)
         w.receive.side_effect = [ack(1, frame(creature(2**64-1))), ack(2, frame(creature(3))),
                                  ack(3, frame()[:-1], 2), ack(4, frame())]
         World.move(w, 0, 0)
-        w.send.assert_called_once_with(31, struct.pack("!BIIbb", 3, 7, 1, 0, 0))
+        w.send.assert_called_once_with(31, struct.pack("!BIIbb", 4, 7, 1, 0, 0))
+        self.assertEqual(link.snapshot()["vitals"], dict(hp=85, maximum=100))
         for _ in range(2):
             with self.assertRaises(ProtocolError):
                 World.move(w, 0, 0)
@@ -67,3 +68,19 @@ class SpawnTests(unittest.TestCase):
         World.move(w, 0, 0)
         self.assertEqual(link.snapshot()["creatures"], [])
         self.assertEqual(w.npcs[0]["actor"], "3")
+
+    def test_vitals_reject_incomplete_or_impossible_snapshots(self):
+        w = Mock(runtime=1, players={}, sequence=0, nonce=7, zone=WEST_FIELD)
+        link = Link(w)
+        for seq, suffix in enumerate((struct.pack("!II", 0, 100), b"", bytes(8),
+                                      struct.pack("!II", 101, 100), bytes(7)), 1):
+            w.receive.return_value = struct.pack("!BBIIfff", 4, 0, 7, seq, seq, 0, 0) + frame() + suffix
+            if seq == 1:
+                World.move(w, 0, 0)
+            else:
+                with self.assertRaises(ProtocolError):
+                    World.move(w, 0, 0)
+            self.assertEqual(link.snapshot()["vitals"], dict(hp=0, maximum=100))
+            self.assertEqual(w.position[0], 1)
+        with self.assertRaises(ValueError):
+            link.dispatch("/input", dict(sequence=1, dx=0, dz=0, vitals=dict(hp=100)))

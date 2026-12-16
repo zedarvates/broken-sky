@@ -148,7 +148,10 @@ with two characters. Re-export the catalogue to include the Knight's
 `sk_hew` entry in the index. It carries level 1, 250 cm reach, a 9–12
 physical damage roll and the 1,000 ms global cooldown from `classes.json`.
 Use the Knight starting kit. Older indices without this skill leave the
-attack unavailable. The other camps, autonomous behavior,
+attack unavailable. West Field uses the Driftstone's authored attack
+range, damage bounds and interval. The private server accepts ranges
+up to 1,200 cm and intervals from 0.1 to 3,600 seconds for this camp.
+The other camps, roaming, pursuit,
 additional abilities and other species' loot still need integration.
 
 ### Driftstone drops

@@ -14,8 +14,8 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
-| Creatures | Three shared Driftstones with scoped health, positions and timed replacement | Add behavior and more camps. |
-| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills and enemy behavior. |
+| Creatures | Three shared Driftstones with territorial attacks, health and timed replacement | Add pursuit, roaming and more camps. |
+| Combat | Knight Hew, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards and handles equipment changes for class kits and the badge. | Add other loot tables, consumable use, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -91,11 +91,15 @@ Each row contains `actor` as a decimal string, `template`, `name` and
 ## West Field creatures
 
 Use the [version 2 creature catalogue](ODYCER_CATALOG.md#west-field-population)
-with a compatible private Zig build. The gateway chooses movement layout 3
+with a compatible private Zig build. The gateway chooses movement layout 4
 for the pinned West Field grid. The input fields remain identical to v2.
 After the NPC rows, the response adds a one-byte count and zero to three
 `!QBfffIIH` rows. Each row contains an instance ID, species code (1 for
-Driftstone), XYZ in metres, current HP, maximum HP and level.
+Driftstone), XYZ in metres, current HP, maximum HP and level. Layout 4
+ends with `!II` for the receiving player's current and maximum HP.
+The gateway rejects missing fields, a zero maximum and HP above maximum.
+It publishes `vitals.hp` and `vitals.maximum` together with the position
+and population. Older layouts omit player health.
 
 The gateway returns `creatures` alongside `npcs` on entry and every input.
 An actor has a decimal string `actor`, `template` set to `bs_cr_driftstone`,
@@ -109,6 +113,22 @@ snapshot must omit those entities while the other character retains them.
 Zig checks world membership, private scope, health and distance. A creature
 ID submitted for a welcome quest interaction must return `wrong_contact`
 when the action otherwise matches the journal stage.
+
+## Territorial attacks and recovery
+
+The server checks confirmed heroes in the same world on a 100 ms scan
+interval. Each stationary Driftstone acquires the nearest visible hero
+within 8 m. It retains that target within 12 m while the grid segment
+stays clear. Each new target gets a full attack interval before the first
+hit. Zig rolls 5–7 physical damage every 2.2 seconds before mitigation.
+Client input frequency does not drive the attack timer.
+
+At zero HP the server blocks movement, attacks, looting, equipment changes
+and quest advancement. Keep sending idle input to observe recovery.
+The native death system applies the regional penalty and schedules a
+return to the origin near Hegga. Loading a saved zero-HP hero resumes
+the five-second wait without applying the penalty again. Refresh inventory
+after recovery. The West Field camp is in the native low-risk region.
 
 ## Knight's Hew
 

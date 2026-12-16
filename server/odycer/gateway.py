@@ -4,7 +4,7 @@ import secrets
 import threading
 import time
 
-from .world import World
+from .world import WEST_FIELD, World
 from .quest import interact
 from .inventory import equipment, inventory
 from .kits import CLASSES
@@ -25,6 +25,7 @@ class Link:
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
         return {"actor": str(self.world.runtime), "position": self.world.position,
+                **({"vitals": self.world.vitals} if self.world.zone == WEST_FIELD else {}),
                 "npcs": self.world.npcs,
                 "creatures": self.world.creatures,
                 "sequence": self.input_id, "generation": str(self.world.generation),
