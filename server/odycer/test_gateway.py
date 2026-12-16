@@ -1,0 +1,57 @@
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+from .gateway import Gateway
+from .world import ProtocolError
+
+
+class GatewayTests(unittest.TestCase):
+    def setUp(self):
+        self.gateway = Gateway(Mock(game_port=1234), "ab" * 32)
+        self.addCleanup(self.gateway.close)
+        self.world = Mock(runtime=0, nonce=0, generation=0, players={})
+        with patch("server.odycer.gateway.World.connect", return_value=self.world):
+            self.key = self.gateway.login("player", "sample")["session"]
+
+    def request(self, path, **body):
+        return self.gateway.call("/uo/" + path, {"session": self.key, **body}, lambda key: None)
+
+    def test_isolated_opaque_handle(self):
+        with self.assertRaises(KeyError):
+            self.request("heroes", session="A" * 43)
+        self.world.list_characters.assert_not_called()
+        self.world.list_characters.return_value = {2**60+1: {"name": "Sky"}}
+        self.assertEqual(self.request("heroes")["heroes"][0]["id"], str(2**60+1))
+        self.request("logout")
+        self.world.close.assert_called_once()
+        with self.assertRaises(KeyError):
+            self.request("heroes")
+
+    def test_expired_or_failed_link_is_closed(self):
+        self.gateway.links[self.key].last = time.monotonic() - 61
+        with self.assertRaises(KeyError):
+            self.request("heroes")
+        self.world.close.assert_called_once()
+
+    def test_protocol_failure_evicts_stream(self):
+        self.world.list_characters.side_effect = ProtocolError()
+        with self.assertRaises(ProtocolError):
+            self.request("heroes")
+        self.assertNotIn(self.key, self.gateway.links)
+
+    def test_no_client_state_or_replays(self):
+        self.world.runtime = 9
+        self.world.position = (1, 2, 3)
+        self.world.players = {9: (0, 0, 0), 11: (1, 2, 4)}
+        self.world.move.return_value = 0
+        data = dict(dx=1, dz=0, sequence=1)
+        for field in ("x", "speed", "time", "actor", "position"):
+            with self.assertRaises(ValueError):
+                self.request("input", **data, **{field: 2})
+        answer = self.request("input", **data)
+        self.assertEqual(answer["position"], (1, 2, 3))
+        self.assertEqual(answer["peers"], [{"actor": "11", "position": (1, 2, 4)}])
+        with self.assertRaises(ValueError):
+            self.request("input", **data)
+        self.world.move.assert_called_once_with(1, 0)

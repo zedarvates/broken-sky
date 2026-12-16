@@ -29,7 +29,7 @@ def _request(stream, opcode, payload, deadline):
     return _read(stream, length - 2, deadline)
 
 
-def _exchange(stream, username, password):
+def _login(stream, username, password):
     deadline = time.monotonic() + 6
     hello = _request(stream, 1, b"\x051.0.0", deadline)
     if hello != b"\x01" + bytes(10):
@@ -43,8 +43,13 @@ def _exchange(stream, username, password):
     status, player, size = struct.unpack_from("!BQH", result)
     if status != 1 or not player or size != len(result) - 11:
         raise OSError("Invalid login")
-    # The game's session is independent. Never persist or forward the UO JWT.
-    return player
+    return player, result[11:]
+
+
+def _exchange(stream, username, password):
+    # The original Unreal realm mode never forwards the UO token.
+    login = _login(stream, username, password)
+    return login[0] if login else None
 
 
 def _status(stream):

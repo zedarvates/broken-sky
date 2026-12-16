@@ -112,6 +112,9 @@ I'd like this to become a game people make together, so pull requests are open. 
 
 ## Hostinger game server prompt
 
+For the separate Zig world experiment, read the [authority map and private test procedure](docs/ODYCER_AUTHORITY.md).
+The following prompt targets the existing Unreal realm with optional Odycer login.
+
 Use the [migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) to prepare your artifacts.
 The fork connects to Ultimate Odycer for login and live session counts. **A playable
 world still requires a matching Unreal dedicated server and client.** This repository

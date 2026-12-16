@@ -164,7 +164,7 @@ class Accounts:
         finally:
             self.slots.release()
 
-    def odycer_login(self, provider, body, ip):
+    def odycer_login(self, provider, body, ip, gateway=None):
         name, password = body.get("username"), body.get("password")
         if (provider is None or not isinstance(name, str) or not name.isascii()
                 or not 3 <= len(name) <= 32 or not isinstance(password, str)):
@@ -186,7 +186,19 @@ class Accounts:
                 made = c.execute("INSERT INTO auth_events(action, subject, source) "
                                  "VALUES ('odycer', %s, %s) RETURNING made", (subject, source)).fetchone()[0]
             try:
+                if gateway is not None:
+                    result = gateway.login(name, body["password"])
+                    try:
+                        with self.db() as c:
+                            c.execute("DELETE FROM auth_events WHERE action='odycer' AND subject=%s AND source=%s AND made=%s",
+                                      (subject, source, made))
+                    except Exception:
+                        gateway.remove(result["session"])
+                        raise
+                    return result
                 player = provider.authenticate(name.encode("ascii"), password)
+            except PermissionError:
+                raise Refused("login_refused") from None
             except OSError:
                 raise Refused("odycer_unavailable") from None
             if not player:

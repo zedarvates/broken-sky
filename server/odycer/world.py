@@ -1,0 +1,201 @@
+"""One synchronous UO TLS session per player. Use from a single transport worker."""
+import math
+import secrets
+import socket
+import struct
+import time
+
+from .bridge import _login, _read
+
+WORLD = b"vates_carte"
+
+
+class ProtocolError(OSError):
+    pass
+
+
+def _position(values):
+    if not all(math.isfinite(x) for x in values):
+        raise ProtocolError("Invalid server position")
+    return values
+
+
+def _string(raw):
+    if not 1 <= len(raw) <= 64:
+        raise ValueError("Invalid string length")
+    return bytes([len(raw)]) + raw
+
+
+def characters(payload):
+    if len(payload) < 2 or payload[0]:
+        raise ProtocolError("Invalid character list")
+    offset = 2
+    result = {}
+    try:
+        for _ in range(payload[1]):
+            uid, = struct.unpack_from("!Q", payload, offset)
+            offset += 8
+            if not uid or uid in result:
+                raise ProtocolError("Invalid character ID")
+            fields = {}
+            for key in ("name", "race", "class"):
+                size = payload[offset]
+                offset += 1
+                if not 1 <= size <= 64:
+                    raise ProtocolError("Invalid character field")
+                fields[key] = payload[offset:offset+size].decode("utf-8")
+                offset += size
+            fields["level"], = struct.unpack_from("!I", payload, offset)
+            offset += 4
+            result[uid] = fields
+    except (IndexError, struct.error, UnicodeError):
+        raise ProtocolError("Malformed character list") from None
+    if offset != len(payload):
+        raise ProtocolError("Trailing character data")
+    return result
+
+
+def _connect(provider, host, port):
+    raw = socket.create_connection((host, port), timeout=5)
+    try:
+        return provider.context.wrap_socket(raw, server_hostname=host)
+    except BaseException:
+        raw.close()
+        raise
+
+
+class World:
+    def __init__(self, stream):
+        self.stream = stream
+        self.runtime = self.nonce = self.sequence = self.generation = 0
+        self.players = {}
+        self.position = None
+
+    @classmethod
+    def connect(cls, provider, username, password, manifest):
+        if not provider.game_port or len(manifest) != 32:
+            raise ValueError("Game endpoint and SHA-256 manifest required")
+        user, secret = username.encode("ascii"), password.encode("utf-8")
+        if not 3 <= len(user) <= 32 or not 6 <= len(secret) <= 128:
+            raise ValueError("Invalid login size")
+        with _connect(provider, provider.host, provider.port) as login:
+            identity = _login(login, user, secret)
+        if not identity:
+            raise PermissionError("Login refused")
+        player, token = identity
+        session = cls(_connect(provider, provider.game_host, provider.game_port))
+        try:
+            proof = struct.pack("!H", len(token)) + token
+            session.send(1, b"\x051.0.0\x00\x01\x02" + proof + manifest)
+            prefix = struct.pack("!BQ", 1, player)
+            hello = session.receive(2)
+            if len(hello) != 11 or hello[:9] != prefix:
+                raise ProtocolError("Game handshake refused")
+            if len(session.receive(95)) != 64:
+                raise ProtocolError("Invalid resume token")
+            session.send(13, proof)
+            reply = session.receive(14)
+            if len(reply) != 49 or reply[:9] != prefix:
+                raise ProtocolError("Game admission refused")
+            return session
+        except BaseException:
+            session.close()
+            raise
+
+    def close(self):
+        if self.runtime:
+            self.runtime = 0
+            try:
+                self.stream.settimeout(0.5)
+                self.stream.sendall(struct.pack("!IH", 2, 3))
+            except OSError:
+                pass
+        self.stream.close()
+
+    def send(self, opcode, data=b""):
+        self.stream.settimeout(4)
+        self.stream.sendall(struct.pack("!IH", 2 + len(data), opcode) + data)
+
+    def receive(self, expected, timeout=10):
+        deadline = time.monotonic() + timeout
+        while True:
+            length, opcode = struct.unpack("!IH", _read(self.stream, 6, deadline))
+            if not 2 <= length <= 65536:
+                raise ProtocolError("Invalid game frame")
+            data = _read(self.stream, length - 2, deadline)
+            if opcode == 587 and self.runtime:
+                if not self.roster(data):
+                    continue
+            if opcode == expected:
+                return data
+
+    def list_characters(self):
+        self.send(23)
+        return characters(self.receive(23))
+
+    def create(self, name):
+        if self.runtime:
+            raise ValueError("Already in world")
+        self.send(20, _string(name.encode("utf-8")) + _string(b"human") + _string(b"warrior") + b"\0")
+        reply = self.receive(20, 30)
+        if len(reply) != 9 or reply[8] or not any(reply[:8]):
+            raise ProtocolError("Character creation refused")
+        return int.from_bytes(reply[:8], "big")
+
+    def enter(self, uid):
+        if self.runtime or uid not in self.list_characters():
+            raise ValueError("Select an owned character before joining")
+        deadline = time.monotonic() + 30
+        while True:
+            self.send(22, struct.pack("!Q", uid))
+            data = self.receive(22, deadline - time.monotonic())
+            if data != struct.pack("!QB", uid, 2):
+                break
+            time.sleep(0.1)
+        if len(data) != 36 or int.from_bytes(data[:8], "big") != uid or not any(data[28:]):
+            status = data[8] if len(data) == 9 else None
+            raise ProtocolError(f"Character selection refused (size={len(data)}, status={status})")
+        runtime = int.from_bytes(data[28:], "big")
+        nonce = secrets.randbelow(0xffffffff) + 1
+        request = struct.pack("!IQ", nonce, uid) + _string(WORLD)
+        self.send(580, request)
+        if self.receive(580) != b"\0" + request:
+            raise ProtocolError("World selection refused")
+        self.runtime, self.nonce = runtime, nonce
+        self.receive(587)
+        self.move(0, 0)
+        return self.position
+
+    def roster(self, data):
+        if len(data) < 24:
+            raise ProtocolError("Incomplete roster")
+        version, world, owner, nonce, generation, count = struct.unpack_from("!BBQIQH", data)
+        if (version, world, owner, nonce) != (1, 9, self.runtime, self.nonce) or generation <= self.generation:
+            return False
+        if not 1 <= count <= 3275 or len(data) != 24 + count * 20:
+            raise ProtocolError("Invalid roster size")
+        players = {}
+        for uid, x, y, z in struct.iter_unpack("!Qfff", data[24:]):
+            if not uid or uid in players:
+                raise ProtocolError("Duplicate or empty runtime ID")
+            players[uid] = _position((x, y, z))
+        if owner not in players:
+            raise ProtocolError("Roster missing recipient")
+        if not self.generation:
+            self.send(587, struct.pack("!BQI", 1, owner, nonce))
+        self.players, self.generation = players, generation
+        return True
+
+    def move(self, dx, dz):
+        if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
+            raise ValueError("Expected two direction axes")
+        self.sequence += 1
+        self.send(31, struct.pack("!BIIbb", 1, self.nonce, self.sequence, dx, dz))
+        ack = self.receive(31, 5)
+        if len(ack) != 22:
+            raise ProtocolError("Invalid input acknowledgement")
+        version, status, nonce, sequence, x, y, z = struct.unpack("!BBIIfff", ack)
+        if (version, nonce, sequence) != (1, self.nonce, self.sequence) or status not in (0, 2):
+            raise ProtocolError("Unexpected input acknowledgement")
+        self.position = _position((x, y, z))
+        return status

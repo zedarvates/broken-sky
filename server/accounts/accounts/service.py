@@ -53,6 +53,7 @@ from .proc import created_of, own_created
 REPO = names.REPO
 sys.path.insert(0, os.path.join(REPO, "server"))
 from odycer.bridge import Provider
+from odycer.gateway import Gateway
 
 LOOPBACK = LOCAL_IPV4
 
@@ -131,7 +132,7 @@ CREATE TABLE IF NOT EXISTS realm_instances (
 # a copy brought back an older counter.
 VISITS_FROM_CLOCK = "floor(extract(epoch from clock_timestamp()) * 1000)::bigint"
 
-PLAYER_PATHS = ("/login", "/realms", "/heroes", "/name", "/heroes/create", "/enter", "/logout") + auth.PATHS
+PLAYER_PATHS = ("/login", "/realms", "/heroes", "/name", "/heroes/create", "/enter", "/logout") + auth.PATHS + Gateway.paths
 ROUTE_NAMES = PLAYER_PATHS + ("/realm/hello", "/realm/beat", "/realm/line", "/realm/ticket", "/realm/save", "/realm/leave")
 LINE_NAME = re.compile(r"^[0-9a-f]{32}$")
 SECTION_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
@@ -187,6 +188,7 @@ class App:
         self.conninfo = cfg.home.conninfo()
         self.accounts = auth.Accounts(cfg.home, self.db)
         self.odycer = Provider() if os.getenv("BS_ODYCER_HOST") else None
+        self.gateway = None
         self.pool, self.pool_lock = [], threading.Lock()
         self.calls = collections.defaultdict(collections.deque)
         self.calls_lock = threading.Lock()
@@ -210,6 +212,9 @@ class App:
             if c.execute("SELECT count(*) FROM schema_version").fetchone()[0] == 0:
                 c.execute("INSERT INTO schema_version VALUES (%s)", (SCHEMA_VERSION,))
             c.execute("UPDATE schema_version SET version = %s WHERE version < %s", (SCHEMA_VERSION, SCHEMA_VERSION))
+
+        if manifest := os.getenv("BS_ODYCER_WORLD_MANIFEST"):
+            self.gateway = Gateway(self.odycer, manifest)
 
     # ------------------------------------------------------------------------------------------- the database
     @contextlib.contextmanager
@@ -254,6 +259,19 @@ class App:
                 raise Refused("bad_request")
             if path == "/login" and body.get("kind") not in ("email", "odycer"):
                 raise Refused("login_refused")
+        if path in Gateway.paths:
+            if self.gateway is None:
+                raise Refused("odycer_unavailable")
+            if path == "/uo/login":
+                return self.accounts.odycer_login(self.odycer, body, address, self.gateway)
+            try:
+                return self.gateway.call(path, body, self.count_call)
+            except KeyError:
+                raise Refused("session_unknown") from None
+            except ValueError:
+                raise Refused("bad_request") from None
+            except OSError:
+                raise Refused("odycer_unavailable") from None
         if path == "/login" and body.get("kind") == "odycer":
             return self.accounts.odycer_login(self.odycer, body, address)
         if path in auth.PATHS or (path == "/login" and body.get("kind") == "email"):
@@ -830,6 +848,8 @@ def main(argv=None):
         if players:
             players.shutdown()
             players.server_close()
+        if app.gateway:
+            app.gateway.close()
 
 
 if __name__ == "__main__":

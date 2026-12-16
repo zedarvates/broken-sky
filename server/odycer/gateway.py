@@ -1,0 +1,125 @@
+"""Short-lived HTTP handles for UO transports. No Unreal tickets or local hero writes."""
+import re
+import secrets
+import threading
+import time
+
+from .world import World
+
+
+class Link:
+    def __init__(self, world):
+        self.world = world
+        self.lock = threading.Lock()
+        self.last = time.monotonic()
+        self.input_id = 0
+
+    def snapshot(self):
+        # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
+        return {"actor": str(self.world.runtime), "position": self.world.position,
+                "sequence": self.input_id, "generation": str(self.world.generation),
+                "peers": [{"actor": str(actor), "position": pos}
+                          for actor, pos in self.world.players.items() if actor != self.world.runtime]}
+
+    def dispatch(self, path, body):
+        world = self.world
+        if path == "/input":
+            seq = body.get("sequence")
+            if (not world.runtime or type(seq) is not int or not self.input_id < seq <= 0x7fffffff
+                    or set(body) - {"ask", "session", "sequence", "dx", "dz"}):
+                raise ValueError
+            status = world.move(body.get("dx"), body.get("dz"))
+            self.input_id = seq
+            return dict(self.snapshot(), blocked=status == 2)
+        if world.runtime:
+            raise ValueError
+        if path == "/heroes":
+            return {"heroes": [dict(row, id=str(uid)) for uid, row in world.list_characters().items()]}
+        if path == "/create":
+            name = body.get("name")
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{2,15}", name):
+                raise ValueError
+            return {"id": str(world.create(name))}
+        if path == "/enter":
+            uid = body.get("hero")
+            if not isinstance(uid, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", uid):
+                raise ValueError
+            world.enter(int(uid))
+            return self.snapshot()
+        raise ValueError
+
+
+class Gateway:
+    paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input", "/uo/logout")
+
+    def __init__(self, provider, manifest):
+        self.provider = provider
+        self.manifest = bytes.fromhex(manifest)
+        if not provider or not provider.game_port or len(self.manifest) != 32:
+            raise ValueError("World mode needs UO TLS endpoints and a SHA-256 asset manifest")
+        self.links = {}
+        self.lock = threading.Lock()
+        self.stop = threading.Event()
+        self.reaper = threading.Thread(target=self._expire, daemon=True)
+        self.reaper.start()
+
+    def _expire(self):
+        while not self.stop.wait(5):
+            with self.lock:
+                entries = list(self.links.items())
+            for key, link in entries:
+                if link.lock.acquire(blocking=False):
+                    try:
+                        if time.monotonic() - link.last > 60:
+                            self.remove(key)
+                    finally:
+                        link.lock.release()
+
+    def close(self):
+        self.stop.set()
+        self.reaper.join()
+        with self.lock:
+            keys = list(self.links)
+        for key in keys:
+            self.remove(key)
+
+    def remove(self, key):
+        with self.lock:
+            link = self.links.pop(key, None)
+        if link:
+            link.world.close()
+
+    def login(self, name, password):
+        world = World.connect(self.provider, name, password, self.manifest)
+        key = secrets.token_urlsafe(32)
+        with self.lock:
+            if not self.stop.is_set() and len(self.links) < 64:
+                self.links[key] = Link(world)
+                return {"session": key}
+        world.close()
+        raise OSError("World transport unavailable")
+
+    def call(self, path, body, count_call):
+        key = body.get("session")
+        if not isinstance(key, str) or len(key) != 43:
+            raise KeyError
+        with self.lock:
+            link = self.links[key]
+        count_call(key)
+        with link.lock:
+            with self.lock:
+                if self.links.get(key) is not link:
+                    raise KeyError
+            if time.monotonic() - link.last > 60:
+                self.remove(key)
+                raise KeyError
+            if path == "/uo/logout":
+                self.remove(key)
+                return {}
+            try:
+                result = link.dispatch(path.removeprefix("/uo"), body)
+            except OSError:
+                self.remove(key)
+                raise
+            link.last = time.monotonic()
+            return result
