@@ -8,6 +8,19 @@ from .creatures import monster_templates
 
 
 class CreatureTests(unittest.TestCase):
+    def test_driftstone_respawn_timer(self):
+        source = read_catalog()
+        row = source["creatures"]["cr_driftstone"]
+        self.assertEqual(row["respawn_s"], 45)
+        for seconds in (45, 70):
+            row["respawn_s"] = seconds
+            doc = monster_templates(source)["templates/monsters/bs_cr_driftstone.json"]
+            self.assertEqual(doc["broken_sky"]["respawn_s"], seconds)
+        for seconds in (False, 0, -1, 0.1, 2**32):
+            row["respawn_s"] = seconds
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+
     def test_native_driftstone_loot(self):
         docs = monster_templates(read_catalog())
         table = docs["templates/monsters/bs_cr_driftstone.json"]["loot_table"]

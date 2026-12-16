@@ -14,8 +14,8 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
-| Creatures | Three shared Driftstone entities in West Field with scoped health and position snapshots | Add behavior, combat, respawn and more camps. |
-| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills, enemy behavior and respawn. |
+| Creatures | Three shared Driftstones with scoped health, positions and timed replacement | Add behavior and more camps. |
+| Combat | Knight Hew against West Field Driftstones through the private gateway | Add remaining skills and enemy behavior. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards and handles equipment changes for class kits and the badge. | Add other loot tables, consumable use, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -134,8 +134,24 @@ living creature, 3D range, traversable grid segment and cooldown. It uses
 the native damage calculator, corpse and death systems. The Sky profile
 credits only the authored monster XP before checkpointing the character.
 The grid segment check approximates melee clearance on one terrain layer.
-World population is rebuilt on restart. Corpse recovery, timed respawn
-and a crash during the save remain outside this check.
+World population is rebuilt on restart. Pending respawn timers and
+unclaimed corpses do not survive restart.
+
+### Timed replacement
+
+The world tick uses a monotonic timer starting at death. On the first
+eligible tick after the authored delay (45 seconds), Zig creates a
+full-health Driftstone at the original spawn point with a new entity ID
+and spawn incarnation. The old corpse and its unclaimed drops expire.
+If allocation fails, the server retains the corpse and retries later.
+
+To check the transition, keep two heroes within visibility range. Observe
+the other two creatures while waiting. The replacement must have the
+same level and position on both clients. Send a new Hew and pickup request
+using the dead actor's ID. Both must return `invalid_target`. Kill the
+new actor, collect its drops, then reconnect after a restart. A fresh
+Knight with two kills and no other XP should have 30 XP. Compare both
+inventories by item ID, name and quantity.
 
 ## Picking up Driftstone drops
 

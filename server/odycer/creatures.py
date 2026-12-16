@@ -123,7 +123,8 @@ def monster_templates(catalog):
             base_stats=dict(health=health, level=level(row["level"]), strength=strength),
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
                             aggro_radius_cm=aggro, leash_cm=leash,
-                            respawn_s=integer(row["respawn_s"]), drops=row["drops"]))
+                            respawn_s=integer(row["respawn_s"], 1 if key == "cr_driftstone" else 0),
+                            drops=row["drops"]))
         if key == "cr_driftstone":
             docs[f"templates/monsters/{uid}.json"]["loot_table"] = driftstone_loot(catalog, row["drops"], docs)
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog))

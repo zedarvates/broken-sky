@@ -138,14 +138,17 @@ checks each position against the camp radius and follows walkable edges
 from the player origin to verify connectivity before admitting players.
 The positions are fixed around the authored center. The three constructs
 start at level 2 with 50 HP each. Their template specifies 8 m awareness,
-a 30 m leash and a 45 second respawn delay.
+a 30 m leash and a 45 second respawn delay. The West Field profile
+requires a positive integer `broken_sky.respawn_s` in the monster file.
+Changing it requires a fresh export and a server restart. The server
+keeps a separate timer for each spawn point.
 
 Inspect the [scoped snapshots](ODYCER_AUTHORITY.md#west-field-creatures)
 with two characters. Re-export the catalogue to include the Knight's
 `sk_hew` entry in the index. It carries level 1, 250 cm reach, a 9–12
 physical damage roll and the 1,000 ms global cooldown from `classes.json`.
 Use the Knight starting kit. Older indices without this skill leave the
-attack unavailable. The other camps, autonomous behavior, respawn,
+attack unavailable. The other camps, autonomous behavior,
 additional abilities and other species' loot still need integration.
 
 ### Driftstone drops

@@ -78,7 +78,8 @@ one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
 one victory and the welcome quest on a fresh Knight. The test creatures
-do not yet retaliate or respawn on a timer.
+do not yet retaliate. Each defeated Driftstone returns after 45 seconds
+as a new target. Collect any drops before the replacement appears.
 
 Press **F** to [loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops)
 the nearest Driftstone you defeated in this session. Stay within 2.5 m.
