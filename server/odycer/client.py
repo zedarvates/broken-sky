@@ -71,7 +71,10 @@ def main():
     parser.add_argument("--class", dest="hero_class", choices=CLASSES, help="Starting kit for a new hero")
     parser.add_argument("--welcome", action="store_true", help="Use the installed welcome quest fixture")
     parser.add_argument("--zone", action="store_true", help="Load L_Zone with a grid-enabled private server")
+    parser.add_argument("--west-field", action="store_true", help="Select the extended Dawnglade grid")
     args = parser.parse_args()
+    if args.west_field and not args.zone:
+        parser.error("--west-field requires --zone")
     if args.hero_class and not args.create:
         parser.error("--class requires --create")
     editor = args.engine / "Engine/Binaries/Win64/UnrealEditor.exe"
@@ -95,6 +98,8 @@ def main():
                    "-game", "-BSNoLoading", "-NoLiveCoding", f"-BSAccountsPort={args.port}"]
         if args.welcome:
             command.append("-BSOdycerWelcome")
+        if args.west_field:
+            command.append("-BSOdycerWestField")
         env = dict(os.environ, BS_UO_TEST_SESSION=account.session, BS_UO_TEST_HERO=matches[0])
         if args.zone:
             return launch_zone(command, env, account)

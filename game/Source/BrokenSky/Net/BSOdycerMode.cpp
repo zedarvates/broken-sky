@@ -12,7 +12,12 @@
 namespace
 {
 	// Collision bake paired with the 3.14 Dawnglade map and capsule.
-	constexpr TCHAR DawngladeGrid[] = TEXT("620fce723bb383f68b4d535eb60140e7cb28c35c70b0b4cdb250ae67350eeeaf");
+	const TCHAR* DawngladeGrid()
+	{
+		return FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
+			? TEXT("27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987")
+			: TEXT("620fce723bb383f68b4d535eb60140e7cb28c35c70b0b4cdb250ae67350eeeaf");
+	}
 
 	bool SkyPosition(const FJsonObject& Record, FVector& Result)
 	{
@@ -59,7 +64,7 @@ void ABSOdycerMode::Enter()
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("hero"), Hero);
-	if (Zone.bLoaded) Request->SetStringField(TEXT("zone"), DawngladeGrid);
+	if (Zone.bLoaded) Request->SetStringField(TEXT("zone"), DawngladeGrid());
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/enter"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
 		{
@@ -118,7 +123,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	{
 		if (Zone.bLoaded)
 		{
-			if (Reply.Text(TEXT("zone")) != DawngladeGrid) return Fail();
+			if (Reply.Text(TEXT("zone")) != DawngladeGrid()) return Fail();
 			UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Dawnglade grid"));
 		}
 		ActorId = Id;

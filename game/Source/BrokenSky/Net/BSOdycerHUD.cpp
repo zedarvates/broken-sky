@@ -117,8 +117,11 @@ void ABSOdycerHUD::DrawHUD()
 	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
 		!FScreenshotRequest::IsScreenshotRequested() && Captured < 4)
 	{
+		const bool bMidpoint = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
+			? Mode->Confirmed.X > 14400 && FMath::Abs(Mode->Confirmed.Y + 8125.) < 150.
+			: Mode->Confirmed.Y > 6000;
 		const bool bFrame = Captured == 0 ? Mode->Zone.PreviewStart > 0. && FPlatformTime::Seconds() - Mode->Zone.PreviewStart >= 12. && !Mode->Peers.IsEmpty() :
-			Captured == 1 ? Mode->Confirmed.Y > 6000 : Captured == 2 ? !bOffered && Distance < 2.85 :
+			Captured == 1 ? bMidpoint : Captured == 2 ? !bOffered && Distance < 2.85 :
 			bComplete && Mode->bBagOpen && Mode->BagProofUntil > 0.;
 		if (bFrame)
 		{

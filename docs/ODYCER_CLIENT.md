@@ -35,6 +35,35 @@ local authentication path. Keep the terminal open while playing. If startup
 takes longer than the 60-second idle timeout, warm the editor build and
 launch again. A failed admission stops input.
 
+## Select the West Field grid
+
+Use the [extended collision export](ODYCER_ZONE.md#include-west-field)
+and its SHA-256 on an isolated Zig server. Rebuild the editor client.
+Start both clients with the same profile and different owned characters.
+
+```powershell
+python -B -m server.odycer.client --engine "C:\Program Files\Epic Games\UE_5.9" --zone --west-field --welcome --hero Lunoria --create
+```
+
+Omit `--create` for an existing hero. The optional `--welcome` flag
+enables quest controls. The launcher requires `--zone` for West Field.
+Omitting `--west-field` with `--zone` selects the original welcome grid.
+Each build pins both digests. A mismatch stops admission. Check the
+server's grid and both launch commands before logging in again.
+
+The camp center is 81.25 m west and 145 m south of the starting anchor.
+Walk around the obstacle just west of the spawn. The region extends the
+walkable area. Creature encounters remain unavailable.
+
+An automated run on the private Zig server used one offscreen D3D12
+client and one NullRHI peer. The first client crossed 1,291 edges in
+order via West Field, completed the quest and equipped the badge. The
+second stopped at the western obstacle and observed the first leave.
+After a server restart, both positions and inventories matched their
+last confirmed states. A repeated turn-in returned `wrong_stage`.
+The local build included private diagnostics. Manual controls and
+frame rate were outside this test.
+
 ## What to check
 
 Use **WASD** to move. The cyan capsule is yours, and orange capsules show
