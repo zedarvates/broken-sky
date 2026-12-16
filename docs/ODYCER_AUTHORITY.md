@@ -13,7 +13,8 @@ server build supplied separately. The public fork alone cannot run that server.
 | World and collisions | UO test world `vates_carte` with optional [Dawnglade capsule grid](ODYCER_ZONE.md) enforced by Zig | Verify rendered L_Zone play, then extend the single-layer grid to dynamic obstacles and full map coverage. |
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
-| NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |
+| NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
+| Combat | Unavailable through the gateway | Map ability and effect templates. Validate range, cooldowns and defeat on Zig. |
 | Loot, inventory and economy | Zig grants rewards and handles equipment changes for class kits and the badge. | Add consumable use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -64,6 +65,27 @@ Each axis is an integer from -1 to 1. Send zeroes when idle to read updates.
 Zig caps each step at 100 ms and normalizes diagonal input. Replace the peer
 set on a newer generation. Reconcile the local display to the acknowledged
 position even when blocked. Never send speed, elapsed time or coordinates.
+
+## Dawnglade contacts
+
+The private server uses the UO biome catalogue to spawn Hegga and Maera
+once per world. Check the startup log for both template IDs. Each grid
+movement or idle acknowledgement carries a full set of visible contacts.
+The server checks world membership, entity identity, health and position.
+Journal progress belongs to each character separately.
+
+Opcode 31 uses network byte order. Grid input uses `!BIIbb` with version 2,
+nonce, sequence and two axes. The acknowledgement starts with `!BBIIfff`
+(version, status, nonce, sequence, XYZ), then `!QB` (recipient ID, count).
+At most two `!QBfffB` rows follow. Each carries an instance ID, role,
+XYZ in metres and the byte length of the following printable UTF-8 name
+(1–64 bytes). Role 0 maps to `bs_npc_hegga` and 1 to `bs_npc_maera`.
+Flat sessions keep the 22-byte v1 acknowledgement.
+
+The gateway replaces `npcs` atomically, including removal on an empty set.
+Each row contains `actor` as a decimal string, `template`, `name` and
+`position`. Discard instance IDs on disconnect. See the
+[dialogue contract](ODYCER_QUEST.md) for intent validation.
 
 ## Reading the bag
 

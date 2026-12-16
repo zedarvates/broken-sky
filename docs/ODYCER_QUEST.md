@@ -22,20 +22,31 @@ integer sequence for quest calls, starting at 1 per session.
 | `talk` | Credit the conversation near Maera and attempt to finish the quest. |
 
 Use the next sequence for each new request. Keep sending movement intents
-between interactions. Coordinates, balances, reward quantities and target
-IDs are never accepted as inputs. Unknown actions and extra fields fail as
+between interactions. In grid sessions, read the current `actor` string
+from the matching entry in `npcs` on enter or input. Send it as `npc` for
+`accept` (Hegga) and `talk` (Maera). Replace the placeholder below.
+
+```json
+{"ask":12,"session":"<opaque handle>","sequence":2,"action":"accept","npc":"<current Hegga actor>"}
+```
+
+Opcode 70 uses `!BIIBQ` for targeted grid actions (version 2, nonce,
+sequence, action, actor). Omit `npc` for journal reads and all flat
+requests, which use `!BIIB` version 1. Coordinates, balances, reward
+quantities, unknown actions and extra fields fail as
 `bad_request`. A successful HTTP exchange still requires checking `result`.
 
 | Result | Client behavior |
 | --- | --- |
 | `ok` | Render the returned phase, level, XP, silver and inventory counts. |
 | `out_of_range` | Move closer using normal input. |
+| `wrong_contact` | Refresh the snapshot and check the instance for this action. |
 | `wrong_stage` | Refresh the journal. Avoid replaying an earlier action. |
 | `stale` | Discard the response and verify the active session. |
 | `not_installed` | Hide the quest and check the server fixture. |
 | `unavailable` | Reload the journal and check the server log before retrying. |
 
-A three-metre server-side radius gates each stationary interaction.
+Zig checks the live contact and a three-metre 3D radius for each interaction.
 `point` contains X and Z in metres. After [grid admission](ODYCER_ZONE.md#profile-check-at-admission)
 the v2 journal includes a finite `height` in metres from the server grid.
 The gateway requires exactly 51 bytes for v2 with the elevation appended
@@ -53,5 +64,6 @@ interaction, check the second character, log out and restart the isolated
 GameServer. Require identical journal state and item counts after re-entry.
 Test a full bag and interruption during the checkpoint independently.
 
-The development client displays a static contact for each journal target.
+Check that both grid contacts remain visible after completion. Repeat
+with a player ID and the other contact's ID and verify unchanged rewards.
 NPC navigation, dialogue choices and line-of-sight checks remain open.

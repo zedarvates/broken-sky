@@ -56,8 +56,15 @@ server. Add `--welcome` to the launch commands. The yellow capsule marks
 the current quest point and the arrow shows the direction. Press **E**
 beside Hegga to accept. Walk toward Maera and press **E** again to talk.
 Check the XP, silver, badge and bread counts reported by Zig. The second
-player has an independent journal. The capsules stand in for the NPCs
-until the valley map and character presentation are integrated.
+player has an independent journal. Flat sessions use placeholder capsules.
+
+In Dawnglade, use matching grid v2 builds of the client, gateway and Zig
+server. Both characters should see Hegga Roadmender near the starting
+point and Maera at the destination, even with different journal phases.
+The server places Hegga one metre along positive Z from the spawn at
+an elevation of −0.03 m. Maera stands at (152.5, 2.77, −43.75) metres.
+The client uses the latest server instance for **E**. If a contact
+disappears, wait for a fresh snapshot before interacting again.
 
 ## Inspect and equip items in Dawnglade
 

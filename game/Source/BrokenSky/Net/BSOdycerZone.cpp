@@ -145,21 +145,30 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 	return true;
 }
 
-// These views only appear after the authenticated journal names the contact.
-// Dialogue eligibility and the interaction centre remain server-owned.
-void FBSOdycerZone::ShowContact(UWorld* World, bool bGiver, const FVector& Point)
+// A complete server snapshot drives both views, including removal and respawn.
+void FBSOdycerZone::SyncContact(UWorld* World, int32 Index, const FString& ActorId, const FVector& Point)
 {
-	if (!bLoaded || !Idle.IsValid()) return;
-	auto& Contact = Contacts[bGiver ? 0 : 1];
-	if (Contact.IsValid()) return;
+	if (!bLoaded || !Idle.IsValid() || Index < 0 || Index >= 2) return;
+	auto& Contact = Contacts[Index];
+	if (ContactIds[Index] != ActorId)
+	{
+		if (Contact.IsValid()) Contact->Destroy();
+		Contact.Reset();
+		ContactIds[Index] = ActorId;
+	}
+	if (ActorId.IsEmpty()) return;
+	const FVector Feet = Project(Point);
+	if (Contact.IsValid())
+	{
+		if (!Contact->GetActorLocation().Equals(Feet)) Contact->SetActorLocation(Feet);
+		return;
+	}
+	const bool bGiver = Index == 0;
 	const TCHAR* Asset = bGiver
 		? TEXT("/Game/BrokenSky/Characters/TownWardenOrcF/SK_TownWardenOrcF.SK_TownWardenOrcF")
 		: TEXT("/Game/BrokenSky/Characters/TownRobeOldHumanF/SK_TownRobeOldHumanF.SK_TownRobeOldHumanF");
 	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, Asset);
 	if (!Mesh) return;
-	// Hegga's interaction centre doubles as the spawn. Keep her model one
-	// metre to the east so that a newly admitted player can see her.
-	const FVector Feet = Project(Point) + (bGiver ? FVector(100, 0, 0) : FVector::ZeroVector);
 	ASkeletalMeshActor* Actor = World->SpawnActor<ASkeletalMeshActor>(Feet, FRotator(0, 78, 0));
 	if (!Actor) return;
 	Contact = Actor;
@@ -168,13 +177,17 @@ void FBSOdycerZone::ShowContact(UWorld* World, bool bGiver, const FVector& Point
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetSkeletalMesh(Mesh);
 	Model->PlayAnimation(Idle.Get(), true);
-	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s"), bGiver ? TEXT("Hegga") : TEXT("Maera"));
+	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s actor=%s"), bGiver ? TEXT("Hegga") : TEXT("Maera"), *ActorId);
 }
 
 void FBSOdycerZone::ClearView()
 {
-	for (auto& Contact : Contacts)
-		if (Contact.IsValid()) Contact->Destroy();
+	for (int32 Index = 0; Index < 2; ++Index)
+	{
+		if (Contacts[Index].IsValid()) Contacts[Index]->Destroy();
+		Contacts[Index].Reset();
+		ContactIds[Index].Reset();
+	}
 	for (auto& Pair : Views)
 		if (Pair.Value.Model.IsValid()) Pair.Value.Model->Destroy();
 	Views.Reset();

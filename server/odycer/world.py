@@ -10,6 +10,8 @@ from .bridge import _login, _read
 from .kits import CLASSES
 
 WORLD = b"vates_carte"
+NPC_TEMPLATES = ("bs_npc_hegga", "bs_npc_maera")
+NPC_ROW = struct.Struct("!QBfffB")
 
 
 class ProtocolError(OSError):
@@ -20,6 +22,41 @@ def _position(values):
     if not all(math.isfinite(x) for x in values):
         raise ProtocolError("Invalid server position")
     return values
+
+
+def contacts(packet, runtime, players):
+    """Decode one complete NPC set, scoped to the movement recipient."""
+    if len(packet) < 9:
+        raise ProtocolError("Missing contact snapshot")
+    owner, count = struct.unpack_from("!QB", packet)
+    if owner != runtime or count > len(NPC_TEMPLATES):
+        raise ProtocolError("Invalid contact scope")
+    offset = 9
+    seen = {runtime, *players}
+    roles = set()
+    result = []
+    for _ in range(count):
+        if offset + NPC_ROW.size > len(packet):
+            raise ProtocolError("Truncated contact")
+        uid, role, x, y, z, size = NPC_ROW.unpack_from(packet, offset)
+        offset += NPC_ROW.size
+        if (not uid or uid in seen or role in roles or role >= len(NPC_TEMPLATES)
+                or not 1 <= size <= 64 or offset + size > len(packet)):
+            raise ProtocolError("Invalid contact")
+        try:
+            name = packet[offset:offset+size].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("Invalid contact encoding") from exc
+        if not name.isprintable():
+            raise ProtocolError("Invalid contact name")
+        offset += size
+        seen.add(uid)
+        roles.add(role)
+        result.append(dict(actor=str(uid), template=NPC_TEMPLATES[role], name=name,
+                           position=_position((x, y, z))))
+    if offset != len(packet):
+        raise ProtocolError("Trailing contact data")
+    return result
 
 
 def _string(raw):
@@ -71,6 +108,7 @@ class World:
         self.stream = stream
         self.runtime = self.nonce = self.sequence = self.generation = 0
         self.players = {}
+        self.npcs = []
         self.position = None
         self.zone = None
 
@@ -203,12 +241,14 @@ class World:
         if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
             raise ValueError("Expected two direction axes")
         self.sequence += 1
-        self.send(31, struct.pack("!BIIbb", 1, self.nonce, self.sequence, dx, dz))
+        layout = 2 if self.zone is not None else 1
+        self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz))
         ack = self.receive(31, 5)
-        if len(ack) != 22:
+        if len(ack) < 22 or (layout == 1 and len(ack) != 22):
             raise ProtocolError("Invalid input acknowledgement")
-        version, status, nonce, sequence, x, y, z = struct.unpack("!BBIIfff", ack)
-        if (version, nonce, sequence) != (1, self.nonce, self.sequence) or status not in (0, 2):
+        version, status, nonce, sequence, x, y, z = struct.unpack_from("!BBIIfff", ack)
+        if (version, nonce, sequence) != (layout, self.nonce, self.sequence) or status not in (0, 2):
             raise ProtocolError("Unexpected input acknowledgement")
-        self.position = _position((x, y, z))
+        npcs = contacts(ack[22:], self.runtime, self.players) if layout == 2 else []
+        self.position, self.npcs = _position((x, y, z)), npcs
         return status

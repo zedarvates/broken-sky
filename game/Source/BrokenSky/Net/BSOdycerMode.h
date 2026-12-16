@@ -50,6 +50,12 @@ private:
 	int32 Sequence = 0;
 	int32 QuestSequence = 0;
 	bool bWelcome = false, bInteract = false;
+	struct FContact
+	{
+		FString Actor, Name;
+		FVector Feet = FVector::ZeroVector;
+	};
+	FContact Contacts[2];
 	FVector QuestPoint = FVector::ZeroVector;
 	FString QuestPhase, Journal;
 	int32 TestDirection = 0;

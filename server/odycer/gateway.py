@@ -22,6 +22,7 @@ class Link:
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
         return {"actor": str(self.world.runtime), "position": self.world.position,
+                "npcs": self.world.npcs,
                 "sequence": self.input_id, "generation": str(self.world.generation),
                 "peers": [{"actor": str(actor), "position": pos}
                           for actor, pos in self.world.players.items() if actor != self.world.runtime]}
@@ -43,9 +44,10 @@ class Link:
         if path == "/quest":
             seq = body.get("sequence")
             if (type(seq) is not int or seq <= self.quest_id
-                    or set(body) - {"ask", "session", "sequence", "action"}):
+                    or set(body) - {"ask", "session", "sequence", "action", "npc"}
+                    or ("npc" in body and body["npc"] is None)):
                 raise ValueError
-            reply = interact(world, seq, body.get("action"))
+            reply = interact(world, seq, body.get("action"), body.get("npc"))
             self.quest_id = seq
             return reply
         if path == "/input":

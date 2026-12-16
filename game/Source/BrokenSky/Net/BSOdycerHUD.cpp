@@ -90,7 +90,12 @@ void ABSOdycerHUD::DrawHUD()
 	}
 	else
 	{
-		const FString Target = bOffered ? TEXT("Hegga Roadmender") : TEXT("Maera");
+		const FString& Target = Mode->Contacts[bOffered ? 0 : 1].Name;
+		if (Target.IsEmpty())
+		{
+			Label(TEXT("Contact unavailable"), X + 16 * U, Y + 73 * U, 1.f, Mist);
+			return;
+		}
 		const FString Hint = Distance <= 3.f ? FString::Printf(TEXT("[E]  Talk to %s"), *Target) :
 			FString::Printf(TEXT("%s    %.1f m"), *Target, Distance);
 		Label(Hint, X + 16 * U, Y + 73 * U, 1.f, Mist);

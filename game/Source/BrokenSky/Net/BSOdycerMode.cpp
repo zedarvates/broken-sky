@@ -87,6 +87,33 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			Peer.IsEmpty() || Peer == Id || Snapshot.Contains(Peer) || !SkyPosition(**Row, Point)) return Fail();
 		Snapshot.Add(Peer, Point);
 	}
+	if (Zone.bLoaded)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Npcs = nullptr;
+		if (!Reply.Body->TryGetArrayField(TEXT("npcs"), Npcs) || Npcs->Num() > 2) return Fail();
+		FContact Next[2];
+		for (const auto& Value : *Npcs)
+		{
+			const TSharedPtr<FJsonObject>* Row = nullptr;
+			FString Key;
+			if (!Value->TryGetObject(Row) || !Row->IsValid() || !(*Row)->TryGetStringField(TEXT("template"), Key)) return Fail();
+			const int32 Index = Key == TEXT("bs_npc_hegga") ? 0 : Key == TEXT("bs_npc_maera") ? 1 : INDEX_NONE;
+			if (Index == INDEX_NONE || !Next[Index].Actor.IsEmpty()) return Fail();
+			FContact& Npc = Next[Index];
+			if (!(*Row)->TryGetStringField(TEXT("actor"), Npc.Actor) || Npc.Actor.IsEmpty() ||
+				Npc.Actor == Id || Snapshot.Contains(Npc.Actor) || Npc.Actor == Next[1 - Index].Actor ||
+				!(*Row)->TryGetStringField(TEXT("name"), Npc.Name) || Npc.Name.IsEmpty() ||
+				!SkyPosition(**Row, Npc.Feet)) return Fail();
+		}
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			if (TestDirection && Contacts[Index].Actor != Next[Index].Actor)
+				UE_LOG(LogTemp, Display, TEXT("SkyClient NPC role=%d actor=%s"), Index, *Next[Index].Actor);
+			Contacts[Index] = MoveTemp(Next[Index]);
+		}
+		if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active"))
+			QuestPoint = Contacts[QuestPhase == TEXT("offered") ? 0 : 1].Feet;
+	}
 	if (Sequence == 0)
 	{
 		if (Zone.bLoaded)
@@ -248,6 +275,12 @@ void ABSOdycerMode::RequestQuest(const TCHAR* Action)
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("action"), Action);
+	if (Zone.bLoaded && FCString::Strcmp(Action, TEXT("journal")) != 0)
+	{
+		const FContact& Npc = Contacts[QuestPhase == TEXT("offered") ? 0 : 1];
+		if (Npc.Actor.IsEmpty()) return Fail();
+		Request->SetStringField(TEXT("npc"), Npc.Actor);
+	}
 	Request->SetNumberField(TEXT("sequence"), ++QuestSequence);
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/quest"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
@@ -369,6 +402,8 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 		else if (FMath::Abs(Initial.Y - Confirmed.Y) > 800.) X = 0;
+		if (Zone.bLoaded && (bOffered || bActive) && Contacts[bOffered ? 0 : 1].Actor.IsEmpty())
+			bInteract = false;
 		if (!bPending && (QuestSequence == 0 || bInteract))
 		{
 			bInteract = false;
@@ -394,8 +429,9 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
 	Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
 	if (Zone.bLoaded && !Zone.UpdateView(GetWorld(), Display, Peers, DeltaSeconds)) return Fail();
-	if (Zone.bLoaded && (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active")))
-		Zone.ShowContact(GetWorld(), QuestPhase == TEXT("offered"), QuestPoint);
+	if (Zone.bLoaded)
+		for (int32 Index = 0; Index < 2; ++Index)
+			Zone.SyncContact(GetWorld(), Index, Contacts[Index].Actor, Contacts[Index].Feet);
 	RenderPlayers();
 }
 
