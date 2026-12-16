@@ -1,5 +1,9 @@
 # Ultimate Odycer login for Broken Sky
 
+For other engines, migration stages and Linux hosting, see the
+[migration guide](../../docs/ULTIMATE_ODYCER_MIGRATION.md) and
+[Hostinger deployment prompt](../../README.md#hostinger-game-server-prompt).
+
 This experimental branch adds an optional identity provider for existing Ultimate Odycer
 accounts. The Unreal client sends its login to the Broken Sky accounts service, which
 checks it with the Zig LoginServer over verified TLS. Only run this with an accounts

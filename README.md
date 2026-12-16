@@ -4,7 +4,7 @@
 
 <h1>World of Oldcraft: The Broken Sky</h1>
 
-**Experimental fork · [Ultimate Odycer login and setup](server/odycer/README.md)**
+**Experimental fork · [Local setup](server/odycer/README.md) · [Migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hostinger prompt](#hostinger-game-server-prompt)**
 
 Build this branch to use the optional login provider. The downloads below are from the original project.
 
@@ -109,6 +109,58 @@ I'd like this to become a game people make together, so pull requests are open. 
 - **Working with an agent?** Great. Tell me which one, and play the result yourself before you send it.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change and what gets checked.
+
+## Hostinger game server prompt
+
+Use the [migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) to prepare your artifacts.
+The fork connects to Ultimate Odycer for login and live session counts. **A playable
+world still requires a matching Unreal dedicated server and client.** This repository
+does not distribute Ultimate Odycer or a Linux realm package.
+
+Replace the angle-bracket fields below. Give the agent access through your deployment
+tool's saved SSH connection. Keep passwords, private keys and tokens out of the prompt.
+
+```text
+Bring up a private Broken Sky test realm on my Hostinger Game Server VPS.
+Use https://github.com/zedarvates/broken-sky, branch ultimate-odycer.
+Resolve and record the commit. Read docs/ULTIMATE_ODYCER_MIGRATION.md and
+server/odycer/README.md before making changes.
+
+VPS connection profile: <saved SSH profile>
+Game Panel instance or service namespace: <name>
+HTTPS accounts hostname: <accounts.example.org>
+Advertised Unreal address: <play.example.org:7777>
+Testers allowed through the firewall: <approved source addresses or VPN>
+Verified UO Linux release or existing private TLS services: <artifact or service refs>
+Matching Linux BrokenSkyServer package, cooked map and client: <artifact refs>
+Trusted checksums, TLS materials and configuration: <secure references only>
+
+1. Inspect the OS, architecture, access rights, RAM, CPU, free disk, occupied
+   ports, DNS, firewall and existing AMP, web and database services. Preserve
+   other instances. Do not reinstall the OS, buy upgrades or replace the panel.
+   Verify artifact versions, checksums and map availability. If a dependency
+   is missing, report exactly what is needed and what can still be tested.
+2. Back up affected configuration and data. Stage an isolated release with
+   unprivileged services and persistent data outside the checkout. Use the
+   approved UO package instructions and matching templates. Verify LoginServer
+   and GameServer TLS. Keep their databases separate from Broken Sky's.
+3. Configure the BS_ODYCER_* settings from the guide. Start Broken Sky
+   accounts with --players-port 7702. Proxy HTTPS only to the loopback
+   player port and overwrite X-Real-IP. Keep 7700, 7701, 7702, databases
+   and admin interfaces private. Never enable test logins on this host.
+4. Start the matching Unreal realm with its own caller file and reachable
+   -BSRealmAddress. Restrict HTTPS and the actual Unreal UDP port to testers.
+   Set AccountsOrigin and bOdycerLogin=True in the matching client build.
+   Configure supervised startup and graceful shutdown for this instance.
+5. Verify from a tester machine with two disposable accounts. Check TLS,
+   login, realm selection, hero creation, simultaneous play, movement seen
+   by both clients, save, logout and reconnect after a controlled restart
+   of this new instance. Check UO status separately from Unreal population.
+6. Report the client URL and game address, versions, service names, ports,
+   redacted evidence, failed or untested checks, backup locations and exact
+   rollback steps. If a change breaks an existing service, revert only your
+   changes. Do not claim a playable deployment until a client joins the map.
+```
 
 ## Licence
 
