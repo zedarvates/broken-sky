@@ -41,6 +41,12 @@ private:
 	void Fail();
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);
+	void RequestLoot();
+	void ReceiveLoot(const FBSNetAnswer& Reply);
+	FString LootTarget;
+	TMap<FString, FVector> LootPoints;
+	int32 LootSequence = 0;
+	bool bPickup = false;
 	void RequestHew();
 	void ReceiveHew(const FBSNetAnswer& Reply);
 	void SelectCreature(bool bCycle);

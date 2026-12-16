@@ -320,6 +320,52 @@ void ABSOdycerMode::SelectCreature(bool bCycle)
 	HewTarget = Ids[(Ids.IndexOfByKey(HewTarget) + 1) % Ids.Num()];
 }
 
+void ABSOdycerMode::RequestLoot()
+{
+	bPending = true;
+	bPickup = false;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("target"), LootTarget);
+	Request->SetNumberField(TEXT("sequence"), ++LootSequence);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/loot"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveLoot(Reply);
+		}, 15.f);
+}
+
+void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != LootSequence ||
+		Reply.Text(TEXT("target")) != LootTarget) return Fail();
+	const FString Result = Reply.Text(TEXT("result"));
+	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient loot %d %s actor=%s"), LootSequence, *Result, *LootTarget);
+	if (Result == TEXT("ok")) HewResult = TEXT("Loot collected   /   [I] Inventory");
+	else if (Result == TEXT("empty")) HewResult = TEXT("Nothing to collect");
+	else
+	{
+		if (bHewProbe || Result.IsEmpty()) return Fail();
+		HewResult = TEXT("Loot   /   ") + Result.Replace(TEXT("_"), TEXT(" "));
+	}
+	if (Result != TEXT("out_of_range") && Result != TEXT("obstructed") &&
+		Result != TEXT("unavailable"))
+	{
+		LootPoints.Remove(LootTarget);
+		LootTarget.Reset();
+	}
+	if (bBagOpen)
+	{
+		ClearBag();
+		bBagRefresh = true;
+	}
+	FeedbackUntil = FPlatformTime::Seconds() + 2.5;
+	bPickup = false;
+	bPending = false;
+	NextInput = 0.;
+}
+
 void ABSOdycerMode::RequestHew()
 {
 	bPending = true;
@@ -350,7 +396,12 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
 		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
 			FString::Printf(TEXT("Hew   /   %lld damage"), Damage);
-		if (bHewProbe && bDead) bHewComplete = true;
+		if (bDead)
+		{
+			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
+			LootTarget = HewIntent;
+			if (bHewProbe) bHewComplete = bPickup = true;
+		}
 		NextHew = Now + 1.05;
 	}
 	else
@@ -471,7 +522,22 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
 	if (Mob && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
-	if (!bPending && !HewIntent.IsEmpty()) RequestHew();
+	if (!bPending && !LootPoints.IsEmpty())
+	{
+		double Best = TNumericLimits<double>::Max();
+		for (const auto& Entry : LootPoints)
+		{
+			const double Distance = FVector::DistSquared(Confirmed, Entry.Value);
+			if (Distance < Best)
+			{
+				Best = Distance;
+				LootTarget = Entry.Key;
+			}
+		}
+	}
+	if (!TestDirection && !LootTarget.IsEmpty() && PC->WasInputKeyJustPressed(EKeys::F)) bPickup = true;
+	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
+	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
 	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :

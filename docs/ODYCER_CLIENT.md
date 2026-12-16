@@ -70,14 +70,21 @@ creature export and starting kits. For a new Knight add `--class cl_knight`
 to the West Field launch command above. Keep the starting main hand
 equipped. The client selects a nearby creature as it comes into view.
 Press **Tab** to cycle between visible targets. Check the target's level,
-distance and health at the bottom of the screen.
+distance and health at the bottom of the screen. A gold marker indicates
+the selected creature when it is on screen.
 
 Approach within 2.5 m and press **1** to request Hew. Repeat after the
 one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
 one victory and the welcome quest on a fresh Knight. The test creatures
-do not yet retaliate, drop collectible loot or respawn on a timer.
+do not yet retaliate or respawn on a timer.
+
+Press **F** to [loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops)
+the nearest Driftstone you defeated in this session. Stay within 2.5 m.
+Open **I** to see the server's inventory. Either, both or neither item
+may drop. The client remembers the spot until pickup or a terminal
+refusal. It cannot rediscover unclaimed corpses after reconnecting.
 
 An automated run on the private Zig server used one offscreen D3D12
 client and one NullRHI peer. The first client crossed 1,291 edges in
@@ -182,12 +189,14 @@ against the inventory after restarting the private server.
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
 the positive Knight probe. It pauses within reach, requests Hew until
-Zig confirms defeat and then continues to Maera. Check frame 2 for the
+Zig confirms defeat, requests loot and continues to Maera. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
-In the recorded two-client test, frame 2 showed 40/50 HP after a
-10-point hit. The target was hard to distinguish in the grass. Six hits
-removed the creature. After restarting Zig the Knight retained 70 XP,
-five silver, one badge and two loaves. The peer retained zero XP.
+In the recorded two-client pickup test, an isolated export guaranteed
+both drops. Frame 2 showed the gold marker and 41/50 HP after a 9-point
+hit. Six hits removed the creature. The Knight's bag grew from six
+stacks to eight after pickup and ten after the quest. After restarting
+Zig the Knight retained both item IDs, 70 XP, five silver, the equipped
+badge and two loaves. The peer retained zero XP and its original bag.
 The run used scripted input and did not verify physical key presses.

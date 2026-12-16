@@ -74,6 +74,30 @@ void ABSOdycerHUD::DrawHUD()
 		}
 	}
 	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
+	if (bReady && Mob)
+	{
+		const FVector Point = Project(Mode->Zone.Project(Mob->Feet) + FVector(0., 0., 155.));
+		if (Point.Z > 0. && Point.X > 12 * U && Point.X < Canvas->SizeX - 12 * U &&
+			Point.Y > 12 * U && Point.Y < Canvas->SizeY - 112 * U)
+		{
+			for (int32 Side : {-1, 1})
+			{
+				const float EndX = Point.X + Side * 10 * U;
+				DrawLine(Point.X, Point.Y, EndX, Point.Y - 9 * U, Ink, 7 * U);
+				DrawLine(Point.X, Point.Y, EndX, Point.Y - 9 * U, Gold, 3 * U);
+			}
+		}
+	}
+	if (bReady && !Mode->LootTarget.IsEmpty())
+	{
+		const float X = Canvas->SizeX * .5f - 115 * U;
+		const float Y = Canvas->SizeY - 151 * U;
+		DrawRect(Ink, X, Y, 230 * U, 32 * U);
+		const auto* Feet = Mode->LootPoints.Find(Mode->LootTarget);
+		const FString Hint = Feet ? FString::Printf(TEXT("[F]  Loot Driftstone    %.1f m"),
+			FVector::Dist(Mode->Confirmed, *Feet) / 100.) : TEXT("[F]  Loot Driftstone");
+		Label(Hint, X + 12 * U, Y + 6 * U, .95f, Gold);
+	}
 	const bool bFeedback = FPlatformTime::Seconds() < Mode->FeedbackUntil;
 	if (bReady && (Mob || bFeedback))
 	{
