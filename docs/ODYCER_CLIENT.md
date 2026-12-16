@@ -59,13 +59,18 @@ Check the XP, silver, badge and bread counts reported by Zig. The second
 player has an independent journal. The capsules stand in for the NPCs
 until the valley map and character presentation are integrated.
 
-## Inspect your Dawnglade inventory
+## Inspect and equip items in Dawnglade
 
 Launch with `--zone` and a private build supporting the
 [native bag request](ODYCER_AUTHORITY.md#reading-the-bag). Press **I** to
 open or close the inventory. Each line shows the stack quantity and name.
 An asterisk marks equipped gear. Use **Page Up** and **Page Down** when
-there are more than twelve stacks. The panel is read-only.
+there are more than twelve stacks. With a private server supporting
+[equipment intents](ODYCER_AUTHORITY.md#equipment-intents), select a row
+with **Up** or **Down** and press **Enter** to equip or remove that item.
+The highlight follows the selected instance. The asterisk changes only
+after a fresh server snapshot arrives. This changes equipped slots in
+the inventory. Character meshes still use the development appearance.
 
 Open the bag on both clients. With `--welcome`, leave it open on the
 first client while talking to Maera. The panel refreshes from Zig after a
@@ -73,6 +78,11 @@ successful interaction. Check for one additional badge, two loaves and
 five more silver. Reopen the other bag and verify it is unchanged. Repeat
 after a private server restart. Reopening always requests a fresh view.
 An incompatible server may time out and close the session.
+
+Select the loaves and press **Enter**. They must stay in the bag without
+an asterisk. Equip the badge, remove it and equip it again. Verify one
+equipped badge after reconnecting. For the optional class kits, also
+remove a starting piece and check that its exact instance stays in the bag.
 
 ## Automated development probe
 
@@ -97,3 +107,9 @@ after turn-in. Look for `SkyClient bag stacks=` in both logs. With
 `-BSOdycerFrames` and rendering enabled on the first client, inspect
 `Dawnglade-4.png` in its screenshots folder for the refreshed panel.
 This scripted path does not exercise physical keyboard input.
+
+Add `-BSOdycerGearProbe` alongside the bag and welcome flags on the
+positive client to run the bread refusal and three badge actions. Expect
+`SkyClient equipment 1 unavailable` followed by results 2, 3 and 4 with
+`ok`. Check the final screenshot and compare the badge ID and neck slot
+against the inventory after restarting the private server.

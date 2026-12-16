@@ -2,7 +2,7 @@ import struct
 import unittest
 from unittest.mock import Mock, patch
 
-from .gateway import Gateway
+from .gateway import Gateway, Link
 from .inventory import decode
 from .world import ProtocolError
 
@@ -17,6 +17,38 @@ def stack(uid=1, name=b"Bread", count=2, equipped=0):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_equipment_uses_only_an_instance_and_returns_fresh_bag(self):
+        world = Mock(runtime=12, nonce=42)
+        link = Link(world)
+        intent = dict(sequence=1, action="equip", item="4294967295")
+        for invalid in [dict(sequence=True), dict(sequence=0), dict(sequence=2**31),
+                        dict(action=[]), dict(action="toggle"), dict(actor="1"), dict(slot=3),
+                        dict(quantity=1), dict(item="0"), dict(item="01"), dict(item=1),
+                        dict(item="4294967296"), dict(template="42")]:
+            with self.assertRaises(ValueError):
+                link.dispatch("/equipment", {**intent, **invalid})
+        world.send.assert_not_called()
+        world.receive.side_effect = [b"\x01", frame(stack(0xffffffff, count=1, equipped=1)),
+                                     b"\x02", frame(stack(0xffffffff, count=1))]
+        self.assertTrue(link.dispatch("/equipment", intent)["items"][0]["equipped"])
+        self.assertEqual(world.send.call_args_list[0].args, (50, struct.pack("!BBIII", 225, 1, 42, 1, 0xffffffff)))
+        with self.assertRaises(ValueError):
+            link.dispatch("/equipment", intent)
+        self.assertFalse(link.dispatch("/equipment", dict(intent, sequence=2, action="unequip"))["items"][0]["equipped"])
+        self.assertEqual(world.send.call_count, 4)
+
+    def test_equipment_refusal_refreshes_and_inconsistent_ack_fails(self):
+        world = Mock(runtime=12, nonce=3)
+        link = Link(world)
+        for i, status in enumerate(("changed", "stale", "unavailable")):
+            world.receive.side_effect = [bytes((255, 69, i)), frame()]
+            reply = link.dispatch("/equipment", dict(sequence=i+1, action="equip", item="7"))
+            self.assertEqual((reply["result"], reply["items"]), (status, []))
+        for ack in (b"", b"\x02", b"\xffE\x03", b"\x01"):
+            world.receive.side_effect = [ack, frame()]
+            with self.assertRaises(ProtocolError):
+                link.dispatch("/equipment", dict(sequence=4, action="equip", item="7"))
+
     def test_native_stacks(self):
         bag = decode(frame(stack(), stack(2, "Écu".encode(), 1, 1)))
         self.assertEqual(bag["silver"], str(2**64 - 1))

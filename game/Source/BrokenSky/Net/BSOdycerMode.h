@@ -25,7 +25,14 @@ private:
 	void RequestBag();
 	void ReceiveBag(const FBSNetAnswer& Reply);
 	static constexpr int32 BagPageSize = 12;
-	TArray<FString> BagRows;
+	TArray<FString> BagRows, BagIds;
+	TArray<bool> BagWorn;
+	int32 BagCursor = 0, GearSequence = 0;
+	FString GearResult, GearIntent;
+	bool bRemoveGear = false, bGearPending = false;
+	void RequestGear();
+	void ReceiveGear(const FBSNetAnswer& Reply);
+	void ClearBag();
 	FString BagSilver;
 	int32 BagPage = 0;
 	bool bBagOpen = false, bBagRefresh = false;

@@ -14,7 +14,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs and combat | Unavailable through the gateway | Map spawn, AI, ability and effect templates. Validate range, cooldowns and defeat on Zig. |
-| Loot, inventory and economy | The welcome quest grants two item types and currency. The gateway reads the selected hero's native bag. | Add item use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
+| Loot, inventory and economy | Zig grants rewards and handles equipment changes for class kits and the badge. | Add consumable use, loot rolls, trades and purchases in durable transactions with unique operation IDs. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -51,6 +51,7 @@ on every call after login. Keep all identifiers as decimal strings.
 | `/uo/input` | `sequence`, `dx`, `dz` | Updated snapshot and `blocked` |
 | `/uo/quest` | Separate `sequence`, `action` | Journal, proximity refusal or reward state |
 | `/uo/inventory` | none | Full read-only bag and silver after admission |
+| `/uo/equipment` | Separate `sequence`, `action`, `item` | Decision and refreshed bag |
 | `/uo/logout` | none | Handle invalidated |
 
 For example, after entering, send one request at a time and increase the sequence.
@@ -88,6 +89,33 @@ The optional kit profile resolves the class on Zig and loads the item
 templates server-side. The gateway rejects client-supplied gear, slots
 and starting balances. Existing characters retain their original inventory.
 Compare reward deltas against each character's own starting bag.
+
+## Equipment intents
+
+POST to `/uo/equipment` after entering. Use the decimal instance ID from
+the selected stack in the latest bag. For example, replace the placeholder
+and sample ID with the current session and an owned item.
+
+```json
+{"ask":7,"session":"<opaque handle>","sequence":1,"action":"equip","item":"234829"}
+```
+
+Use `equip` or `unequip`. Start the equipment sequence at one and increase
+it independently of movement and quest sequences. Send one request at a
+time. Zig chooses the slot using the full template identity and checks the
+mounted character, class, current occupant and world scope. Remove the
+current item before equipping another. Supported items are the hero's
+installed [starting kit](ODYCER_CATALOG.md#optional-class-kits) and the
+Reeve's Badge. Food and generic UO starter items cannot be equipped here.
+
+The gateway sends opcode 50 with marker `e1`, action byte 1 or 2, and
+three big-endian uint32 values for the nonce, equipment sequence and item
+ID. The dedicated profile validates the intent before calling the native
+equipment handler. Opcode 51 returns the action byte on success or
+`ff 45` and a refusal code (0 changed, 1 stale, 2 unavailable). The
+gateway then reads the complete bag. Replace the displayed snapshot on
+every decision, including refusals. On transport failure, reconnect and
+read the bag before taking further action. Never retry a toggle blindly.
 
 ## Verification gates
 

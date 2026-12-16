@@ -42,7 +42,7 @@ void ABSOdycerHUD::DrawHUD()
 		const int32 Count = FMath::Clamp(Mode->BagRows.Num() - Start, 0, Size);
 		const int32 Pages = FMath::Max(1, FMath::DivideAndRoundUp(Mode->BagRows.Num(), Size));
 		const float Footer = Top + (54 + 27 * FMath::Max(Count, 1)) * U;
-		DrawRect(Ink, Left, Top, 320 * U, Footer - Top + 38 * U);
+		DrawRect(Ink, Left, Top, 320 * U, Footer - Top + 60 * U);
 		DrawRect(Gold, Left, Top, 320 * U, 2 * U);
 		Label(TEXT("INVENTORY"), Left + 15 * U, Top + 14 * U, 1.05f, Gold);
 		if (!Mode->BagSilver.IsEmpty())
@@ -52,15 +52,26 @@ void ABSOdycerHUD::DrawHUD()
 		for (int32 Row = 0; Row < Count; ++Row)
 		{
 			const float RowY = Top + (45 + Row * 27) * U;
-			if (Row % 2 == 0) DrawRect(FLinearColor(.08f, .22f, .27f, .4f), Left + 8 * U, RowY, 304 * U, 26 * U);
+			const bool bSelected = Start + Row == Mode->BagCursor;
+			if (bSelected)
+			{
+				DrawRect(FLinearColor(.26f, .15f, .04f, .9f), Left + 8 * U, RowY, 304 * U, 26 * U);
+				DrawRect(Gold, Left + 8 * U, RowY, 3 * U, 26 * U);
+			}
+			else if (Row % 2 == 0) DrawRect(FLinearColor(.08f, .22f, .27f, .4f), Left + 8 * U, RowY, 304 * U, 26 * U);
 			const FString& Item = Mode->BagRows[Start + Row];
 			float Width, Height;
 			GetTextSize(Item, Width, Height, GEngine->GetMediumFont(), 1.f);
-			Label(Item, Left + 15 * U, RowY + 3 * U, FMath::Min(1.f, 288.f / FMath::Max(1.f, Width)), White);
+			Label(Item, Left + 15 * U, RowY + 3 * U, FMath::Min(1.f, 288.f / FMath::Max(1.f, Width)), bSelected ? Gold : White);
 		}
-		const FString Keys = Pages > 1 ? FString::Printf(TEXT("PgUp / PgDn   %d/%d    [I] Close"), Mode->BagPage + 1, Pages)
-			: TEXT("* Equipped                    [I] Close");
-		Label(Keys, Left + 15 * U, Footer, .9f, Mist);
+		if (Count)
+		{
+			const FString Action = Mode->BagWorn[Mode->BagCursor] ? TEXT("Unequip") : TEXT("Equip");
+			Label(TEXT("Up / Down     [Enter] ") + Action + TEXT("     [I] Close"), Left + 15 * U, Footer, .88f, Mist);
+			Label(Mode->GearResult.IsEmpty() ? TEXT("* Equipped") : Mode->GearResult, Left + 15 * U, Footer + 23 * U, .88f, Gold);
+			if (Pages > 1)
+				Label(FString::Printf(TEXT("PgUp/Dn  %d/%d"), Mode->BagPage + 1, Pages), Left + 218 * U, Footer + 23 * U, .75f, Mist);
+		}
 	}
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
@@ -103,7 +114,7 @@ void ABSOdycerHUD::DrawHUD()
 	{
 		const bool bFrame = Captured == 0 ? Mode->Zone.PreviewStart > 0. && FPlatformTime::Seconds() - Mode->Zone.PreviewStart >= 12. && !Mode->Peers.IsEmpty() :
 			Captured == 1 ? Mode->Confirmed.Y > 6000 : Captured == 2 ? !bOffered && Distance < 2.85 :
-			bComplete && Mode->bBagOpen && !Mode->BagSilver.IsEmpty();
+			bComplete && Mode->bBagOpen && Mode->BagProofUntil > 0.;
 		if (bFrame)
 		{
 			const FString File = FPaths::Combine(FPaths::ScreenShotDir(), FString::Printf(TEXT("Dawnglade-%d.png"), ++Captured));

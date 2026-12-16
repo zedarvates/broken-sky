@@ -127,6 +127,52 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	}
 }
 
+void ABSOdycerMode::ClearBag()
+{
+	BagRows.Reset();
+	BagIds.Reset();
+	BagWorn.Reset();
+	BagSilver.Reset();
+	GearIntent.Reset();
+	GearResult.Reset();
+}
+
+void ABSOdycerMode::RequestGear()
+{
+	bGearPending = bPending = true;
+	GearResult = TEXT("Waiting for server...");
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("item"), GearIntent);
+	Request->SetStringField(TEXT("action"), bRemoveGear ? TEXT("unequip") : TEXT("equip"));
+	Request->SetNumberField(TEXT("sequence"), ++GearSequence);
+	GearIntent.Reset();
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/equipment"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveGear(Reply);
+		}, 20.f);
+}
+
+void ABSOdycerMode::ReceiveGear(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != GearSequence) return Fail();
+	bGearPending = false;
+	const FString Result = Reply.Text(TEXT("result"));
+	if (Result == TEXT("ok")) GearResult = bRemoveGear ? TEXT("Unequipped") : TEXT("Equipped");
+	else if (Result == TEXT("changed")) GearResult = TEXT("Slot changed");
+	else if (Result == TEXT("unavailable")) GearResult = TEXT("Cannot equip this item");
+	else if (Result == TEXT("stale")) GearResult = TEXT("Request expired");
+	else return Fail();
+	if (TestDirection)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient equipment %d %s"), GearSequence, *Result);
+		if (Result != (GearSequence == 1 ? TEXT("unavailable") : TEXT("ok"))) return Fail();
+	}
+	ReceiveBag(Reply);
+}
+
 void ABSOdycerMode::RequestBag()
 {
 	bPending = true;
@@ -149,28 +195,49 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
 	const FString Silver = Reply.Text(TEXT("silver"));
 	if (Silver.IsEmpty() || !Silver.IsNumeric() || !Reply.Body->TryGetArrayField(TEXT("items"), Items)) return Fail();
-	TArray<FString> Rows;
+	TArray<FString> Rows, Ids;
+	TArray<bool> Worn;
+	const FString PreviousId = BagIds.IsValidIndex(BagCursor) ? BagIds[BagCursor] : FString();
 	for (const auto& Item : *Items)
 	{
 		const TSharedPtr<FJsonObject>* Row = nullptr;
-		FString Name;
+		FString Name, Id;
 		uint32 Quantity = 0;
 		bool bEquipped = false;
 		if (!Item->TryGetObject(Row) || !Row->IsValid() ||
+			!(*Row)->TryGetStringField(TEXT("id"), Id) || Id.IsEmpty() || Ids.Contains(Id) ||
 			!(*Row)->TryGetStringField(TEXT("name"), Name) ||
 			!(*Row)->TryGetNumberField(TEXT("quantity"), Quantity) || !Quantity ||
 			!(*Row)->TryGetBoolField(TEXT("equipped"), bEquipped)) return Fail();
 		Name.ReplaceInline(TEXT("\n"), TEXT(" "));
 		Name.ReplaceInline(TEXT("\r"), TEXT(" "));
+		Ids.Add(Id);
+		Worn.Add(bEquipped);
 		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *Name));
 	}
 	BagRows = MoveTemp(Rows);
 	BagSilver = Silver;
-	BagPage = FMath::Min(BagPage, FMath::Max(0, BagRows.Num() - 1) / BagPageSize);
+	BagIds = MoveTemp(Ids);
+	BagWorn = MoveTemp(Worn);
+	const int32 PreviousIndex = BagIds.IndexOfByKey(PreviousId);
+	BagCursor = PreviousIndex == INDEX_NONE ? FMath::Clamp(BagCursor, 0, FMath::Max(0, BagRows.Num() - 1)) : PreviousIndex;
+	BagPage = BagCursor / BagPageSize;
 	if (TestDirection)
 	{
 		UE_LOG(LogTemp, Display, TEXT("SkyClient bag stacks=%d silver=%s"), BagRows.Num(), *BagSilver);
-		if (QuestPhase == TEXT("completed") && TestDirection == 1) BagProofUntil = FPlatformTime::Seconds() + 3.;
+		if (QuestPhase == TEXT("completed") && TestDirection == 1)
+		{
+			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerGearProbe")) && GearSequence < 4)
+			{
+				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") : TEXT("Reeve's Badge");
+				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(Target); });
+				if (BagCursor == INDEX_NONE) return Fail();
+				GearIntent = BagIds[BagCursor];
+				bRemoveGear = BagWorn[BagCursor];
+				return;
+			}
+			BagProofUntil = FPlatformTime::Seconds() + 3.;
+		}
 		else if (TestDirection < 0) bBagOpen = false;
 	}
 }
@@ -219,8 +286,7 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")), Reply.Int(TEXT("loaves")));
 	if (bBagOpen && Result == TEXT("ok"))
 	{
-		BagSilver.Reset();
-		BagRows.Reset();
+		ClearBag();
 		bBagRefresh = true;
 	}
 	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
@@ -249,17 +315,28 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		{
 			bBagOpen = !bBagOpen;
 			bBagRefresh = bBagOpen;
-			BagRows.Reset();
-			BagSilver.Reset();
-			BagPage = 0;
+			ClearBag();
+			BagPage = BagCursor = 0;
 		}
-		if (bBagOpen)
+		if (bBagOpen && !BagRows.IsEmpty() && !bGearPending && GearIntent.IsEmpty())
 		{
-			if (PC->WasInputKeyJustPressed(EKeys::PageUp) && BagPage > 0) --BagPage;
-			if (PC->WasInputKeyJustPressed(EKeys::PageDown) && (BagPage + 1) * BagPageSize < BagRows.Num()) ++BagPage;
+			int32 Step = 0;
+			if (PC->WasInputKeyJustPressed(EKeys::Up)) Step = -1;
+			if (PC->WasInputKeyJustPressed(EKeys::Down)) Step = 1;
+			if (PC->WasInputKeyJustPressed(EKeys::PageUp)) Step = -BagPageSize;
+			if (PC->WasInputKeyJustPressed(EKeys::PageDown)) Step = BagPageSize;
+			if (Step) GearResult.Reset();
+			BagCursor = FMath::Clamp(BagCursor + Step, 0, BagRows.Num() - 1);
+			BagPage = BagCursor / BagPageSize;
+			if (PC->WasInputKeyJustPressed(EKeys::Enter))
+			{
+				GearIntent = BagIds[BagCursor];
+				bRemoveGear = BagWorn[BagCursor];
+			}
 		}
 	}
 	if (!bPending && bBagRefresh) RequestBag();
+	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
 	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
@@ -376,8 +453,7 @@ void ABSOdycerMode::Fail()
 
 void ABSOdycerMode::Finish()
 {
-	BagRows.Reset();
-	BagSilver.Reset();
+	ClearBag();
 	bBagOpen = bBagRefresh = false;
 	Zone.ClearView();
 	bDone = true;

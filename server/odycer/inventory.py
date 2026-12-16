@@ -1,4 +1,5 @@
 """Decode the selected character's native UO inventory view 5."""
+import re
 import struct
 
 from .world import ProtocolError
@@ -49,3 +50,31 @@ def inventory(world):
         raise ValueError("Enter the world first")
     world.send(50, struct.pack("!BBI", 0, 5, world.nonce))
     return decode(world.receive(51))
+
+
+GEAR = struct.Struct("!BBIII")
+ACTIONS = {"equip": 1, "unequip": 2}
+REFUSALS = ("changed", "stale", "unavailable")
+
+
+def equipment(world, sequence, action, item):
+    if (not world.runtime or not world.nonce or type(sequence) is not int
+            or not 1 <= sequence <= 0x7fffffff or not isinstance(action, str)
+            or action not in ACTIONS or not isinstance(item, str)
+            or not re.fullmatch("[1-9][0-9]{0,9}", item) or int(item) > 0xffffffff):
+        raise ValueError("Invalid equipment intent")
+    op = ACTIONS[action]
+    world.send(50, GEAR.pack(0xe1, op, world.nonce, sequence, int(item)))
+    ack = world.receive(51)
+    if ack == bytes([op]):
+        result = "ok"
+    elif len(ack) == 3 and ack[:2] == b"\xffE" and ack[2] < len(REFUSALS):
+        result = REFUSALS[ack[2]]
+    else:
+        raise ProtocolError("Unexpected equipment response")
+    # Never infer the contents of the new bag, even on a successful ACK.
+    bag = inventory(world)
+    if result == "ok" and not any(row["id"] == item and row["equipped"] == (op == 1)
+                                  for row in bag["items"]):
+        raise ProtocolError("Equipment state did not match acknowledgement")
+    return dict(bag, sequence=sequence, result=result)
