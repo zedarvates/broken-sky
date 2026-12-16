@@ -59,6 +59,21 @@ Check the XP, silver, badge and bread counts reported by Zig. The second
 player has an independent journal. The capsules stand in for the NPCs
 until the valley map and character presentation are integrated.
 
+## Inspect your Dawnglade inventory
+
+Launch with `--zone` and a private build supporting the
+[native bag request](ODYCER_AUTHORITY.md#reading-the-bag). Press **I** to
+open or close the inventory. Each line shows the stack quantity and name.
+An asterisk marks equipped gear. Use **Page Up** and **Page Down** when
+there are more than twelve stacks. The panel is read-only.
+
+Open the bag on both clients. With `--welcome`, leave it open on the
+first client while talking to Maera. The panel refreshes from Zig after a
+successful interaction. Check for one additional badge, two loaves and
+five more silver. Reopen the other bag and verify it is unchanged. Repeat
+after a private server restart. Reopening always requests a fresh view.
+An incompatible server may time out and close the session.
+
 ## Automated development probe
 
 An isolated harness may pass `BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO`
@@ -75,3 +90,10 @@ characters. The positive direction accepts and walks to Maera. The negative
 direction moves away and waits for the other actor to leave. Require
 `SkyClient confirmed welcome reward` and `SkyClient confirmed departure`
 respectively, then restart the private GameServer and inspect both journals.
+
+For the [Dawnglade route](ODYCER_ZONE.md), add `-BSOdycerBagProbe` to
+both game processes to fetch each initial inventory and refresh the first
+after turn-in. Look for `SkyClient bag stacks=` in both logs. With
+`-BSOdycerFrames` and rendering enabled on the first client, inspect
+`Dawnglade-4.png` in its screenshots folder for the refreshed panel.
+This scripted path does not exercise physical keyboard input.

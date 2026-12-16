@@ -29,6 +29,39 @@ void ABSOdycerHUD::DrawHUD()
 	DrawRect(Ink, Left, Left, U * 238, U * 39);
 	DrawRect(Mist, Left, Left, U * 3, U * 39);
 	Label(Status, Left + 14 * U, Left + 9 * U, 1.1f, White);
+	if (bReady && !Mode->bBagOpen)
+	{
+		DrawRect(Ink, Left, Left + 44 * U, 112 * U, 32 * U);
+		Label(TEXT("[I]   Inventory"), Left + 14 * U, Left + 50 * U, .94f, Mist);
+	}
+	if (bReady && Mode->bBagOpen)
+	{
+		const float Top = Left + 46 * U;
+		const int32 Size = ABSOdycerMode::BagPageSize;
+		const int32 Start = Mode->BagPage * Size;
+		const int32 Count = FMath::Clamp(Mode->BagRows.Num() - Start, 0, Size);
+		const int32 Pages = FMath::Max(1, FMath::DivideAndRoundUp(Mode->BagRows.Num(), Size));
+		const float Footer = Top + (54 + 27 * FMath::Max(Count, 1)) * U;
+		DrawRect(Ink, Left, Top, 320 * U, Footer - Top + 38 * U);
+		DrawRect(Gold, Left, Top, 320 * U, 2 * U);
+		Label(TEXT("INVENTORY"), Left + 15 * U, Top + 14 * U, 1.05f, Gold);
+		if (!Mode->BagSilver.IsEmpty())
+			Label(Mode->BagSilver + TEXT(" silver"), Left + 153 * U, Top + 15 * U, .92f, White);
+		if (!Count)
+			Label(Mode->BagSilver.IsEmpty() ? TEXT("Loading...") : TEXT("Empty bag"), Left + 15 * U, Top + 49 * U, 1.f, Mist);
+		for (int32 Row = 0; Row < Count; ++Row)
+		{
+			const float RowY = Top + (45 + Row * 27) * U;
+			if (Row % 2 == 0) DrawRect(FLinearColor(.08f, .22f, .27f, .4f), Left + 8 * U, RowY, 304 * U, 26 * U);
+			const FString& Item = Mode->BagRows[Start + Row];
+			float Width, Height;
+			GetTextSize(Item, Width, Height, GEngine->GetMediumFont(), 1.f);
+			Label(Item, Left + 15 * U, RowY + 3 * U, FMath::Min(1.f, 288.f / FMath::Max(1.f, Width)), White);
+		}
+		const FString Keys = Pages > 1 ? FString::Printf(TEXT("PgUp / PgDn   %d/%d    [I] Close"), Mode->BagPage + 1, Pages)
+			: TEXT("* Equipped                    [I] Close");
+		Label(Keys, Left + 15 * U, Footer, .9f, Mist);
+	}
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
 	const bool bOffered = Mode->QuestPhase == TEXT("offered");
@@ -66,10 +99,11 @@ void ABSOdycerHUD::DrawHUD()
 	}
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
-		!FScreenshotRequest::IsScreenshotRequested() && Captured < 3)
+		!FScreenshotRequest::IsScreenshotRequested() && Captured < 4)
 	{
 		const bool bFrame = Captured == 0 ? Mode->Zone.PreviewStart > 0. && FPlatformTime::Seconds() - Mode->Zone.PreviewStart >= 12. && !Mode->Peers.IsEmpty() :
-			Captured == 1 ? Mode->Confirmed.Y > 6000 : !bOffered && Distance < 2.85;
+			Captured == 1 ? Mode->Confirmed.Y > 6000 : Captured == 2 ? !bOffered && Distance < 2.85 :
+			bComplete && Mode->bBagOpen && !Mode->BagSilver.IsEmpty();
 		if (bFrame)
 		{
 			const FString File = FPaths::Combine(FPaths::ScreenShotDir(), FString::Printf(TEXT("Dawnglade-%d.png"), ++Captured));

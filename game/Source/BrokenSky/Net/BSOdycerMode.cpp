@@ -96,6 +96,8 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		}
 		ActorId = Id;
 		Initial = Position;
+		if (TestDirection && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
+			bBagOpen = bBagRefresh = true;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
 	}
 	// Rebase every prediction, including a rejected or obstructed move.
@@ -122,6 +124,54 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	{
 		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed departure"));
 		Finish();
+	}
+}
+
+void ABSOdycerMode::RequestBag()
+{
+	bPending = true;
+	bBagRefresh = false;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/inventory"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveBag(Reply);
+		}, 15.f);
+}
+
+void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	bPending = false;
+	if (!Reply.bOk || !Reply.Body.IsValid()) return Fail();
+	if (!bBagOpen || bBagRefresh) return;
+	const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+	const FString Silver = Reply.Text(TEXT("silver"));
+	if (Silver.IsEmpty() || !Silver.IsNumeric() || !Reply.Body->TryGetArrayField(TEXT("items"), Items)) return Fail();
+	TArray<FString> Rows;
+	for (const auto& Item : *Items)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FString Name;
+		uint32 Quantity = 0;
+		bool bEquipped = false;
+		if (!Item->TryGetObject(Row) || !Row->IsValid() ||
+			!(*Row)->TryGetStringField(TEXT("name"), Name) ||
+			!(*Row)->TryGetNumberField(TEXT("quantity"), Quantity) || !Quantity ||
+			!(*Row)->TryGetBoolField(TEXT("equipped"), bEquipped)) return Fail();
+		Name.ReplaceInline(TEXT("\n"), TEXT(" "));
+		Name.ReplaceInline(TEXT("\r"), TEXT(" "));
+		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *Name));
+	}
+	BagRows = MoveTemp(Rows);
+	BagSilver = Silver;
+	BagPage = FMath::Min(BagPage, FMath::Max(0, BagRows.Num() - 1) / BagPageSize);
+	if (TestDirection)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient bag stacks=%d silver=%s"), BagRows.Num(), *BagSilver);
+		if (QuestPhase == TEXT("completed") && TestDirection == 1) BagProofUntil = FPlatformTime::Seconds() + 3.;
+		else if (TestDirection < 0) bBagOpen = false;
 	}
 }
 
@@ -167,12 +217,20 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 		Reply.Int(TEXT("badges")), Reply.Int(TEXT("loaves")));
 	RewardSummary = FString::Printf(TEXT("%s XP    /    %s silver    /    %lld loaves"),
 		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")), Reply.Int(TEXT("loaves")));
+	if (bBagOpen && Result == TEXT("ok"))
+	{
+		BagSilver.Reset();
+		BagRows.Reset();
+		bBagRefresh = true;
+	}
 	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
 	{
 		if (ReadyAt == 0 || Reply.Int(TEXT("badges")) != 1 || Reply.Int(TEXT("loaves")) != 2 ||
 			Reply.Text(TEXT("xp")) != TEXT("55")) return Fail();
 		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed welcome reward"));
-		Finish();
+		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
+			bBagOpen = bBagRefresh = true;
+		else Finish();
 	}
 }
 
@@ -184,6 +242,24 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (TestDirection && Now - Started > (bWelcome ? 240. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
+	if (BagProofUntil > 0. && Now >= BagProofUntil) return Finish();
+	if (!TestDirection && Zone.bLoaded)
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::I))
+		{
+			bBagOpen = !bBagOpen;
+			bBagRefresh = bBagOpen;
+			BagRows.Reset();
+			BagSilver.Reset();
+			BagPage = 0;
+		}
+		if (bBagOpen)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::PageUp) && BagPage > 0) --BagPage;
+			if (PC->WasInputKeyJustPressed(EKeys::PageDown) && (BagPage + 1) * BagPageSize < BagRows.Num()) ++BagPage;
+		}
+	}
+	if (!bPending && bBagRefresh) RequestBag();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
 	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
@@ -300,6 +376,9 @@ void ABSOdycerMode::Fail()
 
 void ABSOdycerMode::Finish()
 {
+	BagRows.Reset();
+	BagSilver.Reset();
+	bBagOpen = bBagRefresh = false;
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())

@@ -22,6 +22,14 @@ public:
 private:
 	friend class ABSOdycerHUD;
 	FString RewardSummary;
+	void RequestBag();
+	void ReceiveBag(const FBSNetAnswer& Reply);
+	static constexpr int32 BagPageSize = 12;
+	TArray<FString> BagRows;
+	FString BagSilver;
+	int32 BagPage = 0;
+	bool bBagOpen = false, bBagRefresh = false;
+	double BagProofUntil = 0.;
 	FBSOdycerZone Zone;
 	void Fail();
 	void Enter();
