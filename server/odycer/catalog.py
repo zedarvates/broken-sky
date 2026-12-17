@@ -107,8 +107,41 @@ def welcome(catalog):
     return docs
 
 
-def export(catalog, output, *, kits=False, creatures=False):
+def alder(catalog):
+    """Export the authored market stall. Offer numbers are stable on the wire."""
+    npc = catalog["npcs"]["npc_alder"]
+    offers = ["it_millwheel_loaf", "it_glade_cider", "it_road_biscuit"]
+    if npc.get("sells") != offers or npc.get("sells_after"):
+        raise ValueError("Unmapped Alder catalog or prerequisite")
+    x, z = catalog["npc_spots"]["npc_alder"]["cm"]
+    ox, oz = catalog["npc_spots"]["npc_hegga"]["cm"]
+    if not all(type(v) in (float, int) and math.isfinite(v) for v in (x, z, ox, oz)):
+        raise ValueError("Invalid vendor position")
+    docs = {
+        "broken_sky_shop.json": dict(id="bs_npc_alder", x=(x-ox)/100, z=(z-oz)/100,
+                                     offers=["bs_" + key for key in offers]),
+        "templates/npcs/bs_npc_alder.json": dict(id="bs_npc_alder", name=npc["name"],
+            description=npc["title"], category="citizen", npc_type="citizen"),
+    }
+    for key in offers:
+        row = catalog["items"][key]
+        price = integer(row["vendor_price_silver"], 1)
+        if (row["kind"] != "food" or price > 65535
+                or row["restores"] != "health over 10 s, out of combat"):
+            raise ValueError("Unmapped Alder item")
+        if key != "it_millwheel_loaf":  # The welcome quest already exports the loaf.
+            docs[f"templates/item/bs_{key}.json"] = dict(id="bs_" + key, name=row["name"],
+                description=row["description"], category="consumable", base_stats={"value": price},
+                broken_sky_food=dict(duration_ms=10000, max_health_percent=100, combat_ms=6000))
+    return docs
+
+
+def export(catalog, output, *, kits=False, creatures=False, shop=False):
     documents = welcome(catalog)
+    if shop:
+        if not creatures:
+            raise ValueError("Alder requires West Field food and combat rules")
+        documents.update(alder(catalog))
     if creatures:
         from .creatures import monster_templates
         documents.update(monster_templates(catalog))
@@ -132,10 +165,13 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, help="Fresh fixture directory outside the live server")
     parser.add_argument("--kits", action="store_true", help="Include the five starting loadouts")
     parser.add_argument("--creatures", action="store_true", help="Include monster templates and camp data")
+    parser.add_argument("--shop", action="store_true", help="Include Alder's market stall with --creatures")
     args = parser.parse_args()
+    if args.shop and not args.creatures:
+        parser.error("--shop requires --creatures")
     if (args.kits or args.creatures) and not args.output:
         parser.error("Template export requires --output")
     source = read_catalog()
     print(json.dumps(audit(source), indent=2))
     if args.output:
-        export(source, args.output, kits=args.kits, creatures=args.creatures)
+        export(source, args.output, kits=args.kits, creatures=args.creatures, shop=args.shop)

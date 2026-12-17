@@ -182,6 +182,23 @@ profile uses `duration_ms=10000`, `max_health_percent=100` and
 settings. The converter rejects an unrecognized effect. Older templates
 without this section leave food unavailable.
 
+## Alder Cobb's stall
+
+From the repository root, create a fresh, private export with
+`python -B -m server.odycer.catalog --output ../sky-market --kits --creatures --shop`.
+Use that directory with the matching private Zig build and the
+[West Field grid](ODYCER_ZONE.md). Keep the existing save database
+separate from generated templates. Omit `--shop` to leave the stall disabled.
+
+The converter reads Alder's stock from `npcs.json`, the authored point
+from `npc_spots.json` and prices from `items.json`. Check
+`broken_sky_shop.json` and the NPC and item templates under `templates/`.
+The server loads Alder at (164.842, -24.883) metres from Hegga's origin
+and samples the floor from the grid. The stable offer order is Millwheel
+Loaf (1 silver), Glade Cider (2) and Road Biscuit (1). All three use the
+same timed food rule. Verify the three offers with
+[`/uo/shop`](ODYCER_AUTHORITY.md#trading-with-alder).
+
 ## Runtime limits
 
 The catalogue defines content. The optional [interaction handler](ODYCER_QUEST.md)

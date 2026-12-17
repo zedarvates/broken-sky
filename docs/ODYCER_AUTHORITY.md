@@ -271,9 +271,50 @@ evenly over ten seconds, capped at maximum HP. Combat interrupts the
 effect. Session loss or server restart ends the remaining healing time.
 The consumed unit stays spent. The server checkpoints health at completion.
 
+## Recovery during travel
+
+The private server tracks movement separately for each admission.
+On a valid input from a living character, Zig checkpoints unsaved
+travel after one second at rest or thirty seconds of continued travel.
+Travel saves are rate-limited to one attempt per five seconds per
+character. Keep sending idle inputs while stationary. Rejected movement
+never sets a new location. A process crash can roll back movement since
+the last durable checkpoint. Inventory transactions have their own
+immediate commit boundary.
+
+## Trading with Alder
+
+Use the [optional West Field stall](ODYCER_CATALOG.md#alder-cobbs-stall)
+and a server that supports inventory request 50 with discriminator
+`0xe3`. POST to `/uo/shop` with the usual `ask`, `session`, a positive
+increasing shop `sequence` and one of these actions.
+
+| Action | Additional fields | Server response |
+|---|---|---|
+| `browse` | None | Vendor ID, name, position and ordered offers |
+| `buy` | `vendor`, `offer`, `operation` | Decision and refreshed bag with silver |
+| `sell` | `vendor`, `item`, `operation` | Decision and refreshed bag with silver |
+
+Use decimal strings for IDs. Sell by the exact item instance in the bag.
+Each trade handles one unit. Generate a fresh nonzero 128-bit operation
+ID in 32 lowercase hex digits. After a lost reply, browse again to get
+the current actor ID and retry with the **same operation** and a fresh
+sequence. A committed request returns `replayed`. Changing its action
+or selector returns `conflict`. Keep the SQLite outbox with the world.
+Receipts are scoped to that database, account and character.
+
+Browsing is available across the zone. Trading requires a living player
+within three horizontal metres, a clear segment and a valid world and
+vendor. Zig calculates the price and prepares the complete bag with
+UO's merchant system. The checkpoint, balance and receipt commit before
+the live inventory changes. Alder buys back only his three foods for
+half the price rounded down, with a one-silver minimum. Purchases use
+a new slot. Batch orders, merging purchases into stacks, other merchants
+and the Unreal shop interface remain outside this protocol test.
+
 ## Verification gates
 
-Run `python -B -m unittest server.odycer.test_inventory server.odycer.test_world server.odycer.test_gateway server.odycer.test_bridge`
+Run `python -B -m unittest server.odycer.test_shop server.odycer.test_catalog server.odycer.test_inventory server.odycer.test_world server.odycer.test_gateway server.odycer.test_bridge`
 from the repository root. These tests use simulated transports. Separately,
 connect two disposable users to real servers, try selecting each other's
 characters, walk in opposite directions and verify mutual updates. Replay a

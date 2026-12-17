@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from .catalog import WELCOME, audit, export, read_catalog, welcome
+from .catalog import WELCOME, alder, audit, export, read_catalog, welcome
 
 
 class CatalogTests(unittest.TestCase):
@@ -51,6 +51,38 @@ class CatalogTests(unittest.TestCase):
         self.source["items"]["it_millwheel_loaf"]["restores"] = "instant"
         with self.assertRaises(ValueError):
             welcome(self.source)
+
+    def test_vendor_uses_original_stock_and_prices(self):
+        docs = {**welcome(self.source), **alder(self.source)}
+        stall = docs["broken_sky_shop.json"]
+        self.assertAlmostEqual(stall["x"], 164.842)
+        self.assertAlmostEqual(stall["z"], -24.883)
+        self.assertEqual(docs["templates/npcs/bs_npc_alder.json"]["name"], "Alder Cobb")
+        rows = [docs[f"templates/item/{uid}.json"] for uid in stall["offers"]]
+        self.assertEqual([x["base_stats"]["value"] for x in rows], [1, 2, 1])
+        self.assertEqual([x["name"] for x in rows], ["Millwheel Loaf", "Glade Cider", "Road Biscuit"])
+        self.assertTrue(all(x["broken_sky_food"] == rows[0]["broken_sky_food"] for x in rows))
+
+    def test_vendor_rejects_reordered_or_gated_stock(self):
+        npc = self.source["npcs"]["npc_alder"]
+        npc["sells"].reverse()
+        with self.assertRaises(ValueError):
+            alder(self.source)
+        npc["sells"].reverse()
+        npc["sells_after"] = WELCOME
+        with self.assertRaises(ValueError):
+            alder(self.source)
+
+    def test_vendor_export_requires_combat_and_positive_prices(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "fixture"
+            with self.assertRaises(ValueError):
+                export(self.source, out, shop=True)
+            export(self.source, out, shop=True, creatures=True, kits=True)
+            self.assertTrue((out / "broken_sky_shop.json").is_file())
+        self.source["items"]["it_glade_cider"]["vendor_price_silver"] = 0
+        with self.assertRaises(ValueError):
+            alder(self.source)
 
     def test_invalid_or_duplicate_reward_is_refused(self):
         items = self.source["quests"][WELCOME]["rewards"]["items"]
