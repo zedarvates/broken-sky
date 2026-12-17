@@ -91,15 +91,39 @@ Each row contains `actor` as a decimal string, `template`, `name` and
 ## West Field creatures
 
 Use the [version 2 creature catalogue](ODYCER_CATALOG.md#west-field-population)
-with a compatible private Zig build. The gateway chooses movement layout 4
+with a compatible private Zig build. The gateway chooses movement layout 5
 for the pinned West Field grid. The input fields remain identical to v2.
 After the NPC rows, the response adds a one-byte count and zero to three
 `!QBfffIIH` rows. Each row contains an instance ID, species code (1 for
 Driftstone), XYZ in metres, current HP, maximum HP and level. Layout 4
 ends with `!II` for the receiving player's current and maximum HP.
-The gateway rejects missing fields, a zero maximum and HP above maximum.
-It publishes `vitals.hp` and `vitals.maximum` together with the position
-and population. Older layouts omit player health.
+Layout 5 keeps the complete layout 4 response and appends 20 bytes in
+network order (`!IQII`). These are the receiving hero's level, XP in
+that level, full cost of the next level and level cap. The server reads
+the selected character and loaded curve under the same world lock as
+health and position. Other players' roster entries contain no XP.
+
+The gateway publishes `vitals.hp`, `vitals.maximum`, `vitals.level`,
+`vitals.xp`, `vitals.xp_to_next` and `vitals.max_level` on entry and
+every accepted or blocked input. XP is a decimal string to preserve
+64-bit values. The next level cost is the full threshold. At level 2
+with 6 XP and a threshold of 150, the remaining cost is 144. At the cap
+the threshold and XP are zero. With no curve installed both the cap and
+threshold are zero. This last case can carry legacy XP totals.
+
+A missing field, zero level, impossible threshold, invalid HP or malformed
+population invalidates the response. The gateway checks the entire packet
+before replacing the previous snapshot. Neither the layout nor any XP field
+is accepted from an HTTP movement intent.
+
+Upgrade the dedicated Zig server before upgrading the gateway. To keep
+a layout 4 server during a staged upgrade, set `BS_ODYCER_WEST_LAYOUT=4`
+on the gateway before starting it. The choice is fixed when entering the
+world. Remove the override after upgrading. There is no automatic retry
+with a different layout. Flat and welcome-only worlds keep layouts 1 and 2.
+Before switching an existing database to the curve, check for old cumulative
+XP at or above the current threshold in a disposable copy. Those rows need
+an explicit migration before layout 5 can represent them as in-level XP.
 
 The gateway returns `creatures` alongside `npcs` on entry and every input.
 An actor has a decimal string `actor`, `template` set to `bs_cr_driftstone`,

@@ -168,6 +168,42 @@ server. Use the [authority map](ODYCER_AUTHORITY.md) to track the gameplay
 systems still missing. Keep the ordinary title path for local and Unreal
 realm games.
 
+## Read live level progress
+
+With the matching private server, the gateway includes the hero's level,
+XP and threshold in [West Field snapshots](ODYCER_AUTHORITY.md#west-field-creatures).
+For example, after a first victory a new hero sees these fields in the
+next `/uo/input` response, alongside the current HP values.
+
+```json
+{"level": 1, "xp": "17", "xp_to_next": 100, "max_level": 25}
+```
+
+Read these fields from `vitals`. Do not copy progression from a nearby
+player or advance the level locally. Layout 4 omits the four fields.
+
+An isolated TLS run paired a layout 5 Mage with a layout 4 Knight.
+The Mage's input replies reported 17, 34 and 51 XP after three kills.
+The Knight's health block stayed in the old two-field format. After
+the quest and an abrupt server restart, the Mage entered with 120/120 HP
+and 6/150 XP at level 2. The Knight entered on layout 5 with 100/100 HP
+and 0/100 XP at level 1. This verifies the transport and persistence.
+The Unreal display still needs a separate game run.
+
+### Integration prompt for the Unreal HUD
+
+```text
+Connect the Broken Sky Unreal West Field HUD to Ultimate Odycer layout 5.
+Read the owning hero's level, xp, xp_to_next and max_level from vitals
+on admission and each input response. Keep HP and XP in the same update.
+Hide the XP bar on layout 4 or without a curve. Handle the cap without
+division by zero. Never predict a reward. Update the combat probe to
+check the quest reward against the server-confirmed pre-quest XP.
+Compare matching screenshots for two isolated UE clients and confirm
+that only the earner's bar changes and both characters restore after
+restart. Preserve other game modes and do not deploy.
+```
+
 ## Verify progression after a restart
 
 Use two new accounts on a disposable West Field instance. Accept the

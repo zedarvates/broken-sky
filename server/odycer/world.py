@@ -1,5 +1,6 @@
 """One synchronous UO TLS session per player. Use from a single transport worker."""
 import math
+import os
 import re
 import secrets
 import socket
@@ -14,6 +15,7 @@ NPC_TEMPLATES = ("bs_npc_hegga", "bs_npc_maera")
 NPC_ROW = struct.Struct("!QBfffB")
 WEST_FIELD = "27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987"
 CREATURE_ROW = struct.Struct("!QBfffIIH")
+PROGRESS_ROW = struct.Struct("!IQII")
 
 
 class ProtocolError(OSError):
@@ -133,6 +135,7 @@ class World:
         self.vitals = None
         self.position = None
         self.zone = None
+        self.west_layout = 5
         self.hero_class = None
 
     @classmethod
@@ -211,7 +214,14 @@ class World:
     def enter(self, uid, zone=None):
         if zone is not None and (not isinstance(zone, str) or not re.fullmatch("[0-9a-f]{64}", zone)):
             raise ValueError("Expected lowercase terrain SHA-256")
-        owned = {} if self.runtime else self.list_characters()
+        if self.runtime:
+            raise ValueError("Already in world")
+        if zone == WEST_FIELD:
+            configured = os.environ.get("BS_ODYCER_WEST_LAYOUT", "5")
+            if configured not in ("4", "5"):
+                raise ProtocolError("Unsupported West Field layout")
+            self.west_layout = int(configured)
+        owned = self.list_characters()
         if uid not in owned:
             raise ValueError("Select an owned character before joining")
         selection = struct.pack("!Q", uid)
@@ -266,7 +276,7 @@ class World:
         if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
             raise ValueError("Expected two direction axes")
         self.sequence += 1
-        layout = 4 if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
+        layout = self.west_layout if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
         self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz))
         ack = self.receive(31, 5)
         if len(ack) < 22 or (layout == 1 and len(ack) != 22):
@@ -275,15 +285,27 @@ class World:
         if (version, nonce, sequence) != (layout, self.nonce, self.sequence) or status not in (0, 2):
             raise ProtocolError("Unexpected input acknowledgement")
         vitals = None
-        if layout == 4:
+        if layout == 5:
+            if len(ack) < 30 + PROGRESS_ROW.size:
+                raise ProtocolError("Missing player progression")
+            level, xp, required, cap = PROGRESS_ROW.unpack(ack[-PROGRESS_ROW.size:])
+            if (not level or (not cap and required) or (cap and
+                    (level > cap or (level == cap and (required or xp))
+                     or (level < cap and (not required or xp >= required))))):
+                raise ProtocolError("Invalid player progression")
+            ack = ack[:-PROGRESS_ROW.size]
+        if layout >= 4:
             if len(ack) < 30:
                 raise ProtocolError("Missing player health")
             hp, maximum = struct.unpack("!II", ack[-8:])
             if maximum == 0 or hp > maximum:
                 raise ProtocolError("Invalid player health")
             vitals = dict(hp=hp, maximum=maximum)
+            if layout == 5:
+                # Match the journal representation, including legacy 64-bit totals.
+                vitals.update(level=level, xp=str(xp), xp_to_next=required, max_level=cap)
             ack = ack[:-8]
-        npcs, creatures = population(ack[22:], self.runtime, self.players, layout == 4) if layout >= 2 else ([], [])
+        npcs, creatures = population(ack[22:], self.runtime, self.players, layout >= 4) if layout >= 2 else ([], [])
         self.position, self.npcs, self.creatures = _position((x, y, z)), npcs, creatures
         self.vitals = vitals
         return status
