@@ -8,6 +8,29 @@ from .creatures import monster_templates
 
 
 class CreatureTests(unittest.TestCase):
+    def test_pursuit_uses_template_speeds(self):
+        source = read_catalog()
+        row = source["creatures"]["cr_driftstone"]
+        for pace in (450, 320):
+            row["speeds"]["run_cm_s"] = pace
+            doc = monster_templates(source)["templates/monsters/bs_cr_driftstone.json"]["broken_sky"]
+            self.assertEqual(doc["speeds"], dict(walk_cm_s=250, run_cm_s=pace))
+            self.assertEqual((doc["leash_cm"], doc["stand_percent"], doc["return_heal_percent_s"]),
+                             (3000, 80, 50))
+
+    def test_pursuit_rejects_bad_motion_settings(self):
+        for key, value in (("run_cm_s", 501), ("run_cm_s", 249), ("walk_cm_s", True),
+                           ("walk_cm_s", 0), ("run_cm_s", 300.5)):
+            source = read_catalog()
+            source["creatures"]["cr_driftstone"]["speeds"][key] = value
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+        for limit in (799, 6401):
+            source = read_catalog()
+            source["creatures"]["cr_driftstone"]["leash_cm"] = limit
+            with self.assertRaises(ValueError):
+                monster_templates(source)
+
     def test_driftstone_respawn_timer(self):
         source = read_catalog()
         row = source["creatures"]["cr_driftstone"]

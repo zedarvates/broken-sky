@@ -14,9 +14,9 @@ server build supplied separately. The public fork alone cannot run that server.
 | Movement | Direction input, elapsed time and final position resolved by Zig | Integrate walking, jumping, swimming, mounts and gliding with visual prediction and correction. |
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
-| Creatures | Three shared Driftstones with territorial attacks, health and timed replacement | Add pursuit, roaming and more camps. |
+| Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
 | Combat | Knight Hew, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
-| Loot, inventory and economy | Zig rolls Driftstone drops, grants rewards, equips kits and the badge, and handles Millwheel Loaf consumption. | Add other loot tables, medicines, trades and purchases in durable transactions with unique operation IDs. |
+| Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -107,8 +107,9 @@ An actor has a decimal string `actor`, `template` set to `bs_cr_driftstone`,
 valid reply. Clear missing actors. Instance IDs are valid for this session
 only. An empty set is normal at Hegga.
 
-Walk both characters to the camp. Match the three IDs, positions and
-health values. Move just one character beyond 64 m in 3D. Its next
+Walk both characters to the camp. Match the three IDs and compare
+positions and health at the same tick. Move one character beyond 64 m
+from each creature's current position in 3D. Its next
 snapshot must omit those entities while the other character retains them.
 Zig checks world membership, private scope, health and distance. A creature
 ID submitted for a welcome quest interaction must return `wrong_contact`
@@ -117,11 +118,22 @@ when the action otherwise matches the journal stage.
 ## Territorial attacks and recovery
 
 The server checks confirmed heroes in the same world on a 100 ms scan
-interval. Each stationary Driftstone acquires the nearest visible hero
-within 8 m. It retains that target within 12 m while the grid segment
-stays clear. Each new target gets a full attack interval before the first
-hit. Zig rolls 5–7 physical damage every 2.2 seconds before mitigation.
-Client input frequency does not drive the attack timer.
+interval. Each Driftstone acquires the nearest visible hero within 8 m.
+It follows a retreating target beyond 9.6 m, up to 45 cm per scan.
+Zig checks each step against the same floor and edge grid as the player.
+While standing within its 12 m attack range, it rolls 5–7 physical
+damage every 2.2 seconds before mitigation. A new target gets a full
+attack interval before the first hit. Only the server clock advances AI.
+
+The 30 m leash is measured horizontally from each creature's own spawn.
+The server turns the creature back before a step would exceed it. Loss
+of sight or departure can transfer attention to a nearby hero. With no
+eligible target, the creature returns along its validated steps. This
+history is bounded at 256 steps per pursuit. A full history or a blocked
+step also ends pursuit. On return the creature cannot attack, take a Hew
+hit or earn the attacker XP. It regenerates half its maximum HP per
+second and reaches full HP at home. No client can specify the return
+path, select the creature's victim or change its health.
 
 At zero HP the server blocks movement, attacks, looting, equipment changes
 and quest advancement. Keep sending idle input to observe recovery.

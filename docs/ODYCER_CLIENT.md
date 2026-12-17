@@ -82,6 +82,13 @@ can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
 
+To check pursuit, keep the second player outside the 8 m awareness
+radius but within sight. Wound a Driftstone and run back along the
+open approach. Both players should see the same injured creature follow,
+then turn back at its leash and regain health. Hew is unavailable against
+a returning target. Repeat with the first player disconnecting during
+pursuit and the observer well away from its path.
+
 The top bar shows server-confirmed health and flashes red on damage.
 At zero HP wait for the return to Dawnglade. The client keeps receiving
 world updates and disables movement prediction and combat while fallen.

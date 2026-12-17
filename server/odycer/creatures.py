@@ -96,6 +96,13 @@ def monster_templates(catalog):
         leash = integer(row.get("leash_cm", 0))
         if leash < aggro or (key == "cr_driftstone" and aggro == 0):
             raise ValueError("Invalid creature pursuit distances")
+        speeds = row.get("speeds")
+        if not isinstance(speeds, dict):
+            raise ValueError("Missing creature speeds")
+        walk = integer(speeds.get("walk_cm_s"), 1)
+        run = integer(speeds.get("run_cm_s"), walk)
+        if run > 1000 or (key == "cr_driftstone" and (run > 500 or leash > 6400)):
+            raise ValueError("Unsupported creature movement")
         camps = []
         for spawn in row["spawns"]:
             x, z = map(number, spawn["cm"])
@@ -122,10 +129,14 @@ def monster_templates(catalog):
             id=uid, name=row["name"], template_type="monster",
             base_stats=dict(health=health, level=level(row["level"]), strength=strength),
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
+                            speeds=dict(walk_cm_s=walk, run_cm_s=run),
                             aggro_radius_cm=aggro, leash_cm=leash,
                             respawn_s=integer(row["respawn_s"], 1 if key == "cr_driftstone" else 0),
                             drops=row["drops"]))
         if key == "cr_driftstone":
+            # BSCreature::Tick and BSCombatSettings::LeashHealShare.
+            docs[f"templates/monsters/{uid}.json"]["broken_sky"].update(
+                stand_percent=80, return_heal_percent_s=50)
             docs[f"templates/monsters/{uid}.json"]["loot_table"] = driftstone_loot(catalog, row["drops"], docs)
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog))
     return docs

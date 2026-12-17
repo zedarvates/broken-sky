@@ -136,7 +136,7 @@ catalogue validation only. With the new profile the server should report
 one supported center and three distinct `Sky Driftstone` entries. Zig
 checks each position against the camp radius and follows walkable edges
 from the player origin to verify connectivity before admitting players.
-The positions are fixed around the authored center. The three constructs
+The spawn points are fixed around the authored center. The three constructs
 start at level 2 with 50 HP each. Their template specifies 8 m awareness,
 a 30 m leash and a 45 second respawn delay. The West Field profile
 requires a positive integer `broken_sky.respawn_s` in the monster file.
@@ -151,8 +151,14 @@ Use the Knight starting kit. Older indices without this skill leave the
 attack unavailable. West Field uses the Driftstone's authored attack
 range, damage bounds and interval. The private server accepts ranges
 up to 1,200 cm and intervals from 0.1 to 3,600 seconds for this camp.
-The other camps, roaming, pursuit,
-additional abilities and other species' loot still need integration.
+Regenerate the monster templates before starting a pursuit-enabled server.
+The creature index remains version 2. Under `broken_sky` the exporter now
+preserves `speeds.walk_cm_s` and `speeds.run_cm_s`. The Driftstone uses
+450 cm/s for pursuit and return. Its walk speed of 250 cm/s is reserved
+for roaming. The grid supports at most 500 cm/s for a 100 ms chase step.
+The server requires `stand_percent` (80) and `return_heal_percent_s` (50).
+Other camps, roaming, additional abilities and other species' loot still
+need integration.
 
 ### Driftstone drops
 
