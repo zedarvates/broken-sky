@@ -59,7 +59,7 @@ private:
 	void RequestHew();
 	void ReceiveHew(const FBSNetAnswer& Reply);
 	void SelectCreature(bool bCycle);
-	FString HewTarget, HewIntent, HewResult;
+	FString HewTarget, HewIntent, HewResult, PrimarySkill;
 	int32 HewSequence = 0;
 	double NextHew = 0., FeedbackUntil = 0.;
 	bool bHewProbe = false, bHewComplete = false;

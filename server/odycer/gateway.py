@@ -121,7 +121,11 @@ class Link:
                 world.enter(int(uid), body["zone"])
                 if world.zone != body["zone"]:
                     raise OSError("Unconfirmed terrain")
-                return dict(self.snapshot(), zone=world.zone)
+                entry = dict(self.snapshot(), zone=world.zone)
+                if world.zone == WEST_FIELD:
+                    # UI hint only. Zig still checks class, kit and cooldown on every intent.
+                    entry["primary"] = {"ranger": "sk_quick_shot", "warrior": "sk_hew"}.get(world.hero_class, "")
+                return entry
             world.enter(int(uid))
             return self.snapshot()
         raise ValueError

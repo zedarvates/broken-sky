@@ -148,7 +148,9 @@ void ABSOdycerHUD::DrawHUD()
 				uint32(Mob->Level), Range, Mob->Health, Mob->Maximum), L + 14 * U, T + 10 * U, 1.f, White);
 			DrawRect(Ink, L + 14 * U, T + 35 * U, 300 * U, 6 * U);
 			DrawRect(FLinearColor(.91f, .26f, .15f), L + 14 * U, T + 35 * U, 300 * U * float(Mob->Health) / Mob->Maximum, 6 * U);
-			Label(TEXT("[Tab] Target     [1] Hew (Knight)"), L + 14 * U, T + 44 * U, .94f, Mist);
+			const TCHAR* Hint = Mode->PrimarySkill == TEXT("sk_quick_shot") ? TEXT("[Tab] Target	 [1] Quick Shot") :
+				Mode->PrimarySkill == TEXT("sk_hew") ? TEXT("[Tab] Target	 [1] Hew (Knight)") : TEXT("[Tab] Target");
+			Label(Hint, L + 14 * U, T + 44 * U, .94f, Mist);
 		}
 		if (bFeedback) Label(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, Gold);
 	}

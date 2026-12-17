@@ -68,19 +68,28 @@ collision disabled and never run local AI.
 
 ### Fight a Driftstone
 
-Use the [Hew server profile](ODYCER_AUTHORITY.md#knights-hew) with a fresh
-creature export and starting kits. For a new Knight add `--class cl_knight`
-to the West Field launch command above. Keep the starting main hand
+Use a matching Zig build, gateway, fresh creature export and starting
+kits. Add `--class cl_knight` or `--class cl_archer` to the West Field
+launch command above when creating a hero. On admission, the gateway
+reads the selected character's class from UO and returns a `primary`
+hint for the HUD. If no skill is available the HUD only offers targeting.
+A stale gateway without the hint needs an update. Keep the starting main hand
 equipped. The client selects a nearby creature as it comes into view.
 Press **Tab** to cycle between visible targets. Check the target's level,
 distance and health at the bottom of the screen. A gold marker indicates
 the selected creature when it is on screen.
 
-Approach within 2.5 m and press **1** to request Hew. Repeat after the
-one-second cooldown. Zig checks the target and path, resolves the hit
+Press **1** to request the selected class's primary attack.
+
+- Knights use [Hew](ODYCER_AUTHORITY.md#knights-hew) within 2.5 m.
+- Archers use [Quick Shot](ODYCER_AUTHORITY.md#archer-quick-shot)
+  within 30 m. Equip the Ashwood Bow and keep a clear path to the
+  target. A hit can start pursuit well outside the 8 m awareness radius.
+
+Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on a fresh Knight. The creatures
+one victory and the welcome quest on a fresh Knight or Archer. The creatures
 can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
@@ -88,7 +97,7 @@ as a new target. Collect any drops before the replacement appears.
 To check pursuit, keep the second player outside the 8 m awareness
 radius but within sight. Wound a Driftstone and run back along the
 open approach. Both players should see the same injured creature follow,
-then turn back at its leash and regain health. Hew is unavailable against
+then turn back at its leash and regain health. Both attacks are unavailable against
 a returning target. Repeat with the first player disconnecting during
 pursuit and the observer well away from its path.
 
@@ -96,9 +105,9 @@ The top bar shows server-confirmed health and flashes red on damage.
 At zero HP wait for the return to Dawnglade. The client keeps receiving
 world updates and disables movement prediction and combat while fallen.
 
-On a confirmed kill the client automatically requests
-[loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops). If the attempt
-is out of range or obstructed, move within 2.5 m and press **F** to retry
+On a confirmed kill within 2.5 m the client automatically requests
+[loot](ODYCER_AUTHORITY.md#picking-up-driftstone-drops). After a distant kill or an
+obstructed attempt, move within 2.5 m and press **F** to loot
 the nearest Driftstone you defeated in this session.
 Open **I** to see the server's inventory. Either, both or neither item
 may drop. The client remembers the spot until pickup or a terminal
@@ -266,8 +275,11 @@ against the inventory after restarting the private server.
 
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
-the positive Knight probe. It pauses within reach, requests Hew until
-Zig confirms defeat, requests loot and continues to Maera. Check frame 2 for the
+the positive client. The flag retains its original name for compatibility.
+It pauses within 2.1 m for a Knight or 21.5 m for an Archer and requests
+the admitted primary until Zig confirms defeat. After a ranged kill the
+probe resumes the route and requests pickup within 1.9 m of the recorded
+drop. Both routes continue to Maera. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
@@ -294,3 +306,15 @@ After both clients exited, the harness restarted Zig and verified both
 positions and inventories through new gateway sessions. Replaying all
 three trades left the Knight at three silver and 70 XP with the same
 item IDs. The Archer retained its starting equipment and zero silver.
+
+The Archer then ran the same 1,359-step route in Unreal 5.9 with D3D12
+offscreen and a Knight connected through a second Unreal client with
+NullRHI. The first shot landed at 21.17 m. Six hits removed 50 HP.
+The Archer collected both guaranteed test drops at 1.74 m, completed
+the welcome quest, healed from 77 to 100 HP and traded at Alder's stall.
+After the server restart the gateway confirmed Quick Shot for the Archer
+and Hew for the Knight. Both positions and inventories matched exactly.
+Replaying the meal, trades and turn-in left the Archer at 70 XP and
+three silver. The test exercised automated input and gateway reconnect.
+The shared human model still lacks the equipped bow and the distant
+target can fall outside the fixed camera view.

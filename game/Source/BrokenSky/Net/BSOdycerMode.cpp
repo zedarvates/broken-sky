@@ -128,6 +128,9 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Dawnglade grid"));
 		}
 		ActorId = Id;
+		PrimarySkill = Reply.Text(TEXT("primary"));
+		if (!PrimarySkill.IsEmpty() && PrimarySkill != TEXT("sk_hew") && PrimarySkill != TEXT("sk_quick_shot")) return Fail();
+		if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient primary %s"), *PrimarySkill);
 		bShopProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShopProbe"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
 			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
@@ -552,7 +555,7 @@ void ABSOdycerMode::RequestHew()
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("target"), HewIntent);
-	Request->SetStringField(TEXT("skill"), TEXT("sk_hew"));
+	Request->SetStringField(TEXT("skill"), PrimarySkill);
 	Request->SetNumberField(TEXT("sequence"), ++HewSequence);
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/attack"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
@@ -575,12 +578,13 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		const int64 HP = Reply.Int(TEXT("hp"), -1);
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
 		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
-			FString::Printf(TEXT("Hew   /   %lld damage"), Damage);
+			FString::Printf(TEXT("%s   /   %lld damage"), PrimarySkill == TEXT("sk_quick_shot") ? TEXT("Quick Shot") : TEXT("Hew"), Damage);
 		if (bDead)
 		{
 			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
 			LootTarget = HewIntent;
-			bPickup = true;
+			const FVector* Drop = LootPoints.Find(HewIntent);
+			bPickup = Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(250.);
 			if (bHewProbe) bHewComplete = true;
 		}
 		NextHew = Now + 1.05;
@@ -590,7 +594,7 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		if (bHewProbe) return Fail();
 		HewResult = Result.Replace(TEXT("_"), TEXT(" "));
 	}
-	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient Hew %d %s actor=%s"), HewSequence, *Result, *HewIntent);
+	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient %s %d %s actor=%s"), PrimarySkill == TEXT("sk_quick_shot") ? TEXT("QuickShot") : TEXT("Hew"), HewSequence, *Result, *HewIntent);
 	FeedbackUntil = Now + 2.5;
 	HewIntent.Reset();
 	bPending = false;
@@ -729,9 +733,9 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	SelectCreature(!TestDirection && PC->WasInputKeyJustPressed(EKeys::Tab));
 	const auto* Mob = Zone.GetCreatures().Find(HewTarget);
 	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
-		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(210.);
+		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(PrimarySkill == TEXT("sk_quick_shot") ? 2150. : 210.);
 	if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
-	if (!IsFallen() && Mob && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
+	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
 	if (!bPending && !bPickup && !LootPoints.IsEmpty())
 	{
@@ -746,7 +750,12 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	if (!IsFallen() && !TestDirection && !LootTarget.IsEmpty() && PC->WasInputKeyJustPressed(EKeys::F)) bPickup = true;
+	if (!IsFallen() && !LootTarget.IsEmpty())
+	{
+		const auto* Drop = LootPoints.Find(LootTarget);
+		const bool bProbeInReach = bHewProbe && Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(190.);
+		if (bProbeInReach || (!TestDirection && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
+	}
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();

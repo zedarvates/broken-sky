@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from .gateway import Gateway
-from .world import ProtocolError
+from .world import ProtocolError, WEST_FIELD
 
 
 class GatewayTests(unittest.TestCase):
@@ -80,6 +80,16 @@ class GatewayTests(unittest.TestCase):
         self.world.enter.assert_not_called()
         self.assertEqual(self.request("enter", hero="3", zone=digest)["zone"], digest)
         self.world.enter.assert_called_once_with(3, digest)
+
+    def test_primary_comes_from_selected_character(self):
+        self.world.zone = WEST_FIELD
+        for key in ("class", "primary", "skill"):
+            with self.assertRaises(ValueError):
+                self.request("enter", hero="3", zone=WEST_FIELD, **{key: "sk_quick_shot"})
+        self.world.enter.assert_not_called()
+        for native, primary in (("ranger", "sk_quick_shot"), ("warrior", "sk_hew"), ("mage", "")):
+            self.world.hero_class = native
+            self.assertEqual(self.request("enter", hero="3", zone=WEST_FIELD)["primary"], primary)
 
     def test_mismatched_selection_revokes_link(self):
         self.world.zone = "ab"*32

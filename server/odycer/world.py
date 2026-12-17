@@ -133,6 +133,7 @@ class World:
         self.vitals = None
         self.position = None
         self.zone = None
+        self.hero_class = None
 
     @classmethod
     def connect(cls, provider, username, password, manifest):
@@ -210,7 +211,8 @@ class World:
     def enter(self, uid, zone=None):
         if zone is not None and (not isinstance(zone, str) or not re.fullmatch("[0-9a-f]{64}", zone)):
             raise ValueError("Expected lowercase terrain SHA-256")
-        if self.runtime or uid not in self.list_characters():
+        owned = {} if self.runtime else self.list_characters()
+        if uid not in owned:
             raise ValueError("Select an owned character before joining")
         selection = struct.pack("!Q", uid)
         if zone is not None:
@@ -237,6 +239,7 @@ class World:
         self.zone = zone
         self.receive(587)
         self.move(0, 0)
+        self.hero_class = owned[uid]["class"]
         return self.position
 
     def roster(self, data):
