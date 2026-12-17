@@ -149,6 +149,18 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		if (!Reply.Body->TryGetObjectField(TEXT("vitals"), Vitals) || !Vitals->IsValid() ||
 			!(*Vitals)->TryGetNumberField(TEXT("hp"), HP) ||
 			!(*Vitals)->TryGetNumberField(TEXT("maximum"), Maximum) || !Maximum || HP > Maximum) return Fail();
+		uint32 Rank = 0, Progress = 0, Needed = 0, Cap = 0;
+		if ((*Vitals)->HasField(TEXT("level")))
+		{
+			FString Digits;
+			if (!(*Vitals)->TryGetNumberField(TEXT("level"), Rank) || !Rank ||
+				!(*Vitals)->TryGetNumberField(TEXT("xp_to_next"), Needed) ||
+				!(*Vitals)->TryGetNumberField(TEXT("max_level"), Cap) ||
+				!(*Vitals)->TryGetStringField(TEXT("xp"), Digits)) return Fail();
+			if (Cap && (Rank > Cap || !LexTryParseString(Progress, *Digits) ||
+				FString::Printf(TEXT("%u"), Progress) != Digits ||
+				(Rank == Cap ? (Needed != 0 || Progress != 0) : Progress >= Needed))) return Fail();
+		}
 		TMap<FString, FBSOdycerZone::FCreature> Next;
 		for (const auto& Value : *Rows)
 		{
@@ -185,6 +197,12 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 				bBagRefresh = true;
 			}
 		}
+		if (TestDirection && (HeroLevel != Rank || HeroXP != Progress))
+			UE_LOG(LogTemp, Display, TEXT("SkyClient progress level=%u xp=%u next=%u cap=%u"), Rank, Progress, Needed, Cap);
+		HeroLevel = Rank;
+		HeroXP = Progress;
+		HeroNextXP = Needed;
+		HeroLevelCap = Cap;
 		PlayerHP = HP;
 		PlayerMaxHP = Maximum;
 		if (bFoodProbeWaiting && HP == Maximum)
@@ -622,7 +640,7 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		const int64 Damage = Reply.Int(TEXT("damage"), -1);
 		const int64 HP = Reply.Int(TEXT("hp"), -1);
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
-		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
+		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP"), *Reply.Text(TEXT("xp"))) :
 			FString::Printf(TEXT("%s   /   %lld damage"), PrimaryName(), Damage);
 		if (IsTwinCut())
 		{
@@ -670,7 +688,11 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 			LootTarget = HewIntent;
 			const FVector* Drop = LootPoints.Find(HewIntent);
 			bPickup = Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(250.);
-			if (bHewProbe) bHewComplete = true;
+			if (bHewProbe)
+			{
+				ProbeKillXP = Reply.Text(TEXT("xp"));
+				bHewComplete = true;
+			}
 		}
 		NextHew = Now + (IsRuneBolt() ? .75 : 1.05);
 	}
@@ -741,8 +763,12 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	}
 	if (TestDirection == 1 && QuestPhase == TEXT("completed"))
 	{
+		// Only the scripted fresh hero checks a single kill plus the authored reward.
+		uint32 Before = 0;
+		if (bHewProbe && (!bHewComplete || !LexTryParseString(Before, *ProbeKillXP) ||
+			(Before != 15 && Before != 17))) return Fail();
 		if (ReadyAt == 0 || Reply.Int(TEXT("badges")) != 1 || Reply.Int(TEXT("loaves")) != 2 ||
-			Reply.Text(TEXT("xp")) != (bHewProbe ? TEXT("70") : TEXT("55"))) return Fail();
+			Reply.Text(TEXT("xp")) != FString::Printf(TEXT("%u"), Before + 55u)) return Fail();
 		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed welcome reward"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
 			bBagOpen = bBagRefresh = true;

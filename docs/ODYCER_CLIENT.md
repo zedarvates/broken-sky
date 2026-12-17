@@ -188,20 +188,40 @@ The Knight's health block stayed in the old two-field format. After
 the quest and an abrupt server restart, the Mage entered with 120/120 HP
 and 6/150 XP at level 2. The Knight entered on layout 5 with 100/100 HP
 and 0/100 XP at level 1. This verifies the transport and persistence.
-The Unreal display still needs a separate game run.
 
-### Integration prompt for the Unreal HUD
+In Unreal the gold bar below Health shows your level and progress to the
+next level. It changes when the gateway delivers your own vitals. At the
+level cap the bar stays full and reads `Max level`. A layout 4 session or
+a catalogue without a curve shows Health alone. No HUD control can grant
+XP or promote a hero.
+
+### Two-client HUD check
+
+Two automated Unreal 5.9 clients rendered West Field offscreen at 1280×720
+using D3D12. Both started at 0/100 XP. The Mage hit a Driftstone for 18,
+16 and 16 damage, picked up the drops and reached Maera with 76 HP and
+17 XP. At the market the Mage had 100 HP, 72 XP and three silver.
+The Knight stayed at 0 XP in both captures and throughout the input log.
+The Mage's gold bar grew below Health without covering the target,
+inventory, journal or shop. Both games exited normally.
+
+After restarting the isolated Zig server, two fresh gateway sessions
+restored both positions, inventory IDs, HP and XP. Repeating the turn-in
+returned `wrong_stage` and left the Mage at 72 XP. The restart check did
+not relaunch Unreal. Manual input, a visible level-up and the level cap
+still need separate in-game checks.
+
+### Integration prompt for level-up feedback
 
 ```text
-Connect the Broken Sky Unreal West Field HUD to Ultimate Odycer layout 5.
-Read the owning hero's level, xp, xp_to_next and max_level from vitals
-on admission and each input response. Keep HP and XP in the same update.
-Hide the XP bar on layout 4 or without a curve. Handle the cap without
-division by zero. Never predict a reward. Update the combat probe to
-check the quest reward against the server-confirmed pre-quest XP.
-Compare matching screenshots for two isolated UE clients and confirm
-that only the earner's bar changes and both characters restore after
-restart. Preserve other game modes and do not deploy.
+Extend Broken Sky's West Field HUD with a short level-up notification.
+Compare two consecutive accepted owner snapshots from the same UO session.
+Never announce the initial snapshot, a reconnect or a duplicate update.
+Keep legacy sessions and other modes unchanged. Verify with two fresh
+Unreal clients against an isolated Zig server. Earn three kills and the
+welcome reward, then confirm that only the Mage sees level 2 with 6/150 XP.
+Capture both views before and after the reward. Restart and check that
+the notification does not repeat. Do not deploy.
 ```
 
 ## Verify progression after a restart
@@ -216,10 +236,10 @@ and position as well as the journal. A second turn-in should return
 
 This sequence passed with two TLS sessions and an abrupt stop of the
 isolated game server after the reward and inventory read. The Mage had
-84/100 HP before turn-in. The prior automated UE run used the older
-catalogue. Its one-kill `-BSOdycerHewProbe` still checks for 70 XP, so
-it will reject the new 72 XP result until its assertion is updated.
-For now, use the journal to inspect the new level and remaining XP.
+84/100 HP before turn-in. The one-kill Unreal scenario is shorter.
+For a fresh hero, `-BSOdycerHewProbe` checks the server's kill result
+and the additional 55 XP from the welcome quest. Expect 17 then 72 XP
+with the curve, or 15 then 70 XP with a pre-curve catalogue.
 
 ## Try the optional opening quest
 

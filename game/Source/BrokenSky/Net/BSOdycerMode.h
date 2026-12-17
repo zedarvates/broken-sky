@@ -47,6 +47,8 @@ private:
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);
 	uint32 PlayerHP = 0, PlayerMaxHP = 0;
+	uint32 HeroLevel = 0, HeroXP = 0, HeroNextXP = 0, HeroLevelCap = 0;
+	FString ProbeKillXP;
 	bool bLootPending = false;
 	double HurtUntil = 0., BagFeedbackUntil = 0., WatchReturnUntil = 0.;
 	bool IsFallen() const { return PlayerMaxHP && !PlayerHP; }

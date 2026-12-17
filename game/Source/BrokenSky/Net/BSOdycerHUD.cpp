@@ -35,13 +35,25 @@ void ABSOdycerHUD::DrawHUD()
 		const float L = (Canvas->SizeX - W) * .5f;
 		const bool bHurt = FPlatformTime::Seconds() < Mode->HurtUntil;
 		const FLinearColor Red(1.f, .28f, .18f);
-		DrawRect(Ink, L, Left, W, 45 * U);
+		const bool bProgress = Mode->HeroLevelCap != 0;
+		DrawRect(Ink, L, Left, W, (bProgress ? 82 : 45) * U);
 		const FString Vitals = Mode->IsFallen() ? TEXT("Fallen  /  Returning to Dawnglade") :
 			FString::Printf(TEXT("Health     %u / %u"), Mode->PlayerHP, Mode->PlayerMaxHP);
 		Label(Vitals, L + 12 * U, Left + 6 * U, Mode->IsFallen() ? .85f : 1.f, bHurt ? Red : White);
 		DrawRect(Ink, L + 12 * U, Left + 31 * U, 214 * U, 6 * U);
 		DrawRect(bHurt ? Red : FLinearColor(.19f, .83f, .58f), L + 12 * U, Left + 31 * U,
 			214 * U * float(Mode->PlayerHP) / Mode->PlayerMaxHP, 6 * U);
+		if (bProgress)
+		{
+			const bool bCapped = Mode->HeroLevel == Mode->HeroLevelCap;
+			const FString Progress = bCapped
+				? FString::Printf(TEXT("Level %u  /  Max level"), Mode->HeroLevel)
+				: FString::Printf(TEXT("Level %u  /  %u / %u XP"), Mode->HeroLevel, Mode->HeroXP, Mode->HeroNextXP);
+			Label(Progress, L + 12 * U, Left + 43 * U, .94f, Gold);
+			const float Fraction = bCapped ? 1.f : float(Mode->HeroXP) / Mode->HeroNextXP;
+			DrawRect(Ink, L + 12 * U, Left + 68 * U, 214 * U, 5 * U);
+			DrawRect(Gold, L + 12 * U, Left + 68 * U, 214 * U * Fraction, 5 * U);
+		}
 	}
 	if (bReady && !Mode->bBagOpen)
 	{
@@ -204,6 +216,15 @@ void ABSOdycerHUD::DrawHUD()
 		}
 	}
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (Mode->TestDirection == -1 && !Mode->Peers.IsEmpty() &&
+		((Captured == 0 && Mode->Sequence >= 60) || (Captured == 1 && Mode->Sequence >= 1300)) &&
+		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) && !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const FString File = FPaths::Combine(FPaths::ScreenShotDir(), Captured == 0 ? TEXT("Dawnglade-peer.png") : TEXT("Dawnglade-peer-late.png"));
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+		++Captured;
+		UE_LOG(LogTemp, Display, TEXT("SkyClient peer frame requested at sequence %d"), Mode->Sequence);
+	}
 	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
 		!FScreenshotRequest::IsScreenshotRequested() && Captured < 4)
 	{
