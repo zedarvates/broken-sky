@@ -8,7 +8,7 @@ from .world import WEST_FIELD, World
 from .quest import interact
 from .inventory import consume, equipment, inventory
 from .kits import CLASSES
-from .combat import hew, loot
+from .combat import hew, loot, quick_shot
 from .shop import shop
 
 
@@ -62,10 +62,11 @@ class Link:
             return reply
         if path == "/attack":
             seq = body.get("sequence")
-            if (type(seq) is not int or seq <= self.attack_id or body.get("skill") != "sk_hew"
+            if (type(seq) is not int or seq <= self.attack_id or body.get("skill") not in ("sk_hew", "sk_quick_shot")
                     or set(body) - {"ask", "session", "sequence", "skill", "target"}):
                 raise ValueError
-            reply = hew(world, seq, body.get("target"))
+            strike = quick_shot if body["skill"] == "sk_quick_shot" else hew
+            reply = strike(world, seq, body.get("target"))
             self.attack_id = seq
             return reply
         if path == "/equipment":

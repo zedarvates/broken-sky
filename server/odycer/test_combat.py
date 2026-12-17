@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 from .catalog import read_catalog
 from .combat import REPLY, REQUEST, hew
-from .creatures import knight_hew
+from .creatures import knight_hew, quick_shot
 from .gateway import Link
 from .world import ProtocolError, WEST_FIELD
 
@@ -21,6 +21,36 @@ class CombatTests(unittest.TestCase):
         source["classes"]["cl_knight"]["skills"][0]["power"]["damage"] = [12, 9]
         with self.assertRaises(ValueError):
             knight_hew(source)
+
+    def test_quick_shot_profile(self):
+        source = read_catalog()
+        self.assertEqual(quick_shot(source), dict(damage=[8, 11], range_cm=3000,
+                                                 cooldown_ms=1000, min_level=1))
+        skill = source["classes"]["cl_archer"]["skills"][0]
+        for field, value in (("range_cm", 3001), ("damage_kind", "light"),
+                             ("cast_time_s", True), ("slot", 2), ("power", {"damage": [0, 9]})):
+            old = skill[field]
+            skill[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                quick_shot(source)
+            skill[field] = old
+
+    def test_archer_shares_attack_sequence(self):
+        request = dict(self.intent, skill="sk_quick_shot")
+        for extra in (dict(damage=10), dict(range_cm=10000), dict(skill=[]), dict(piercing=True)):
+            with self.assertRaises(ValueError):
+                self.link.dispatch("/attack", {**request, **extra})
+        self.world.receive.return_value = REPLY.pack(3, 7, 1, 9, 0, 9, 41, 0)
+        self.assertEqual(self.link.dispatch("/attack", request),
+                         dict(sequence=1, target="9", result="ok", damage=9, hp=41, xp="0"))
+        with self.assertRaises(ValueError):
+            self.link.dispatch("/attack", self.intent)
+        self.world.send.assert_called_once_with(40, REQUEST.pack(3, 7, 1, 9))
+
+    def test_archer_rejects_hew_echo(self):
+        self.world.receive.return_value = REPLY.pack(1, 7, 1, 9, 0, 9, 41, 0)
+        with self.assertRaises(ProtocolError):
+            self.link.dispatch("/attack", dict(self.intent, skill="sk_quick_shot"))
 
     def test_intent_only(self):
         for extra in (dict(skill="other"), dict(hp=0), dict(damage=8), dict(xp=15),

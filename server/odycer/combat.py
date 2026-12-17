@@ -33,7 +33,15 @@ def loot(world, sequence, target):
 
 
 def hew(world, sequence, target):
-    request = request_packet(world, sequence, target, 1)
+    return _strike(world, sequence, target, 1)
+
+
+def quick_shot(world, sequence, target):
+    return _strike(world, sequence, target, 3)
+
+
+def _strike(world, sequence, target, action):
+    request = request_packet(world, sequence, target, action)
     world.send(40, request)
     packet = world.receive(44, 10)
     if len(packet) != REPLY.size or not packet.startswith(request):

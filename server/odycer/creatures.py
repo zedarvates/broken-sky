@@ -26,17 +26,25 @@ def level(value):
 
 
 def knight_hew(catalog, classes_path=DATA / "classes.json"):
-    skill, = [s for s in catalog["classes"]["cl_knight"]["skills"] if s["id"] == "sk_hew"]
-    if (skill["slot"] != 1 or skill["target"] != "enemy" or skill["cast_time_s"] != 0
-            or skill["damage_kind"] != "slashing" or set(skill["power"]) != {"damage"}):
-        raise ValueError("Unsupported Hew profile")
+    return _primary(catalog, classes_path, "cl_knight", "sk_hew", "slashing", 300)
+
+
+def quick_shot(catalog, classes_path=DATA / "classes.json"):
+    return _primary(catalog, classes_path, "cl_archer", "sk_quick_shot", "piercing", 3000)
+
+
+def _primary(catalog, classes_path, hero, key, kind, limit):
+    skill, = [s for s in catalog["classes"][hero]["skills"] if s["id"] == key]
+    if (integer(skill["slot"], 1) != 1 or skill["target"] != "enemy" or number(skill["cast_time_s"]) != 0
+            or skill["damage_kind"] != kind or set(skill["power"]) != {"damage"}):
+        raise ValueError(f"Unsupported {key} profile")
     cooldown = json.loads(classes_path.read_text(encoding="utf-8-sig"))["global_cooldown_s"]
     millis = round(1000 * max(number(cooldown), number(skill["cooldown_s"])))
     damage = skill["power"]["damage"]
     bounds(damage)
     reach = integer(skill["range_cm"], 1)
-    if not 1 <= millis <= 65535 or reach > 300 or damage[1] > 65535:
-        raise ValueError("Hew exceeds runtime limits")
+    if not 1 <= millis <= 65535 or reach > limit or damage[1] > 65535:
+        raise ValueError(f"{key} exceeds runtime limits")
     return dict(damage=damage, range_cm=reach, cooldown_ms=millis,
                 min_level=level(skill["learned_at_level"]))
 
@@ -138,5 +146,6 @@ def monster_templates(catalog):
             docs[f"templates/monsters/{uid}.json"]["broken_sky"].update(
                 stand_percent=80, return_heal_percent_s=50)
             docs[f"templates/monsters/{uid}.json"]["loot_table"] = driftstone_loot(catalog, row["drops"], docs)
-    docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog))
+    docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog),
+                                             sk_quick_shot=quick_shot(catalog))
     return docs

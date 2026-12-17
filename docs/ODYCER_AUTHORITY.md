@@ -15,7 +15,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
-| Combat | Knight Hew, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
+| Combat | Knight Hew and Archer Quick Shot (gateway), server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -130,7 +130,7 @@ The server turns the creature back before a step would exceed it. Loss
 of sight or departure can transfer attention to a nearby hero. With no
 eligible target, the creature returns along its validated steps. This
 history is bounded at 256 steps per pursuit. A full history or a blocked
-step also ends pursuit. On return the creature cannot attack, take a Hew
+step also ends pursuit. On return the creature cannot attack, take a primary
 hit or earn the attacker XP. It regenerates half its maximum HP per
 second and reaches full HP at home. No client can specify the return
 path, select the creature's victim or change its health.
@@ -152,7 +152,7 @@ using the latest creature instance and an independent increasing sequence.
 {"ask":42,"session":"<handle>","skill":"sk_hew","target":"<creature actor>","sequence":1}
 ```
 
-Opcode 40 uses `!BIIQ` with version 1 for Hew, admission nonce, sequence
+Opcode 40 uses `!BIIQ` with action 1 for Hew, admission nonce, sequence
 and target. Opcode 44 echoes those fields and appends `!BIIQ` with result
 code, applied damage, remaining health and attacker XP. In order from zero
 the results are `ok`, `stale`, `invalid_target`, `unavailable`,
@@ -168,6 +168,31 @@ credits only the authored monster XP before checkpointing the character.
 The grid segment check approximates melee clearance on one terrain layer.
 World population is rebuilt on restart. Pending respawn timers and
 unclaimed corpses do not survive restart.
+
+### Archer Quick Shot
+
+Update the private Zig handler before exporting the new creature index.
+Older strict decoders may reject the additional `sk_quick_shot` field.
+Regenerate the West Field profile from the same catalogue as the starting
+kits. A missing skill disables that action on the server.
+
+With an Archer selected and the Ashwood Bow equipped, send the same
+`/uo/attack` intent with `"skill":"sk_quick_shot"`. Use action 3 on opcode
+40 and share the sequence with Hew. Action 2 stays reserved for pickup.
+The gateway checks the echo, including the action. Zig checks the native
+ranger class, level, equipped kit weapon and durability. It applies the
+authored instant hit (8–11 physical damage before mitigation, 30 m in 3D,
+one second global cooldown) against the current actor position. The
+piercing profile uses the native physical calculator. Separate piercing
+resistance and the arrow visual are still pending.
+
+A first wound can start pursuit outside the 8 m proximity scan. An
+engaged creature keeps its current target. The usual leash, return
+immunity and initial attack delay apply. The terrain check follows
+walkable edges on the exported layer. It cannot resolve shots above
+low cover. Test a blocked edge, the wrong class, a removed bow, a shot
+beyond 30 m and an immediate repeat. Verify that neither client sees
+extra damage and only the killer receives the 15 XP.
 
 ### Timed replacement
 
