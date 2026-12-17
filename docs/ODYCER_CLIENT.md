@@ -88,11 +88,16 @@ Press **1** to request the selected class's primary attack.
 - Menders use [Dawn Spark](ODYCER_AUTHORITY.md#mender-dawn-spark)
   within 25 m. Equip the Curlwood Crook and select a hostile creature.
   This is the starting damage spell. Healing allies is still pending.
+- Skirmishers use [Twin Cut](ODYCER_AUTHORITY.md#skirmisher-twin-cut)
+  within 2.2 m. Equip Needle Daggers and press **1** once. Stay in
+  reach for the second strike 180 ms later. The HUD shows both damage
+  amounts or the reason the second strike was interrupted.
 
-The Archer and Mender read the server inventory at admission even with
+The Archer, Mender and Skirmisher read the server inventory at admission even with
 the bag closed. The current starting kits allow one main hand per class.
 When UO reports it equipped the local view attaches the bow to the left
-hand or the crook to the right hand. Unequipping removes it. Other
+hand, the crook to the right hand or a dagger to each hand. Both daggers
+represent one item. Unequipping the pair removes both models. Other
 players' weapons are still outside the presence snapshot.
 
 A confirmed ranged attack turns the local character toward the last reported
@@ -104,7 +109,7 @@ The weapon model and animation have no collision or hit detection.
 Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on a fresh Knight, Archer or Mender. The creatures
+one victory and the welcome quest on a fresh Knight, Archer, Mender or Skirmisher. The creatures
 can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
@@ -291,14 +296,18 @@ against the inventory after restarting the private server.
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
 the positive client. The flag retains its original name for compatibility.
-It pauses within 2.1 m for a Knight or 21.5 m for an Archer or Mender and requests
+It pauses within 2.1 m for a Knight or Skirmisher and 21.5 m for an Archer or Mender and requests
 the admitted primary until Zig confirms defeat. After a ranged kill the
 probe resumes the route and requests pickup within 1.9 m of the recorded
 drop. Both routes continue to Maera. Add `-BSOdycerBowProbe` alongside
 `-BSOdycerGearProbe` on the Archer to remove and re-equip the same bow
 after the badge test. Verify the empty main hand and the return of the
 original item ID in slot 13. For a Mender use `-BSOdycerCrookProbe`
-instead of `-BSOdycerBowProbe` to check the crook in the same slot. Check frame 2 for the
+instead of `-BSOdycerBowProbe` to check the crook in the same slot.
+For a Skirmisher use `-BSOdycerDaggersProbe` with `-BSOdycerGearProbe`.
+Check for one item ID and two models attached to `Gear_HandR` and
+`Gear_HandL`. Confirm that both disappear and return together.
+Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
@@ -354,3 +363,16 @@ turn-in, the Mender removed and re-equipped the same crook, recovered
 from 76 to 100 HP by eating and traded at Alder's stall. Fresh gateway
 sessions after restart confirmed both primary skills and exact bags.
 The Mender retained 70 XP and three silver after replay checks.
+
+The Skirmisher and Knight check used two automated UE 5.9 clients
+(D3D12 and NullRHI) on the isolated Zig server. At 1.69 m the Skirmisher
+landed four Twin Cuts for 10, 14, 12 and 14 damage. The server recorded
+second hits after 183, 184, 186 and 182 ms. The last strike awarded
+15 XP. Frame 2 showed the attack pose, 5 + 5 damage and 40/50 target HP.
+Grass partly hid the target. The test guaranteed both drops and recorded
+one pickup. The Skirmisher completed the welcome quest, removed and
+re-equipped the same pair, ate one loaf to recover from 53 to 100 HP
+and traded with Alder. Fresh gateway sessions after a server restart
+confirmed both inventories, positions and primary skills. A repeated
+turn-in was refused with 70 XP and three silver unchanged. Manual
+keyboard play and equipment visibility on the other client remain open.

@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from .catalog import read_catalog
 from .combat import REPLY, REQUEST, hew
@@ -21,6 +21,47 @@ class CombatTests(unittest.TestCase):
         source["classes"]["cl_knight"]["skills"][0]["power"]["damage"] = [12, 9]
         with self.assertRaises(ValueError):
             knight_hew(source)
+
+    def test_twin_profile(self):
+        catalog = read_catalog()
+        self.assertEqual(monster_templates(catalog)["broken_sky_creatures.json"]["sk_twin_cut"],
+                         dict(damage=[5, 7], hits=2, gap_ms=180, range_cm=220, cooldown_ms=1000, min_level=1))
+        power = catalog["classes"]["cl_skirmisher"]["skills"][0]["power"]
+        for invalid in (1, 3, True, 2.0):
+            power["hits"] = invalid
+            with self.assertRaises(ValueError):
+                monster_templates(catalog)
+
+    @patch("server.odycer.combat.time.sleep")
+    def test_second_cut_receipt(self, sleep):
+        intent = dict(self.intent, skill="sk_twin_cut")
+        for extra in (dict(hits=3), dict(gap_ms=1), dict(action=133)):
+            with self.assertRaises(ValueError):
+                self.link.dispatch("/attack", {**intent, **extra})
+        self.world.receive.side_effect = [REPLY.pack(5, 7, 1, 9, 0, 6, 4, 0),
+                                          REPLY.pack(133, 7, 1, 9, 8, 0, 0, 0),
+                                          REPLY.pack(133, 7, 1, 9, 7, 4, 0, 15)]
+        result = self.link.dispatch("/attack", intent)
+        self.assertEqual(result, dict(sequence=1, target="9", damage=10, hits=[6, 4],
+                                      hp=0, xp="15", result="defeated"))
+        self.assertEqual([REQUEST.unpack(c.args[1])[0] for c in self.world.send.call_args_list], [5, 133, 133])
+        with self.assertRaises(ValueError):
+            self.link.dispatch("/attack", intent)
+
+    def test_lethal_first_cut_skips_second(self):
+        self.world.receive.return_value = REPLY.pack(5, 7, 1, 9, 7, 2, 0, 15)
+        result = self.link.dispatch("/attack", dict(self.intent, skill="sk_twin_cut"))
+        self.assertEqual(result["hits"], [2])
+        self.world.send.assert_called_once_with(40, REQUEST.pack(5, 7, 1, 9))
+
+    @patch("server.odycer.combat.time.sleep")
+    def test_interrupted_second_cut(self, sleep):
+        self.world.receive.side_effect = [REPLY.pack(5, 7, 1, 9, 0, 5, 45, 0),
+                                          REPLY.pack(133, 7, 1, 9, 4, 0, 0, 0)]
+        result = self.link.dispatch("/attack", dict(self.intent, skill="sk_twin_cut"))
+        self.assertEqual(result["interrupted"], "out_of_range")
+        self.assertEqual(result["hits"], [5])
+        self.assertEqual(result["damage"], 5)
 
     def test_dawn_spark_template(self):
         catalog = read_catalog()

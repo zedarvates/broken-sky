@@ -15,7 +15,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
-| Combat | Knight Hew, Archer Quick Shot and Mender Dawn Spark, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
+| Combat | Knight Hew, Archer Quick Shot, Mender Dawn Spark and Skirmisher Twin Cut, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -217,6 +217,38 @@ Mender should return `unavailable`. At closer range verify the same
 refusal after removing the crook, then re-equip it. A blocked segment
 should return `obstructed` and an immediate second cast after a hit
 should return `cooldown`. Observe the same HP from another session.
+
+### Skirmisher Twin Cut
+
+Regenerate the West Field export with the matching private Zig handler.
+The strict creature index now requires `sk_twin_cut`. The exporter checks
+the class, slot, target, damage type, hit count and timing. The 180 ms
+interval follows the default for successive hits in `BSCombatComponent`.
+
+Send one `/uo/attack` request with `"skill":"sk_twin_cut"`, the selected
+target, session and next attack sequence. Opcode 40 action 5 starts the
+one-second cooldown. Zig requires the adventurer class and a usable pair
+of Needle Daggers in the main hand. Each strike rolls 5–7 slashing damage
+before mitigation. A lethal first hit ends the attack immediately.
+
+If the target survives, the world tick schedules the second strike for
+180 ms after the first. It checks the session and character selection,
+life, equipment, 2.2 m reach and clear path again. A disconnect cancels
+the pending strike. The gateway reads opcode 40 action `0x85` with the
+original sequence and target to collect the result. A pending reply
+allows another read. A completed receipt can be consumed once and expires
+after ten seconds. Polling cannot trigger damage.
+
+On success, `hits` lists the actual HP losses and `damage` is their sum.
+If the second strike is refused, `interrupted` explains why the response
+contains only the first hit. A lethal second strike uses the same death,
+XP and corpse handling as a lethal first strike.
+
+To verify timing, watch HP from another session while withholding the
+receipt request. Check that a replay or a foreign session cannot claim
+the receipt. Repeat with the daggers removed between strikes and check
+for zero additional damage. On logout inspect the server log as well as
+HP. A Driftstone can heal on returning home.
 
 ### Timed replacement
 

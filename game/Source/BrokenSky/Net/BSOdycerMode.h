@@ -57,6 +57,8 @@ private:
 	int32 LootSequence = 0;
 	bool bPickup = false;
 	bool IsRangedPrimary() const { return PrimarySkill == TEXT("sk_quick_shot") || PrimarySkill == TEXT("sk_dawn_spark"); }
+	bool IsTwinCut() const { return PrimarySkill == TEXT("sk_twin_cut"); }
+	bool HasWeaponView() const { return IsRangedPrimary() || IsTwinCut(); }
 	const TCHAR* PrimaryName() const;
 	void RequestHew();
 	void ReceiveHew(const FBSNetAnswer& Reply);

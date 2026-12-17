@@ -129,9 +129,9 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		}
 		ActorId = Id;
 		PrimarySkill = Reply.Text(TEXT("primary"));
-		if (!PrimarySkill.IsEmpty() && PrimarySkill != TEXT("sk_hew") && !IsRangedPrimary()) return Fail();
+		if (!PrimarySkill.IsEmpty() && PrimarySkill != TEXT("sk_hew") && !HasWeaponView()) return Fail();
 		if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient primary %s"), *PrimarySkill);
-		if (IsRangedPrimary()) bBagRefresh = true;
+		if (HasWeaponView()) bBagRefresh = true;
 		bShopProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShopProbe"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
 			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
@@ -452,9 +452,9 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	// Each current ranged kit permits a single main hand. Use the admission
 	// hint for the mesh and the inventory response for its equipped state.
 	FName WeaponClass = NAME_None;
-	if (bMainHand && IsRangedPrimary())
-		WeaponClass = PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("cl_mender") : TEXT("cl_archer");
-	Zone.SetRangedWeapon(WeaponClass);
+	if (bMainHand && HasWeaponView())
+		WeaponClass = IsTwinCut() ? TEXT("cl_skirmisher") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("cl_mender") : TEXT("cl_archer");
+	Zone.SetPrimaryWeapon(WeaponClass);
 	if (!bBagOpen) return;
 	BagRows = MoveTemp(Rows);
 	BagSilver = Silver;
@@ -469,12 +469,12 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 		UE_LOG(LogTemp, Display, TEXT("SkyClient bag stacks=%d silver=%s"), BagRows.Num(), *BagSilver);
 		if (QuestPhase == TEXT("completed") && TestDirection == 1)
 		{
-			const bool bCheckWeapon = IsRangedPrimary() && FParse::Param(FCommandLine::Get(),
-				PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("BSOdycerCrookProbe") : TEXT("BSOdycerBowProbe"));
+			const bool bCheckWeapon = HasWeaponView() && FParse::Param(FCommandLine::Get(),
+				IsTwinCut() ? TEXT("BSOdycerDaggersProbe") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("BSOdycerCrookProbe") : TEXT("BSOdycerBowProbe"));
 			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerGearProbe")) && GearSequence < (bCheckWeapon ? 6 : 4))
 			{
 				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") :
-					GearSequence >= 4 ? (PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("Curlwood Crook") : TEXT("Ashwood Bow")) : TEXT("Reeve's Badge");
+					GearSequence >= 4 ? (IsTwinCut() ? TEXT("Needle Daggers") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("Curlwood Crook") : TEXT("Ashwood Bow")) : TEXT("Reeve's Badge");
 				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(Target); });
 				if (BagCursor == INDEX_NONE) return Fail();
 				GearIntent = BagIds[BagCursor];
@@ -565,6 +565,7 @@ void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
 
 const TCHAR* ABSOdycerMode::PrimaryName() const
 {
+	if (IsTwinCut()) return TEXT("Twin Cut");
 	if (PrimarySkill == TEXT("sk_dawn_spark")) return TEXT("Dawn Spark");
 	if (PrimarySkill == TEXT("sk_quick_shot")) return TEXT("Quick Shot");
 	return TEXT("Hew");
@@ -600,13 +601,37 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
 		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
 			FString::Printf(TEXT("%s   /   %lld damage"), PrimaryName(), Damage);
-		if (IsRangedPrimary())
+		if (IsTwinCut())
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Hits = nullptr;
+			if (!Reply.Body->TryGetArrayField(TEXT("hits"), Hits) || Hits->Num() < 1 || Hits->Num() > 2) return Fail();
+			int64 Total = 0;
+			FString Detail;
+			for (const auto& Hit : *Hits)
+			{
+				double Value = 0.;
+				if (!Hit.IsValid() || Hit->Type != EJson::Number || !Hit->TryGetNumber(Value) ||
+					!FMath::IsFinite(Value) || Value < 1. || Value > MAX_uint32 || Value != double(uint32(Value))) return Fail();
+				Total += int64(Value);
+				if (!Detail.IsEmpty()) Detail += TEXT(" + ");
+				Detail += FString::Printf(TEXT("%u"), uint32(Value));
+			}
+			const FString Interrupted = Reply.Text(TEXT("interrupted"));
+			if (Total != Damage || (!Interrupted.IsEmpty()) != (Hits->Num() == 1 && !bDead)) return Fail();
+			if (!bDead) HewResult = FString::Printf(TEXT("Twin Cut   /   %s damage"), *Detail);
+			if (!Interrupted.IsEmpty()) HewResult += TEXT("   /   ") + Interrupted.Replace(TEXT("_"), TEXT(" "));
+			if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Twin Cut %s"), *Detail);
+		}
+		if (HasWeaponView())
 		{
 			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent))
 			{
-				Zone.ShowShot(Victim->Feet);
-				ShotDirection = (Zone.Project(Victim->Feet) - Zone.Project(Confirmed)).GetSafeNormal2D();
-				FrameShotUntil = Now + 1.45;
+				Zone.ShowPrimary(Victim->Feet);
+				if (IsRangedPrimary())
+				{
+					ShotDirection = (Zone.Project(Victim->Feet) - Zone.Project(Confirmed)).GetSafeNormal2D();
+					FrameShotUntil = Now + 1.45;
+				}
 			}
 		}
 		if (bDead)

@@ -1,6 +1,7 @@
 """Transport attack and corpse pickup intents to the selected UO session."""
 import re
 import struct
+import time
 
 from .world import ProtocolError, WEST_FIELD
 
@@ -44,10 +45,34 @@ def dawn_spark(world, sequence, target):
     return _strike(world, sequence, target, 4)
 
 
+def twin_cut(world, sequence, target):
+    first = _strike(world, sequence, target, 5)
+    if first["result"] not in ("ok", "defeated"):
+        return first
+    first["hits"] = [first["damage"]]
+    if first["result"] == "defeated":
+        return first
+    # Zig schedules the second hit independently. This only reads its receipt.
+    time.sleep(.18)
+    for _ in range(25):
+        second = _strike(world, sequence, target, 0x85)
+        if second["result"] == "pending":
+            time.sleep(.05)
+            continue
+        if second["result"] in ("ok", "defeated"):
+            second["hits"] = [first["damage"], second["damage"]]
+            second["damage"] = sum(second["hits"])
+            return second
+        first["interrupted"] = second["result"]
+        return first
+    raise ProtocolError("Missing second cut receipt")
+
+
 PRIMARY = {
     "warrior": ("sk_hew", hew),
     "ranger": ("sk_quick_shot", quick_shot),
     "healer": ("sk_dawn_spark", dawn_spark),
+    "adventurer": ("sk_twin_cut", twin_cut),
 }
 ATTACKS = dict(PRIMARY.values())
 
@@ -59,6 +84,8 @@ def _strike(world, sequence, target, action):
     if len(packet) != REPLY.size or not packet.startswith(request):
         raise ProtocolError("Mismatched combat result")
     _, _, _, _, status, damage, hp, xp = REPLY.unpack(packet)
+    if action == 0x85 and status == len(RESULTS) and not (damage or hp or xp):
+        return dict(sequence=sequence, target=target, result="pending")
     if status >= len(RESULTS):
         raise ProtocolError("Unknown combat result")
     result = RESULTS[status]

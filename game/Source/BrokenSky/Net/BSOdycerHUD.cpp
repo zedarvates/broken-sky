@@ -201,6 +201,7 @@ void ABSOdycerHUD::DrawHUD()
 	{
 		const bool bRanged = Mode->IsRangedPrimary();
 		const bool bMidpoint = Mode->bHewProbe ? Mob && Mob->Health < Mob->Maximum &&
+			(!Mode->IsTwinCut() || (Mode->NextHew > 0. && Mode->NextHew - FPlatformTime::Seconds() <= .7)) &&
 			(!bRanged || Mode->FrameShotUntil - FPlatformTime::Seconds() <= .95) :
 			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
 			? Mode->Confirmed.X > 14400 && FMath::Abs(Mode->Confirmed.Y + 8125.) < 150.

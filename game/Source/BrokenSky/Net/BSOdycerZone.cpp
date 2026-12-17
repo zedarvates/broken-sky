@@ -98,28 +98,30 @@ bool FBSOdycerZone::Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTa
 // Presentation only. These actors have no controller, gameplay components,
 // collision or replicated transform. All peers use the pilot human body.
 // The local model only displays equipment confirmed by a native bag snapshot.
-void FBSOdycerZone::SetRangedWeapon(FName ClassId)
+void FBSOdycerZone::SetPrimaryWeapon(FName ClassId)
 {
 	if (ClassId == WeaponClass) return;
+	if (OffWeapon.IsValid()) OffWeapon->DestroyComponent();
+	OffWeapon.Reset();
 	if (Weapon.IsValid())
 	{
 		Weapon->DestroyComponent();
 		Weapon.Reset();
-		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
+		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_skirmisher") ? TEXT("daggers") : WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
 	}
-	RangedClip.Reset();
+	PrimaryClip.Reset();
 	WeaponClass = ClassId;
 }
 
-void FBSOdycerZone::ShowShot(const FVector& Target)
+void FBSOdycerZone::ShowPrimary(const FVector& Target)
 {
 	const FView* Local = Views.Find(FString());
-	if (!Local || !Local->Model.IsValid() || !Weapon.IsValid() || !RangedClip.IsValid()) return;
+	if (!Local || !Local->Model.IsValid() || !Weapon.IsValid() || !PrimaryClip.IsValid()) return;
 	ASkeletalMeshActor* Model = Local->Model.Get();
 	const FVector Aim = Project(Target) - Model->GetActorLocation();
 	if (Aim.SizeSquared2D() > 1.) Model->SetActorRotation(FRotator(0., Aim.Rotation().Yaw - 90., 0.));
-	Model->GetSkeletalMeshComponent()->PlayAnimation(RangedClip.Get(), false);
-	ShotEnd = Model->GetWorld()->GetTimeSeconds() + RangedClip->GetPlayLength();
+	Model->GetSkeletalMeshComponent()->PlayAnimation(PrimaryClip.Get(), false);
+	ShotEnd = Model->GetWorld()->GetTimeSeconds() + PrimaryClip->GetPlayLength();
 	if (WeaponClass == TEXT("cl_mender"))
 	{
 		if (UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr,
@@ -130,7 +132,7 @@ void FBSOdycerZone::ShowShot(const FVector& Target)
 		}
 		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed crook cast"));
 	}
-	else UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed bow shot"));
+	else if (WeaponClass == TEXT("cl_archer")) UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed bow shot"));
 }
 
 bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime)
@@ -171,23 +173,43 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 		{
 			const FBSClassGear* Gear = UBSGameSettings::Get()->FindGear(WeaponClass);
 			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
-			if (!Gear || !Mesh->DoesSocketExist(Gear->MainHand.DrawnSocket)) return false;
-			UStaticMesh* Asset = Cast<UStaticMesh>(Gear->MainHand.Mesh.TryLoad());
+			if (!Gear) return false;
+			const bool bTwin = WeaponClass == TEXT("cl_skirmisher");
 			const bool bMender = WeaponClass == TEXT("cl_mender");
-			if (!RangedClip.IsValid())
-				RangedClip.Reset(LoadObject<UAnimSequence>(nullptr, bMender
-					? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
+			if (!PrimaryClip.IsValid())
+				PrimaryClip.Reset(LoadObject<UAnimSequence>(nullptr, bTwin
+					? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Attack1HTwin.A_Hero_Attack1HTwin")
+					: bMender ? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
 					: TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
-			if (!Asset || !RangedClip.IsValid()) return false;
-			UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Model);
-			Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Piece->SetCanEverAffectNavigation(false);
-			Piece->SetStaticMesh(Asset);
-			Piece->SetupAttachment(Mesh, Gear->MainHand.DrawnSocket);
-			Piece->RegisterComponent();
-			Weapon = Piece;
-			UE_LOG(LogTemp, Display, TEXT("SkyClient %s %s socket=%s collision=%d"), bMender ? TEXT("crook") : TEXT("bow"),
-				*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
+			if (!PrimaryClip.IsValid()) return false;
+			auto AttachPiece = [&](const FBSGearPiece& Part) -> UStaticMeshComponent*
+			{
+				if (!Mesh->DoesSocketExist(Part.DrawnSocket)) return nullptr;
+				UStaticMesh* Asset = Cast<UStaticMesh>(Part.Mesh.TryLoad());
+				if (!Asset) return nullptr;
+				UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Model);
+				Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Piece->SetCanEverAffectNavigation(false);
+				Piece->SetStaticMesh(Asset);
+				Piece->SetupAttachment(Mesh, Part.DrawnSocket);
+				Piece->RegisterComponent();
+				UE_LOG(LogTemp, Display, TEXT("SkyClient %s %s socket=%s collision=%d"),
+					bTwin ? TEXT("daggers") : bMender ? TEXT("crook") : TEXT("bow"),
+					*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
+				return Piece;
+			};
+			Weapon = AttachPiece(Gear->MainHand);
+			if (!Weapon.IsValid()) return false;
+			if (bTwin)
+			{
+				OffWeapon = AttachPiece(Gear->OffHand);
+				if (!OffWeapon.IsValid())
+				{
+					Weapon->DestroyComponent();
+					Weapon.Reset();
+					return false;
+				}
+			}
 		}
 		const FVector Old = Model->GetActorLocation();
 		const FVector NextLocation = Id.IsEmpty() || FVector::DistSquared(Old, Goal) > 40000.
@@ -330,8 +352,9 @@ void FBSOdycerZone::ClearView()
 	Views.Reset();
 	Idle.Reset();
 	Walk.Reset();
-	RangedClip.Reset();
+	PrimaryClip.Reset();
 	Weapon.Reset();
+	OffWeapon.Reset();
 	ShotEnd = 0.;
 	WeaponClass = NAME_None;
 	Body.Reset();
