@@ -92,4 +92,7 @@ private:
 	FVector Confirmed = FVector::ZeroVector, Initial = FVector::ZeroVector, Display = FVector::ZeroVector;
 	TMap<FString, FVector> Peers, FirstSeen;
 	TWeakObjectPtr<class ACameraActor> Camera;
+	FVector ShotDirection = FVector::ZeroVector;
+	double ViewYaw = -90.;
+	double FrameShotUntil = 0.;
 };

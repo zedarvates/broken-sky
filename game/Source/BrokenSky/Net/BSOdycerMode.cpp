@@ -131,6 +131,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		PrimarySkill = Reply.Text(TEXT("primary"));
 		if (!PrimarySkill.IsEmpty() && PrimarySkill != TEXT("sk_hew") && PrimarySkill != TEXT("sk_quick_shot")) return Fail();
 		if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient primary %s"), *PrimarySkill);
+		if (PrimarySkill == TEXT("sk_quick_shot")) bBagRefresh = true;
 		bShopProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShopProbe"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
 			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
@@ -419,12 +420,13 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	if (bDone) return;
 	bPending = false;
 	if (!Reply.bOk || !Reply.Body.IsValid()) return Fail();
-	if (!bBagOpen || bBagRefresh) return;
+	if (bBagRefresh) return;
 	const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
 	const FString Silver = Reply.Text(TEXT("silver"));
 	if (Silver.IsEmpty() || !Silver.IsNumeric() || !Reply.Body->TryGetArrayField(TEXT("items"), Items)) return Fail();
 	TArray<FString> Rows, Ids;
 	TArray<bool> Worn, Consumable;
+	bool bMainHand = false;
 	const FString PreviousId = BagIds.IsValidIndex(BagCursor) ? BagIds[BagCursor] : FString();
 	for (const auto& Item : *Items)
 	{
@@ -442,9 +444,14 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 		Name.ReplaceInline(TEXT("\r"), TEXT(" "));
 		Ids.Add(Id);
 		Worn.Add(bEquipped);
+		uint32 Slot = 0;
+		if (bEquipped && (*Row)->TryGetNumberField(TEXT("slot"), Slot) && Slot == 13) bMainHand = true;
 		Consumable.Add(Kind == 2 && PlayerMaxHP > 0);
 		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *Name));
 	}
+	// The current UO kit permits only the Ashwood Bow in the ranger main hand.
+	Zone.SetBowEquipped(bMainHand && PrimarySkill == TEXT("sk_quick_shot"));
+	if (!bBagOpen) return;
 	BagRows = MoveTemp(Rows);
 	BagSilver = Silver;
 	BagIds = MoveTemp(Ids);
@@ -458,9 +465,11 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 		UE_LOG(LogTemp, Display, TEXT("SkyClient bag stacks=%d silver=%s"), BagRows.Num(), *BagSilver);
 		if (QuestPhase == TEXT("completed") && TestDirection == 1)
 		{
-			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerGearProbe")) && GearSequence < 4)
+			const bool bCheckBow = PrimarySkill == TEXT("sk_quick_shot") && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBowProbe"));
+			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerGearProbe")) && GearSequence < (bCheckBow ? 6 : 4))
 			{
-				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") : TEXT("Reeve's Badge");
+				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") :
+					GearSequence >= 4 ? TEXT("Ashwood Bow") : TEXT("Reeve's Badge");
 				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(Target); });
 				if (BagCursor == INDEX_NONE) return Fail();
 				GearIntent = BagIds[BagCursor];
@@ -579,6 +588,15 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
 		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP total"), *Reply.Text(TEXT("xp"))) :
 			FString::Printf(TEXT("%s   /   %lld damage"), PrimarySkill == TEXT("sk_quick_shot") ? TEXT("Quick Shot") : TEXT("Hew"), Damage);
+		if (PrimarySkill == TEXT("sk_quick_shot"))
+		{
+			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent))
+			{
+				Zone.ShowShot(Victim->Feet);
+				ShotDirection = (Zone.Project(Victim->Feet) - Zone.Project(Confirmed)).GetSafeNormal2D();
+				FrameShotUntil = Now + 1.45;
+			}
+		}
 		if (bDead)
 		{
 			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
@@ -863,12 +881,22 @@ void ABSOdycerMode::RenderPlayers()
 	if (Zone.bLoaded)
 	{
 		const FVector Focus = Feet + FVector(0, 0, 100);
-		const FVector Desired = Focus + FVector(0, 490, 355);
+		// Frame a confirmed shot over the shoulder, then ease back to the travel view.
+		const double Remaining = FrameShotUntil - FPlatformTime::Seconds();
+		const double Blend = IsFallen() || ShotDirection.IsNearlyZero() ? 0. : FMath::SmoothStep(0., .35, Remaining);
+		const double DesiredYaw = Blend > 0. ? ShotDirection.Rotation().Yaw : -90.;
+		ViewYaw = FMath::RInterpTo(FRotator(0., ViewYaw, 0.), FRotator(0., DesiredYaw, 0.),
+			World->GetDeltaSeconds(), 14.f).Yaw;
+		const FVector Forward = FRotator(0., ViewYaw, 0.).Vector();
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+		const FVector Desired = Focus - Forward * FMath::Lerp(490., 395., Blend)
+			+ Right * (95. * Blend) + FVector::UpVector * FMath::Lerp(355., 210., Blend);
 		FHitResult Hit;
 		const bool bHit = World->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity,
 			ECC_Camera, FCollisionShape::MakeSphere(14.f));
 		const FVector Eye = bHit && !Hit.bStartPenetrating ? Hit.Location : Desired;
-		Camera->SetActorLocationAndRotation(Eye, (Focus - Eye).Rotation());
+		const FVector LookAt = Focus + Forward * (270. * Blend);
+		Camera->SetActorLocationAndRotation(Eye, (LookAt - Eye).Rotation());
 		return;
 	}
 	else

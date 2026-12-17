@@ -199,7 +199,9 @@ void ABSOdycerHUD::DrawHUD()
 	if (Mode->TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) &&
 		!FScreenshotRequest::IsScreenshotRequested() && Captured < 4)
 	{
-		const bool bMidpoint = Mode->bHewProbe ? Mob && Mob->Health < Mob->Maximum :
+		const bool bArcher = Mode->PrimarySkill == TEXT("sk_quick_shot");
+		const bool bMidpoint = Mode->bHewProbe ? Mob && Mob->Health < Mob->Maximum &&
+			(!bArcher || Mode->FrameShotUntil - FPlatformTime::Seconds() <= .95) :
 			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
 			? Mode->Confirmed.X > 14400 && FMath::Abs(Mode->Confirmed.Y + 8125.) < 150.
 			: Mode->Confirmed.Y > 6000;
@@ -208,6 +210,13 @@ void ABSOdycerHUD::DrawHUD()
 			bComplete && Mode->bBagOpen && Mode->BagProofUntil > 0.;
 		if (bFrame)
 		{
+			if (Captured == 1 && Mode->bHewProbe && Mob && bArcher)
+			{
+				const FVector Target = Project(Mode->Zone.CreatureViewPoint(Mode->HewTarget, Mob->Feet) + FVector(0., 0., 155.));
+				if (Target.Z > 0. && Target.X > Canvas->SizeX * .25 && Target.X < Canvas->SizeX * .75 &&
+					Target.Y > 85 * U && Target.Y < Canvas->SizeY - 112 * U)
+					UE_LOG(LogTemp, Display, TEXT("SkyClient target framed %.1f %.1f"), Target.X, Target.Y);
+			}
 			const FString File = FPaths::Combine(FPaths::ScreenShotDir(), FString::Printf(TEXT("Dawnglade-%d.png"), ++Captured));
 			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
 			UE_LOG(LogTemp, Display, TEXT("SkyClient frame %d requested at sequence %d"), Captured, Mode->Sequence);

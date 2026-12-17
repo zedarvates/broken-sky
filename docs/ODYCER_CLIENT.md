@@ -86,6 +86,18 @@ Press **1** to request the selected class's primary attack.
   within 30 m. Equip the Ashwood Bow and keep a clear path to the
   target. A hit can start pursuit well outside the 8 m awareness radius.
 
+An Archer reads the server inventory at admission even with the bag closed.
+In the current starting kit the Ashwood Bow is the only permitted ranger
+main hand. When UO reports that slot equipped the local view attaches the
+configured mesh to the left hand. Unequipping removes it. Other players'
+weapons are still outside the presence snapshot.
+
+A confirmed Quick Shot turns the local character toward the last reported
+target position and briefly frames the shot over the shoulder. Movement
+resumes the running animation. The camera returns to the travel view after
+the last shot. Movement keys keep their world directions throughout.
+The bow and animation have no collision or hit detection.
+
 Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
@@ -279,7 +291,10 @@ the positive client. The flag retains its original name for compatibility.
 It pauses within 2.1 m for a Knight or 21.5 m for an Archer and requests
 the admitted primary until Zig confirms defeat. After a ranged kill the
 probe resumes the route and requests pickup within 1.9 m of the recorded
-drop. Both routes continue to Maera. Check frame 2 for the
+drop. Both routes continue to Maera. Add `-BSOdycerBowProbe` alongside
+`-BSOdycerGearProbe` on the Archer to remove and re-equip the same bow
+after the badge test. Verify the empty main hand and the return of the
+original item ID in slot 13. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
@@ -316,5 +331,13 @@ After the server restart the gateway confirmed Quick Shot for the Archer
 and Hew for the Knight. Both positions and inventories matched exactly.
 Replaying the meal, trades and turn-in left the Archer at 70 XP and
 three silver. The test exercised automated input and gateway reconnect.
-The shared human model still lacks the equipped bow and the distant
-target can fall outside the fixed camera view.
+That run preceded the bow and camera changes. Its second frame showed
+the damage panel with the distant target outside the travel view.
+
+With the bow probe enabled, the next two-client test recorded six shot
+animations for six confirmed hits, one bow removal and two attachments
+at Gear_BowL with collision disabled. The second 1280 by 720 frame showed
+the drawn bow and the target marker at (706, 219) at a range of 19.5 m.
+Tall grass still obscured much of the creature. The same bow returned
+to slot 13. After restarting Zig, both inventories matched the final
+snapshots through fresh gateway sessions.

@@ -4,6 +4,9 @@
 #include "Animation/SkeletalMeshActor.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Core/BSGameSettings.h"
 #include "HAL/FileManager.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -92,6 +95,30 @@ bool FBSOdycerZone::Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTa
 
 // Presentation only. These actors have no controller, gameplay components,
 // collision or replicated transform. All peers use the pilot human body.
+// The local model only displays equipment confirmed by a native bag snapshot.
+void FBSOdycerZone::SetBowEquipped(bool bEquipped)
+{
+	bBowEquipped = bEquipped;
+	if (!bEquipped && Bow.IsValid())
+	{
+		Bow->DestroyComponent();
+		Bow.Reset();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient bow removed"));
+	}
+}
+
+void FBSOdycerZone::ShowShot(const FVector& Target)
+{
+	const FView* Local = Views.Find(FString());
+	if (!Local || !Local->Model.IsValid() || !Bow.IsValid() || !Shoot.IsValid()) return;
+	ASkeletalMeshActor* Model = Local->Model.Get();
+	const FVector Aim = Project(Target) - Model->GetActorLocation();
+	if (Aim.SizeSquared2D() > 1.) Model->SetActorRotation(FRotator(0., Aim.Rotation().Yaw - 90., 0.));
+	Model->GetSkeletalMeshComponent()->PlayAnimation(Shoot.Get(), false);
+	ShotEnd = Model->GetWorld()->GetTimeSeconds() + Shoot->GetPlayLength();
+	UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed bow shot"));
+}
+
 bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime)
 {
 	if (!Body.IsValid())
@@ -126,6 +153,25 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			Mesh->PlayAnimation(Idle.Get(), true);
 			UE_LOG(LogTemp, Display, TEXT("SkyClient human view local=%d collision=%d"), Id.IsEmpty(), Model->GetActorEnableCollision());
 		}
+		if (Id.IsEmpty() && bBowEquipped && !Bow.IsValid())
+		{
+			const FBSClassGear* Gear = UBSGameSettings::Get()->FindGear(TEXT("cl_archer"));
+			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
+			if (!Gear || !Mesh->DoesSocketExist(Gear->MainHand.DrawnSocket)) return false;
+			UStaticMesh* Asset = Cast<UStaticMesh>(Gear->MainHand.Mesh.TryLoad());
+			if (!Shoot.IsValid())
+				Shoot.Reset(LoadObject<UAnimSequence>(nullptr, TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
+			if (!Asset || !Shoot.IsValid()) return false;
+			UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Model);
+			Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Piece->SetCanEverAffectNavigation(false);
+			Piece->SetStaticMesh(Asset);
+			Piece->SetupAttachment(Mesh, Gear->MainHand.DrawnSocket);
+			Piece->RegisterComponent();
+			Bow = Piece;
+			UE_LOG(LogTemp, Display, TEXT("SkyClient bow %s socket=%s collision=%d"),
+				*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
+		}
 		const FVector Old = Model->GetActorLocation();
 		const FVector NextLocation = Id.IsEmpty() || FVector::DistSquared(Old, Goal) > 40000.
 			? Goal : FMath::VInterpTo(Old, Goal, DeltaTime, 12.f);
@@ -137,8 +183,11 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 		}
 		Model->SetActorLocation(NextLocation);
 		const bool bMoving = World->GetTimeSeconds() - View.LastMove < .16;
-		if (View.bWalking != bMoving)
+		if (Id.IsEmpty() && ShotEnd > World->GetTimeSeconds() && Delta.SizeSquared2D() <= 1.) return true;
+		const bool bEndShot = Id.IsEmpty() && ShotEnd > 0.;
+		if (bEndShot || View.bWalking != bMoving)
 		{
+			if (bEndShot) ShotEnd = 0.;
 			View.bWalking = bMoving;
 			Model->GetSkeletalMeshComponent()->PlayAnimation(bMoving ? Walk.Get() : Idle.Get(), true);
 		}
@@ -264,5 +313,9 @@ void FBSOdycerZone::ClearView()
 	Views.Reset();
 	Idle.Reset();
 	Walk.Reset();
+	Shoot.Reset();
+	Bow.Reset();
+	ShotEnd = 0.;
+	bBowEquipped = false;
 	Body.Reset();
 }
