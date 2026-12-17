@@ -121,9 +121,8 @@ a layout 4 server during a staged upgrade, set `BS_ODYCER_WEST_LAYOUT=4`
 on the gateway before starting it. The choice is fixed when entering the
 world. Remove the override after upgrading. There is no automatic retry
 with a different layout. Flat and welcome-only worlds keep layouts 1 and 2.
-Before switching an existing database to the curve, check for old cumulative
-XP at or above the current threshold in a disposable copy. Those rows need
-an explicit migration before layout 5 can represent them as in-level XP.
+For characters created before the curve, follow the
+[flat XP migration](#migrating-flat-xp) before enabling layout 5.
 
 The gateway returns `creatures` alongside `npcs` on entry and every input.
 An actor has a decimal string `actor`, `template` set to `bs_cr_driftstone`,
@@ -335,6 +334,33 @@ The current kits have no kill XP bonus. Equipment modifiers, shared
 party awards and class trainer unlocks remain outside this integration.
 The badge's quest bonus is relevant to future quests. It cannot be worn
 before it is earned in the welcome quest.
+
+#### Migrating flat XP
+
+The pre-curve West Field profile stored lifetime XP at level 1. With the
+curve enabled, layout 5 requires XP **below** the next threshold. Changing
+the gateway layout alone cannot convert a save.
+
+1. Rehearse on an isolated copy with its matching checkpoint store. Keep an
+   untouched backup. Confirm that the source used flat XP, level 1 and
+   100 maximum HP. Stop if profiles have different origins or custom HP.
+2. Install a dedicated Zig build supporting `UO_BROKEN_SKY_CONVERT_FLAT_XP`
+   and export the West Field index with `progression`. Set that variable
+   to `1` on the GameServer only. Omitted or `0` leaves conversion off.
+3. Enter each affected hero through the normal gateway. Conversion runs
+   on the first accepted movement input, including the stationary entry
+   sample. It uses the mounted character's guarded checkpoint before
+   publishing the new stats. It never grants items, silver or quest credit.
+   Living heroes refill on promotion. Zero HP stays zero during conversion.
+4. Compare the journal, inventory IDs, position and vitals after restarting.
+   For example, 100 flat XP becomes level 2 with 0/150 XP and 120 maximum HP.
+   A second entry must produce no additional conversion. Heroes below the
+   first threshold and heroes already above level 1 are skipped.
+
+This is a per-character migration. Offline heroes remain unchanged until
+they enter. Audit remaining profiles before removing the flag and restarting.
+Do not use it to reinterpret existing higher-level XP or to change curves.
+A rollback requires the matching pre-upgrade data and server configuration.
 
 #### Integration prompt for party experience
 
