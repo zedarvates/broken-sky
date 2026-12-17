@@ -111,7 +111,7 @@ void ABSOdycerHUD::DrawHUD()
 	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
 	if (bReady && Mob)
 	{
-		const FVector Point = Project(Mode->Zone.Project(Mob->Feet) + FVector(0., 0., 155.));
+		const FVector Point = Project(Mode->Zone.CreatureViewPoint(Mode->HewTarget, Mob->Feet) + FVector(0., 0., 155.));
 		if (Point.Z > 0. && Point.X > 12 * U && Point.X < Canvas->SizeX - 12 * U &&
 			Point.Y > 12 * U && Point.Y < Canvas->SizeY - 112 * U)
 		{

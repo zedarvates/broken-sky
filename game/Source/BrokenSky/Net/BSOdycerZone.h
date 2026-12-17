@@ -20,6 +20,7 @@ struct FBSOdycerZone
 		uint16 Level = 0;
 	};
 	bool SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot);
+	FVector CreatureViewPoint(const FString& Id, const FVector& Feet) const;
 	const TMap<FString, FCreature>& GetCreatures() const { return Creatures; }
 	void ClearView();
 	double PreviewStart = 0.;

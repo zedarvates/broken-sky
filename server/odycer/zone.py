@@ -82,7 +82,34 @@ def _segment(doc, start, tx, tz, radius):
     raise ValueError("No supported walking route to target")
 
 
-def audit(path, directions=None, *, west_field=False):
+def market_route(doc, route, vendor_cm):
+    """Continue from the quest stop to the customer side of Alder's counter."""
+    ox, oz = doc["anchors"][0]
+    vx, vz = vendor_cm
+    if not all(type(v) in (float, int) and math.isfinite(v) for v in vendor_cm):
+        raise ValueError("Invalid vendor position")
+    col = math.floor((vx - ox) / 50 + .5)
+    row = math.floor((vz - oz) / 50 + .5)
+    left, top = doc["low"]
+    w, h = doc["width"], doc["height"]
+    if not (left <= col < left+w and top <= row and row+3 < top+h):
+        raise ValueError("Market outside grid")
+    counter = (row-top)*w + col-left
+    if not all(doc["edges"][counter+i*w] & 2 for i in (1, 2, 3)):
+        raise ValueError("Blocked market counter")
+    x, _, z = route[-1]
+    start = (round(2*z)-top)*w + round(2*x)-left
+    cells = _segment(doc, start, col*50, (row+3)*50, 0)
+    if len(cells) < 2:
+        raise ValueError("Missing market leg")
+    base = doc["floors"][-top*w-left]
+    return route + [((left+i%w)/2, (doc["floors"][i]-base)/100, (top+i//w)/2)
+                    for i in cells[1:]]
+
+
+def audit(path, directions=None, *, west_field=False, shop=False):
+    if shop and not west_field:
+        raise ValueError("The shop route requires West Field")
     if path.stat().st_size > 4_000_000:
         raise ValueError("Oversized zone")
     doc = json.loads(path.read_bytes())
@@ -96,9 +123,14 @@ def audit(path, directions=None, *, west_field=False):
         via, = [s["cm"] for s in catalog["creatures"]["cr_driftstone"]["spawns"]
                 if s["place"] == "pl_west_field"]
     route = validate(doc, anchors, digest, via=via)
+    quest_stop = len(route)-1
+    if shop:
+        route = market_route(doc, route, spots["npc_alder"]["cm"])
     if directions is not None:
         axes = {(.5, 0): "E", (-.5, 0): "W", (0, .5): "S", (0, -.5): "N"}
         steps = "".join(axes[(b[0]-a[0], b[2]-a[2])] for a, b in zip(route, route[1:]))
+        if shop:
+            steps = steps[:quest_stop] + "|" + steps[quest_stop:]
         if not 0 < len(steps) <= 4096:
             raise ValueError("Route exceeds the Unreal probe limit")
         with directions.open("x", encoding="ascii") as output:
@@ -112,5 +144,8 @@ if __name__ == "__main__":
     parser.add_argument("grid", type=Path)
     parser.add_argument("--directions", type=Path, help="Write cardinal inputs for the Unreal probe")
     parser.add_argument("--west-field", action="store_true", help="Visit the Driftstone camp en route to Maera")
+    parser.add_argument("--shop", action="store_true", help="Continue from Maera to Alder after turn-in")
     args = parser.parse_args()
-    print(json.dumps(audit(args.grid, args.directions, west_field=args.west_field)))
+    if args.shop and not args.west_field:
+        parser.error("--shop requires --west-field")
+    print(json.dumps(audit(args.grid, args.directions, west_field=args.west_field, shop=args.shop)))

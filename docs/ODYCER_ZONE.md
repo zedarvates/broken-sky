@@ -53,6 +53,18 @@ Zig checks movement against the grid at runtime. To include three
 Driftstones, install the [West Field population](ODYCER_CATALOG.md#west-field-population).
 The grid also works without that optional catalogue.
 
+For the [market probe](ODYCER_CLIENT.md#automated-development-probe),
+use a fresh output path and add `--shop` to the route generator.
+
+~~~powershell
+$steps = Join-Path $env:TEMP ("market-" + [guid]::NewGuid() + ".txt")
+python -B -m server.odycer.zone $env:BS_ZONE_OUT --west-field --shop --directions $steps
+~~~
+
+The market route inserts a single `|` at Maera and adds 68 crossings
+to the open side of Alder's counter. This marker pauses scripted input
+for turn-in and healing. Only the movement directions go to Zig.
+
 ## Enable the grid on an isolated Zig GameServer
 
 Use a compatible server build that supports UO_BROKEN_SKY_ZONE_SHA256.

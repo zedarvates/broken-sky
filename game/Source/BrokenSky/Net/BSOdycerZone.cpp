@@ -147,7 +147,25 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 	if (!Place(FString(), Display)) return false;
 	for (const auto& Pair : Peers)
 		if (!Place(Pair.Key, Pair.Value)) return false;
+	// Only smooth the model. Selection and attack range still use the snapshot.
+	for (const auto& Pair : Creatures)
+	{
+		const auto* View = CreatureModels.Find(Pair.Key);
+		if (!View || !View->IsValid()) continue;
+		const FVector Goal = Project(Pair.Value.Feet);
+		const FVector Old = View->Get()->GetActorLocation();
+		if (Old.Equals(Goal, .01)) continue;
+		const FVector Location = FVector::DistSquared(Old, Goal) > 10000.
+			? Goal : FMath::VInterpTo(Old, Goal, DeltaTime, 18.f);
+		View->Get()->SetActorLocation(Location);
+	}
 	return true;
+}
+
+FVector FBSOdycerZone::CreatureViewPoint(const FString& Id, const FVector& Feet) const
+{
+	const auto* View = CreatureModels.Find(Id);
+	return View && View->IsValid() ? View->Get()->GetActorLocation() : Project(Feet);
 }
 
 // The quest snapshot and the optional stall response supply these views.
@@ -210,11 +228,7 @@ bool FBSOdycerZone::SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snap
 	{
 		const FVector Point = Project(Pair.Value.Feet);
 		auto& View = CreatureModels.FindOrAdd(Pair.Key);
-		if (View.IsValid())
-		{
-			if (!View->GetActorLocation().Equals(Point)) View->SetActorLocation(Point);
-			continue;
-		}
+		if (View.IsValid()) continue;
 		// A plain mesh has no local combat, AI, movement or respawn logic.
 		ASkeletalMeshActor* Actor = World->SpawnActor<ASkeletalMeshActor>(Point, FRotator::ZeroRotator);
 		if (!Actor) return false;

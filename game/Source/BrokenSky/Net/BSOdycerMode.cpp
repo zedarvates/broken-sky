@@ -241,6 +241,7 @@ void ABSOdycerMode::RequestShop()
 		Request->SetStringField(TEXT("vendor"), Vendor.Actor);
 		Request->SetStringField(TEXT("operation"), ShopOperation);
 		Request->SetStringField(ShopAction == TEXT("buy") ? TEXT("offer") : TEXT("item"), ShopSelector);
+		GearResult.Reset();
 		ShopResult = TEXT("Waiting for server...");
 	}
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/shop"), Request,
@@ -315,6 +316,8 @@ void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
 void ABSOdycerMode::RequestFood()
 {
 	bGearPending = bPending = true;
+	ShopResult.Reset();
+	BagFeedbackUntil = 0.;
 	GearResult = TEXT("Waiting for server...");
 	FoodOperation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
 	auto Request = MakeShared<FJsonObject>();
@@ -337,6 +340,7 @@ void ABSOdycerMode::ReceiveFood(const FBSNetAnswer& Reply)
 	FoodIntent.Reset();
 	FoodOperation.Reset();
 	bGearPending = false;
+	BagFeedbackUntil = FPlatformTime::Seconds() + 3.;
 	const FString Result = Reply.Text(TEXT("result"));
 	if (Result == TEXT("ok")) GearResult = TEXT("Meal started");
 	else if (Result == TEXT("full")) GearResult = TEXT("Health is full");
@@ -358,6 +362,8 @@ void ABSOdycerMode::ReceiveFood(const FBSNetAnswer& Reply)
 void ABSOdycerMode::RequestGear()
 {
 	bGearPending = bPending = true;
+	ShopResult.Reset();
+	BagFeedbackUntil = 0.;
 	GearResult = TEXT("Waiting for server...");
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
@@ -377,6 +383,7 @@ void ABSOdycerMode::ReceiveGear(const FBSNetAnswer& Reply)
 	if (bDone) return;
 	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != GearSequence) return Fail();
 	bGearPending = false;
+	BagFeedbackUntil = FPlatformTime::Seconds() + 3.;
 	const FString Result = Reply.Text(TEXT("result"));
 	if (Result == TEXT("ok")) GearResult = bRemoveGear ? TEXT("Unequipped") : TEXT("Equipped");
 	else if (Result == TEXT("changed")) GearResult = TEXT("Slot changed");
@@ -662,6 +669,11 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
+	if (BagFeedbackUntil > 0. && Now >= BagFeedbackUntil)
+	{
+		GearResult.Reset();
+		BagFeedbackUntil = 0.;
+	}
 	if (BagProofUntil > 0. && Now >= BagProofUntil) return Finish();
 	if (!TestDirection && Zone.bLoaded)
 	{
@@ -777,7 +789,13 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 			else if (!bPending && bSawPeer && bActive && Zone.bLoaded)
 			{
-				if (!bStopForHew && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
+				if (bHewComplete && WatchReturnUntil == 0. && Confirmed.X < 10000. &&
+					FParse::Param(FCommandLine::Get(), TEXT("BSOdycerChaseProbe")))
+				{
+					WatchReturnUntil = Now + 12.;
+					UE_LOG(LogTemp, Display, TEXT("SkyClient observing return"));
+				}
+				if (!bStopForHew && Now >= WatchReturnUntil && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
 			}
 			else if (!bPending && !bHold && bSawPeer && (bOffered || bActive))
 			{

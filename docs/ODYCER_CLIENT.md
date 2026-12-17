@@ -60,8 +60,11 @@ movement layout 4 to receive both the creature list and player health.
 Leave one character at Hegga and walk the other to the field. Three
 Driftstones should appear near the camp and disappear as the visitor
 leaves their 64 m visibility radius. The character at Hegga should see
-none. The client animates each server instance with the game's idle clip.
-These models have collision disabled and never run local AI.
+none. The client plays the idle clip and smooths small position changes
+between server snapshots. Corrections over one metre snap to the new
+point. The gold target marker follows the displayed mesh. Selection and
+range checks use the latest confirmed position. These models have
+collision disabled and never run local AI.
 
 ### Fight a Driftstone
 
@@ -218,12 +221,20 @@ for server-confirmed full health before the final screenshot. Check
 After restart, verify one loaf, the equipped badge and full health.
 
 To extend that route to the market, add `-BSOdycerShopProbe` to the
-positive client. Append a literal `|` and the movement steps from the
-quest endpoint to the open side of Alder's stall to the route file.
-Use grid cell (330, -47) relative to Hegga, in 50 cm steps. The separator
+positive client. Generate the [market route](ODYCER_ZONE.md) with
+`--west-field --shop`. It ends at grid cell (330, -47) relative to
+Hegga, in 50 cm steps. The separator
 pauses the route for turn-in, equipment and healing. Check the client
 log for `SkyClient shop` decisions in order (browse, buy, sell, buy).
-Frame 4 now shows the market after the final purchase.
+Frame 4 now shows the market after the final purchase. Check that the
+earlier meal message has cleared from the bag.
+
+With the extended West Field route and Hew probe, also add
+`-BSOdycerChaseProbe` to the positive client. After defeating one
+Driftstone and leaving the camp, the Knight pauses for twelve seconds
+to keep the other two creatures in view until they reach home. Look for
+`SkyClient observing return`. Compare each surviving actor's position
+against its own starting point, the 30 m leash and the exported floor.
 
 An isolated harness may pass `BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO`
 directly to each game process. Supply a fresh handle from `/uo/login`

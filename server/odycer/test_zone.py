@@ -1,6 +1,12 @@
+import hashlib
+import json
+from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
-from .zone import MAP, validate
+from . import zone
+from .zone import MAP, market_route, validate
 
 
 class ZoneTests(unittest.TestCase):
@@ -21,6 +27,52 @@ class ZoneTests(unittest.TestCase):
         self.grid["edges"][1] = 0
         with self.assertRaisesRegex(ValueError, "No supported"):
             self.route()
+
+    def test_market_uses_south_approach_and_original_floor(self):
+        doc = dict(self.grid, height=4, floors=self.grid["floors"][:7]+[1000]*21,
+                   edges=self.grid["edges"][:7]+[2]*21)
+        route = self.route()
+        self.assertEqual(market_route(doc, route, self.anchors[1])[-3:],
+                         [(3, .8, .5), (3, .8, 1), (3, .8, 1.5)])
+        doc["edges"][13] = 0
+        with self.assertRaisesRegex(ValueError, "Blocked market"):
+            market_route(doc, route, self.anchors[1])
+
+    def test_market_probe_export_pauses_only_at_turn_in(self):
+        x, z = self.anchors[0]
+        # A six-metre path along the first row and a three-edge market aisle.
+        width = 13
+        doc = dict(self.grid, width=width, height=4, anchors=[[x, z], [x+600, z]],
+                   sha256=hashlib.sha256(b"map").hexdigest(),
+                   floors=[920]*width + ([None]*12+[920])*3,
+                   edges=[0]+[1]*12 + ([0]*12+[2])*3)
+        catalog = dict(npc_spots=dict(npc_hegga=dict(cm=[x, z]), npc_maera=dict(cm=[x+600, z]),
+                                       npc_alder=dict(cm=[x+600, z])),
+                       creatures=dict(cr_driftstone=dict(spawns=[
+                           dict(place="pl_west_field", cm=[x+250, z])])))
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            (root/"Maps").mkdir()
+            (root/"Maps/L_Zone.umap").write_bytes(b"map")
+            grid = root/"grid.json"
+            grid.write_text(json.dumps(doc))
+            steps = root/"market.txt"
+            with patch.object(zone, "DATA", root/"Data"), patch.object(zone, "read_catalog", return_value=catalog):
+                with self.assertRaises(ValueError):
+                    zone.audit(grid, steps, shop=True)
+                result = zone.audit(grid, steps, west_field=True, shop=True)
+                self.assertEqual(steps.read_text(), "EEEEEEEE|EEEESSS")
+                self.assertEqual(result["steps"], 15)
+                with self.assertRaises(FileExistsError):
+                    zone.audit(grid, steps, west_field=True)
+                plain = root/"ordinary.txt"
+                zone.audit(grid, plain, west_field=True)
+                self.assertEqual(plain.read_text(), "EEEEEEEE")
+
+    def test_invalid_market_point(self):
+        for point in (self.anchors[1], [float("nan"), 0], [1, 1]):
+            with self.assertRaises(ValueError):
+                market_route(self.grid, self.route(), point)
 
     def test_detour_preserves_origin_height_and_return_path(self):
         route = validate(self.grid, self.anchors, "a"*64, via=[-152825, 56750])
