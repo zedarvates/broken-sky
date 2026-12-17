@@ -8,7 +8,7 @@ from .world import WEST_FIELD, World
 from .quest import interact
 from .inventory import consume, equipment, inventory
 from .kits import CLASSES
-from .combat import hew, loot, quick_shot
+from .combat import ATTACKS, PRIMARY, loot
 from .shop import shop
 
 
@@ -62,11 +62,11 @@ class Link:
             return reply
         if path == "/attack":
             seq = body.get("sequence")
-            if (type(seq) is not int or seq <= self.attack_id or body.get("skill") not in ("sk_hew", "sk_quick_shot")
+            skill = body.get("skill")
+            if (type(seq) is not int or seq <= self.attack_id or not isinstance(skill, str) or skill not in ATTACKS
                     or set(body) - {"ask", "session", "sequence", "skill", "target"}):
                 raise ValueError
-            strike = quick_shot if body["skill"] == "sk_quick_shot" else hew
-            reply = strike(world, seq, body.get("target"))
+            reply = ATTACKS[skill](world, seq, body.get("target"))
             self.attack_id = seq
             return reply
         if path == "/equipment":
@@ -124,7 +124,8 @@ class Link:
                 entry = dict(self.snapshot(), zone=world.zone)
                 if world.zone == WEST_FIELD:
                     # UI hint only. Zig still checks class, kit and cooldown on every intent.
-                    entry["primary"] = {"ranger": "sk_quick_shot", "warrior": "sk_hew"}.get(world.hero_class, "")
+                    primary = PRIMARY.get(world.hero_class)
+                    entry["primary"] = primary[0] if primary else ""
                 return entry
             world.enter(int(uid))
             return self.snapshot()

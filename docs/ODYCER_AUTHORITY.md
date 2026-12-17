@@ -15,7 +15,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
-| Combat | Knight Hew and Archer Quick Shot (gateway), server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
+| Combat | Knight Hew, Archer Quick Shot and Mender Dawn Spark, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -193,6 +193,30 @@ walkable edges on the exported layer. It cannot resolve shots above
 low cover. Test a blocked edge, the wrong class, a removed bow, a shot
 beyond 30 m and an immediate repeat. Verify that neither client sees
 extra damage and only the killer receives the 15 XP.
+
+### Mender Dawn Spark
+
+Upgrade the private Zig handler, regenerate the West Field creature index
+and update the gateway and Unreal client together. The new index includes
+`sk_dawn_spark`. Older strict index readers can reject this field.
+
+On the Mender's connection, send `"skill":"sk_dawn_spark"` in the same
+`/uo/attack` intent. Opcode 40 action 4 shares the attack sequence with
+Hew and Quick Shot. Zig requires a living healer with an equipped,
+durable Curlwood Crook and a visible enemy within 25 m. The profile
+exports level, 3D range, damage and cooldown from the game catalogue.
+Zig maps the authored light damage to the native holy damage type.
+The spell rolls 8–10 before mitigation and uses a one-second global
+cooldown. The server resolves it immediately. The client plays a cast
+and an impact effect after confirmation. The projectile travel visual
+and allied healing remain pending.
+
+For a negative test, stand between 25 and 30 m from a Driftstone.
+Dawn Spark should return `out_of_range`. Trying Quick Shot on that
+Mender should return `unavailable`. At closer range verify the same
+refusal after removing the crook, then re-equip it. A blocked segment
+should return `obstructed` and an immediate second cast after a hit
+should return `cooldown`. Observe the same HP from another session.
 
 ### Timed replacement
 

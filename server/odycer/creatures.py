@@ -33,6 +33,10 @@ def quick_shot(catalog, classes_path=DATA / "classes.json"):
     return _primary(catalog, classes_path, "cl_archer", "sk_quick_shot", "piercing", 3000)
 
 
+def dawn_spark(catalog, classes_path=DATA / "classes.json"):
+    return _primary(catalog, classes_path, "cl_mender", "sk_dawn_spark", "light", 2500)
+
+
 def _primary(catalog, classes_path, hero, key, kind, limit):
     skill, = [s for s in catalog["classes"][hero]["skills"] if s["id"] == key]
     if (integer(skill["slot"], 1) != 1 or skill["target"] != "enemy" or number(skill["cast_time_s"]) != 0
@@ -147,5 +151,6 @@ def monster_templates(catalog):
                 stand_percent=80, return_heal_percent_s=50)
             docs[f"templates/monsters/{uid}.json"]["loot_table"] = driftstone_loot(catalog, row["drops"], docs)
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog),
-                                             sk_quick_shot=quick_shot(catalog))
+                                             sk_quick_shot=quick_shot(catalog),
+                                             sk_dawn_spark=dawn_spark(catalog))
     return docs

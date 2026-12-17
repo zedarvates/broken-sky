@@ -6,6 +6,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Core/BSGameSettings.h"
 #include "HAL/FileManager.h"
 #include "Engine/GameInstance.h"
@@ -96,27 +98,39 @@ bool FBSOdycerZone::Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTa
 // Presentation only. These actors have no controller, gameplay components,
 // collision or replicated transform. All peers use the pilot human body.
 // The local model only displays equipment confirmed by a native bag snapshot.
-void FBSOdycerZone::SetBowEquipped(bool bEquipped)
+void FBSOdycerZone::SetRangedWeapon(FName ClassId)
 {
-	bBowEquipped = bEquipped;
-	if (!bEquipped && Bow.IsValid())
+	if (ClassId == WeaponClass) return;
+	if (Weapon.IsValid())
 	{
-		Bow->DestroyComponent();
-		Bow.Reset();
-		UE_LOG(LogTemp, Display, TEXT("SkyClient bow removed"));
+		Weapon->DestroyComponent();
+		Weapon.Reset();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
 	}
+	RangedClip.Reset();
+	WeaponClass = ClassId;
 }
 
 void FBSOdycerZone::ShowShot(const FVector& Target)
 {
 	const FView* Local = Views.Find(FString());
-	if (!Local || !Local->Model.IsValid() || !Bow.IsValid() || !Shoot.IsValid()) return;
+	if (!Local || !Local->Model.IsValid() || !Weapon.IsValid() || !RangedClip.IsValid()) return;
 	ASkeletalMeshActor* Model = Local->Model.Get();
 	const FVector Aim = Project(Target) - Model->GetActorLocation();
 	if (Aim.SizeSquared2D() > 1.) Model->SetActorRotation(FRotator(0., Aim.Rotation().Yaw - 90., 0.));
-	Model->GetSkeletalMeshComponent()->PlayAnimation(Shoot.Get(), false);
-	ShotEnd = Model->GetWorld()->GetTimeSeconds() + Shoot->GetPlayLength();
-	UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed bow shot"));
+	Model->GetSkeletalMeshComponent()->PlayAnimation(RangedClip.Get(), false);
+	ShotEnd = Model->GetWorld()->GetTimeSeconds() + RangedClip->GetPlayLength();
+	if (WeaponClass == TEXT("cl_mender"))
+	{
+		if (UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr,
+			TEXT("/Game/BrokenSky/VFX/Skills/Mender/NS_DawnSpark_Impact.NS_DawnSpark_Impact")))
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(Model->GetWorld(), Impact,
+				Project(Target) + FVector(0., 0., 95.), Aim.Rotation());
+		}
+		UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed crook cast"));
+	}
+	else UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed bow shot"));
 }
 
 bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap<FString, FVector>& Peers, float DeltaTime)
@@ -153,23 +167,26 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			Mesh->PlayAnimation(Idle.Get(), true);
 			UE_LOG(LogTemp, Display, TEXT("SkyClient human view local=%d collision=%d"), Id.IsEmpty(), Model->GetActorEnableCollision());
 		}
-		if (Id.IsEmpty() && bBowEquipped && !Bow.IsValid())
+		if (Id.IsEmpty() && !WeaponClass.IsNone() && !Weapon.IsValid())
 		{
-			const FBSClassGear* Gear = UBSGameSettings::Get()->FindGear(TEXT("cl_archer"));
+			const FBSClassGear* Gear = UBSGameSettings::Get()->FindGear(WeaponClass);
 			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
 			if (!Gear || !Mesh->DoesSocketExist(Gear->MainHand.DrawnSocket)) return false;
 			UStaticMesh* Asset = Cast<UStaticMesh>(Gear->MainHand.Mesh.TryLoad());
-			if (!Shoot.IsValid())
-				Shoot.Reset(LoadObject<UAnimSequence>(nullptr, TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
-			if (!Asset || !Shoot.IsValid()) return false;
+			const bool bMender = WeaponClass == TEXT("cl_mender");
+			if (!RangedClip.IsValid())
+				RangedClip.Reset(LoadObject<UAnimSequence>(nullptr, bMender
+					? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
+					: TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
+			if (!Asset || !RangedClip.IsValid()) return false;
 			UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Model);
 			Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Piece->SetCanEverAffectNavigation(false);
 			Piece->SetStaticMesh(Asset);
 			Piece->SetupAttachment(Mesh, Gear->MainHand.DrawnSocket);
 			Piece->RegisterComponent();
-			Bow = Piece;
-			UE_LOG(LogTemp, Display, TEXT("SkyClient bow %s socket=%s collision=%d"),
+			Weapon = Piece;
+			UE_LOG(LogTemp, Display, TEXT("SkyClient %s %s socket=%s collision=%d"), bMender ? TEXT("crook") : TEXT("bow"),
 				*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
 		}
 		const FVector Old = Model->GetActorLocation();
@@ -313,9 +330,9 @@ void FBSOdycerZone::ClearView()
 	Views.Reset();
 	Idle.Reset();
 	Walk.Reset();
-	Shoot.Reset();
-	Bow.Reset();
+	RangedClip.Reset();
+	Weapon.Reset();
 	ShotEnd = 0.;
-	bBowEquipped = false;
+	WeaponClass = NAME_None;
 	Body.Reset();
 }

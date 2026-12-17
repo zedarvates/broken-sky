@@ -22,7 +22,7 @@ struct FBSOdycerZone
 	bool SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot);
 	FVector CreatureViewPoint(const FString& Id, const FVector& Feet) const;
 	const TMap<FString, FCreature>& GetCreatures() const { return Creatures; }
-	void SetBowEquipped(bool bEquipped);
+	void SetRangedWeapon(FName ClassId);
 	void ShowShot(const FVector& Target);
 	void ClearView();
 	double PreviewStart = 0.;
@@ -42,9 +42,9 @@ private:
 	TStrongObjectPtr<class UAnimSequence> StoneIdle;
 	TWeakObjectPtr<class ASkeletalMeshActor> Contacts[3];
 	FString ContactIds[3];
-	TStrongObjectPtr<class UAnimSequence> Idle, Walk, Shoot;
-	TWeakObjectPtr<class UStaticMeshComponent> Bow;
-	bool bBowEquipped = false;
+	TStrongObjectPtr<class UAnimSequence> Idle, Walk, RangedClip;
+	TWeakObjectPtr<class UStaticMeshComponent> Weapon;
+	FName WeaponClass = NAME_None;
 	double ShotEnd = 0.;
 	TStrongObjectPtr<class USkeletalMesh> Body;
 	TArray<FIntPoint> Route;

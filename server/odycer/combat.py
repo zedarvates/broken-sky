@@ -40,6 +40,18 @@ def quick_shot(world, sequence, target):
     return _strike(world, sequence, target, 3)
 
 
+def dawn_spark(world, sequence, target):
+    return _strike(world, sequence, target, 4)
+
+
+PRIMARY = {
+    "warrior": ("sk_hew", hew),
+    "ranger": ("sk_quick_shot", quick_shot),
+    "healer": ("sk_dawn_spark", dawn_spark),
+}
+ATTACKS = dict(PRIMARY.values())
+
+
 def _strike(world, sequence, target, action):
     request = request_packet(world, sequence, target, action)
     world.send(40, request)

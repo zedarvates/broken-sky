@@ -3,7 +3,7 @@ from unittest.mock import Mock
 
 from .catalog import read_catalog
 from .combat import REPLY, REQUEST, hew
-from .creatures import knight_hew, quick_shot
+from .creatures import dawn_spark, knight_hew, monster_templates, quick_shot
 from .gateway import Link
 from .world import ProtocolError, WEST_FIELD
 
@@ -21,6 +21,34 @@ class CombatTests(unittest.TestCase):
         source["classes"]["cl_knight"]["skills"][0]["power"]["damage"] = [12, 9]
         with self.assertRaises(ValueError):
             knight_hew(source)
+
+    def test_dawn_spark_template(self):
+        catalog = read_catalog()
+        index = monster_templates(catalog)["broken_sky_creatures.json"]
+        self.assertEqual(index["sk_dawn_spark"], dict(damage=[8, 10], range_cm=2500,
+                                                     cooldown_ms=1000, min_level=1))
+        skill = catalog["classes"]["cl_mender"]["skills"][0]
+        for field, value in (("range_cm", 2501), ("damage_kind", "piercing"), ("cast_time_s", 1),
+                             ("target", "ally"), ("power", {"damage": [8, 10], "heal": [8, 10]})):
+            old = skill[field]
+            skill[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                dawn_spark(catalog)
+            skill[field] = old
+
+    def test_dawn_spark_sequence_and_echo(self):
+        intent = dict(self.intent, skill="sk_dawn_spark")
+        for extra in (dict(heal=10), dict(damage_kind="holy"), dict(range_cm=10000)):
+            with self.assertRaises(ValueError):
+                self.link.dispatch("/attack", {**intent, **extra})
+        self.world.receive.return_value = REPLY.pack(4, 7, 1, 9, 0, 10, 40, 0)
+        self.assertEqual(self.link.dispatch("/attack", intent)["hp"], 40)
+        self.world.send.assert_called_once_with(40, REQUEST.pack(4, 7, 1, 9))
+        with self.assertRaises(ValueError):
+            self.link.dispatch("/attack", dict(self.intent, skill="sk_quick_shot"))
+        self.world.receive.return_value = REPLY.pack(3, 7, 2, 9, 0, 10, 30, 0)
+        with self.assertRaises(ProtocolError):
+            self.link.dispatch("/attack", dict(intent, sequence=2))
 
     def test_quick_shot_profile(self):
         source = read_catalog()

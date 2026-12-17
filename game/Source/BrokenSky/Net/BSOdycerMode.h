@@ -56,6 +56,8 @@ private:
 	TMap<FString, FVector> LootPoints;
 	int32 LootSequence = 0;
 	bool bPickup = false;
+	bool IsRangedPrimary() const { return PrimarySkill == TEXT("sk_quick_shot") || PrimarySkill == TEXT("sk_dawn_spark"); }
+	const TCHAR* PrimaryName() const;
 	void RequestHew();
 	void ReceiveHew(const FBSNetAnswer& Reply);
 	void SelectCreature(bool bCycle);

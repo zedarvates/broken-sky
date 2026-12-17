@@ -69,7 +69,7 @@ collision disabled and never run local AI.
 ### Fight a Driftstone
 
 Use a matching Zig build, gateway, fresh creature export and starting
-kits. Add `--class cl_knight` or `--class cl_archer` to the West Field
+kits. Add `--class cl_knight`, `--class cl_archer` or `--class cl_mender` to the West Field
 launch command above when creating a hero. On admission, the gateway
 reads the selected character's class from UO and returns a `primary`
 hint for the HUD. If no skill is available the HUD only offers targeting.
@@ -85,23 +85,26 @@ Press **1** to request the selected class's primary attack.
 - Archers use [Quick Shot](ODYCER_AUTHORITY.md#archer-quick-shot)
   within 30 m. Equip the Ashwood Bow and keep a clear path to the
   target. A hit can start pursuit well outside the 8 m awareness radius.
+- Menders use [Dawn Spark](ODYCER_AUTHORITY.md#mender-dawn-spark)
+  within 25 m. Equip the Curlwood Crook and select a hostile creature.
+  This is the starting damage spell. Healing allies is still pending.
 
-An Archer reads the server inventory at admission even with the bag closed.
-In the current starting kit the Ashwood Bow is the only permitted ranger
-main hand. When UO reports that slot equipped the local view attaches the
-configured mesh to the left hand. Unequipping removes it. Other players'
-weapons are still outside the presence snapshot.
+The Archer and Mender read the server inventory at admission even with
+the bag closed. The current starting kits allow one main hand per class.
+When UO reports it equipped the local view attaches the bow to the left
+hand or the crook to the right hand. Unequipping removes it. Other
+players' weapons are still outside the presence snapshot.
 
-A confirmed Quick Shot turns the local character toward the last reported
+A confirmed ranged attack turns the local character toward the last reported
 target position and briefly frames the shot over the shoulder. Movement
 resumes the running animation. The camera returns to the travel view after
 the last shot. Movement keys keep their world directions throughout.
-The bow and animation have no collision or hit detection.
+The weapon model and animation have no collision or hit detection.
 
 Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on a fresh Knight or Archer. The creatures
+one victory and the welcome quest on a fresh Knight, Archer or Mender. The creatures
 can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
@@ -288,13 +291,14 @@ against the inventory after restarting the private server.
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
 the positive client. The flag retains its original name for compatibility.
-It pauses within 2.1 m for a Knight or 21.5 m for an Archer and requests
+It pauses within 2.1 m for a Knight or 21.5 m for an Archer or Mender and requests
 the admitted primary until Zig confirms defeat. After a ranged kill the
 probe resumes the route and requests pickup within 1.9 m of the recorded
 drop. Both routes continue to Maera. Add `-BSOdycerBowProbe` alongside
 `-BSOdycerGearProbe` on the Archer to remove and re-equip the same bow
 after the badge test. Verify the empty main hand and the return of the
-original item ID in slot 13. Check frame 2 for the
+original item ID in slot 13. For a Mender use `-BSOdycerCrookProbe`
+instead of `-BSOdycerBowProbe` to check the crook in the same slot. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
@@ -341,3 +345,12 @@ the drawn bow and the target marker at (706, 219) at a range of 19.5 m.
 Tall grass still obscured much of the creature. The same bow returned
 to slot 13. After restarting Zig, both inventories matched the final
 snapshots through fresh gateway sessions.
+
+A Mender and a Knight then completed the automated two-client check.
+The Mender opened at 21.45 m, defeated a Driftstone in six casts and
+collected both guaranteed test drops at 1.78 m. The second frame showed
+the crook, cast pose and marker. Grass obscured the impact. After
+turn-in, the Mender removed and re-equipped the same crook, recovered
+from 76 to 100 HP by eating and traded at Alder's stall. Fresh gateway
+sessions after restart confirmed both primary skills and exact bags.
+The Mender retained 70 XP and three silver after replay checks.
