@@ -1,0 +1,13 @@
+# The second client arrives from the other side. The first client moves both heroes away.
+2.0 EnableCheats
+3.0 BSNetWatch 0
+26.0 BSLook 180 -12
+29.0 BSWhere
+30.0 shot caldera_b_stone
+33.0 BSUIKeyDown F8
+33.3 BSUIKeyUp F8
+41.0 shot caldera_b_scores
+59.0 shot caldera_b_role
+75.0 shot caldera_b_revision
+82.0 shot caldera_b_closed
+93.0 quit

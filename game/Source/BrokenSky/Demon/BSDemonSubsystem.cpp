@@ -17,6 +17,7 @@
 #include "BSItemSubsystem.h"
 #include "BSLoadingSubsystem.h"
 #include "BSNet.h"
+#include "BSNetRealm.h"
 #include "BSNetRequests.h"
 #include "BSNetSpots.h"
 #include "BSNetTools.h"
@@ -28,6 +29,8 @@
 #include "BrokenSky.h"
 #include "Components/CapsuleComponent.h"
 #include "Dom/JsonObject.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/App.h"
@@ -142,6 +145,11 @@ void UBSDemonSubsystem::Deinitialize()
 		}
 	}
 	bDiedHooked = false;
+	if (LookAssetsHandle.IsValid())
+	{
+		LookAssetsHandle->ReleaseHandle();
+		LookAssetsHandle.Reset();
+	}
 	if (bSectionRegistered)
 	{
 		if (UBSSaveSubsystem* Save = UBSSaveSubsystem::Get(this))
@@ -162,9 +170,44 @@ void UBSDemonSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		bSectionRegistered = true;
 		Save->RegisterSection(this, this, 555);
 	}
+	if (UBSNetRealm* Realm = UBSNetRealm::Get(this))
+	{
+		Realm->RegisterSection(this, this, 555);
+	}
 	if (!GetData().IsValid())
 	{
 		return;
+	}
+	if (!IsRunningDedicatedServer())
+	{
+		const UBSDemonSettings* Settings = UBSDemonSettings::Get();
+		TArray<FSoftObjectPath> Paths;
+		auto AddPath = [&Paths](const FSoftObjectPath& Path)
+		{
+			if (Path.IsValid())
+			{
+				Paths.AddUnique(Path);
+			}
+		};
+		AddPath(Settings->StoneMesh);
+		AddPath(Settings->PentagramMaterial);
+		AddPath(Settings->FloorStarMask);
+		AddPath(Settings->PointFire);
+		AddPath(Settings->EmbersMaterial);
+		AddPath(Settings->ReadyGlow);
+		AddPath(Settings->SummonFlash);
+		AddPath(Settings->ArenaMesh);
+		AddPath(Settings->RimFire);
+		AddPath(Settings->BladeFire);
+		AddPath(Settings->HandFire);
+		AddPath(Settings->DeathFlame);
+		AddPath(Settings->CrackMaterial);
+		AddPath(Settings->Portal);
+		AddPath(Settings->DeathClip);
+		if (Paths.Num() > 0)
+		{
+			LookAssetsHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+		}
 	}
 	// Whoever falls in the arena stands up at the wood's pentagram (where the rules run: single player, the server).
 	if (UBSCombatSubsystem* Combat = UBSCombatSubsystem::Get(this))
@@ -849,6 +892,10 @@ void UBSDemonSubsystem::Press(APawn* Hero, FName StoneId)
 			Save->RequestSave(TEXT("a demon's stone pressed"));
 		}
 	}
+	if (UBSNetRealm* Realm = UBSNetRealm::Get(this))
+	{
+		Realm->RequestSave(Cast<APlayerController>(Hero->GetController()), TEXT("a demon's stone pressed"));
+	}
 }
 
 void UBSDemonSubsystem::Lit(APawn* Hero, int32 StoneIndex, bool bAll)
@@ -1249,6 +1296,10 @@ void UBSDemonSubsystem::Give(APawn* Hero, int32 Choice)
 		{
 			Save->RequestSave(TEXT("the demon's reward"));
 		}
+	}
+	if (UBSNetRealm* Realm = UBSNetRealm::Get(this))
+	{
+		Realm->RequestSave(Cast<APlayerController>(Hero->GetController()), TEXT("the demon's reward"));
 	}
 }
 
@@ -1750,6 +1801,10 @@ void UBSDemonSubsystem::HandleUnitDied(UBSCombatComponent* Unit, UBSCombatCompon
 			Part->bOwed = true;
 			++Part->Serial;
 			Push(Hero);
+			if (UBSNetRealm* Realm = UBSNetRealm::Get(this))
+			{
+				Realm->RequestSave(It->Get(), TEXT("the demon defeated"));
+			}
 			UE_LOG(LogBrokenSky, Display, TEXT("Demon: %s is owed the demon's reward: his choice's window opens when the death is over"), *IBSHeroPawn::NameOf(Hero));
 		}
 	}
@@ -1860,6 +1915,45 @@ FString UBSDemonSubsystem::Describe(const APawn* Hero) const
 
 // ---------------------------------------------------------------------------------------------- the save
 
+void UBSDemonSubsystem::WritePart(const UBSDemonComponent* Part, FJsonObject& Out) const
+{
+	Out.SetNumberField(TEXT("stones"), Part ? Part->Stones : 0);
+	Out.SetBoolField(TEXT("rewarded"), Part && Part->bRewarded);
+	Out.SetBoolField(TEXT("owed"), Part && Part->bOwed);
+	Out.SetStringField(TEXT("reward"), Part ? Part->LastReward.ToString() : FString());
+}
+
+void UBSDemonSubsystem::ReadPart(UBSDemonComponent& Part, const FJsonObject& In)
+{
+	double Stones = 0.0;
+	In.TryGetNumberField(TEXT("stones"), Stones);
+	Part.Stones = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Stones), 0, 255)) & UBSDemonComponent::AllStones;
+	bool bFlag = false;
+	Part.bRewarded = In.TryGetBoolField(TEXT("rewarded"), bFlag) && bFlag;
+	bFlag = false;
+	Part.bOwed = !Part.bRewarded && In.TryGetBoolField(TEXT("owed"), bFlag) && bFlag;
+	FString Reward;
+	Part.LastReward = In.TryGetStringField(TEXT("reward"), Reward) ? FName(*Reward) : NAME_None;
+	// (Nobody is in the arena after a load: one whose saved place was there is put back at the pentagram, TickHeroes.)
+	Part.bInArena = false;
+	// A trip under way when the save is read is over: its callback, which looks for this trip's number, moves nobody.
+	EndTrip(&Part, TEXT("a save was read"));
+	++Part.TripSerial;
+	++Part.Serial;
+}
+
+void UBSDemonSubsystem::ResetPart(UBSDemonComponent& Part)
+{
+	Part.Stones = 0;
+	Part.bRewarded = false;
+	Part.bOwed = false;
+	Part.bInArena = false;
+	Part.LastReward = NAME_None;
+	EndTrip(&Part, TEXT("the save was reset"));
+	++Part.TripSerial;
+	++Part.Serial;
+}
+
 void UBSDemonSubsystem::WriteSave(FJsonObject& Out) const
 {
 	if (PendingSave.IsValid())
@@ -1867,11 +1961,7 @@ void UBSDemonSubsystem::WriteSave(FJsonObject& Out) const
 		Out.Values = PendingSave->Values;
 		return;
 	}
-	const UBSDemonComponent* Part = FindComponent(DemonOwnHero(GetWorld()));
-	Out.SetNumberField(TEXT("stones"), Part ? Part->Stones : 0);
-	Out.SetBoolField(TEXT("rewarded"), Part && Part->bRewarded);
-	Out.SetBoolField(TEXT("owed"), Part && Part->bOwed);
-	Out.SetStringField(TEXT("reward"), Part ? Part->LastReward.ToString() : FString());
+	WritePart(FindComponent(DemonOwnHero(GetWorld())), Out);
 }
 
 void UBSDemonSubsystem::ReadSave(const FJsonObject& In, int32 SavedVersion)
@@ -1884,21 +1974,7 @@ void UBSDemonSubsystem::ReadSave(const FJsonObject& In, int32 SavedVersion)
 		return;
 	}
 	PendingSave.Reset();
-	double Stones = 0.0;
-	In.TryGetNumberField(TEXT("stones"), Stones);
-	Part->Stones = static_cast<uint8>(FMath::Clamp(FMath::RoundToInt32(Stones), 0, 255)) & UBSDemonComponent::AllStones;
-	bool bFlag = false;
-	Part->bRewarded = In.TryGetBoolField(TEXT("rewarded"), bFlag) && bFlag;
-	bFlag = false;
-	Part->bOwed = !Part->bRewarded && In.TryGetBoolField(TEXT("owed"), bFlag) && bFlag;
-	FString Reward;
-	Part->LastReward = In.TryGetStringField(TEXT("reward"), Reward) ? FName(*Reward) : NAME_None;
-	// (Nobody is in the arena after a load: one whose saved place was there is put back at the pentagram, TickHeroes.)
-	Part->bInArena = false;
-	// A trip under way when the save is read is over: its callback, which looks for this trip's number, moves nobody.
-	EndTrip(Part, TEXT("a save was read"));
-	++Part->TripSerial;
-	++Part->Serial;
+	ReadPart(*Part, In);
 	UE_LOG(LogBrokenSky, Display, TEXT("Demon: read from the save: %s"), *Describe(Hero));
 }
 
@@ -1907,13 +1983,50 @@ void UBSDemonSubsystem::ResetSave()
 	PendingSave.Reset();
 	if (UBSDemonComponent* Part = ComponentOf(DemonOwnHero(GetWorld()), true))
 	{
-		Part->Stones = 0;
-		Part->bRewarded = false;
-		Part->bOwed = false;
-		Part->bInArena = false;
-		Part->LastReward = NAME_None;
-		EndTrip(Part, TEXT("the save was reset"));
-		++Part->TripSerial;
-		++Part->Serial;
+		ResetPart(*Part);
+	}
+}
+
+// ---------------------------------------------------------------------------------------------- each player's hero, on a realm server
+
+bool UBSDemonSubsystem::IsReadyFor(const FBSNetHeroRef& Hero) const
+{
+	return GetData().IsValid() && Hero.Body != nullptr && UBSCombatSubsystem::GetCombatOf(Hero.Body) != nullptr;
+}
+
+bool UBSDemonSubsystem::WriteHero(const FBSNetHeroRef& Hero, FJsonObject& Out) const
+{
+	const UBSDemonComponent* Part = FindComponent(Hero.Body);
+	if (!Part)
+	{
+		return false;
+	}
+	WritePart(Part, Out);
+	return true;
+}
+
+bool UBSDemonSubsystem::ReadHero(const FBSNetHeroRef& Hero, const FJsonObject& In, int32 SavedVersion)
+{
+	if (SavedVersion != GetSectionVersion())
+	{
+		return false;
+	}
+	UBSDemonComponent* Part = ComponentOf(Hero.Body, true);
+	if (!Part)
+	{
+		return false;
+	}
+	ReadPart(*Part, In);
+	Push(Hero.Body);
+	UE_LOG(LogBrokenSky, Display, TEXT("Demon: %s as his record has it: %s"), *IBSHeroPawn::NameOf(Hero.Body), *Describe(Hero.Body));
+	return true;
+}
+
+void UBSDemonSubsystem::StartHero(const FBSNetHeroRef& Hero)
+{
+	if (UBSDemonComponent* Part = ComponentOf(Hero.Body, true))
+	{
+		ResetPart(*Part);
+		Push(Hero.Body);
 	}
 }

@@ -1,0 +1,11 @@
+{
+ "Administration  /  Plugins": "管理  /  プラグイン",
+ "Quest tracker": "クエスト追跡",
+ "Custom layout": "カスタムレイアウト",
+ "Default layout": "標準レイアウト",
+ "Quest limit: {Limit}": "クエスト上限：{Limit}",
+ "No extra quest limit": "追加のクエスト制限なし",
+ "Spacing: {Gap}": "間隔：{Gap}",
+ "Offline preview  /  F10 to close": "オフラインプレビュー  /  F10で閉じる",
+ "Read only  /  F10 to close": "読み取り専用  /  F10で閉じる"
+}

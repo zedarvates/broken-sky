@@ -12,6 +12,8 @@
 #include "HAL/FileManager.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "UnrealClient.h"
+#include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -42,6 +44,13 @@ bool FBSOdycerZone::Start(UWorld* World, int32 Direction, bool bWelcome)
 		if (LocalAuthority(S)) return false;
 	const FString Package = World->GetOutermost()->GetName();
 	bLoaded = Package == TEXT("/Game/BrokenSky/Maps/L_Zone");
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	// Private duo only. Never infer appearance from roster order or a display name.
+	bLocalLyra = FParse::Param(FCommandLine::Get(), TEXT("BSLocalLyra"));
+	FParse::Value(FCommandLine::Get(), TEXT("-BSLyraActor="), LyraActor);
+	bPartyReplay = FParse::Param(FCommandLine::Get(), TEXT("BSPartyReplay")) &&
+		FParse::Param(FCommandLine::Get(), TEXT("unattended")) && !Direction && bLoaded;
+#endif
 	if (!bLoaded && Package != TEXT("/Engine/Maps/Entry")) return false;
 	UE_LOG(LogTemp, Display, TEXT("SkyClient isolated map=%s"), *Package);
 	if (!bLoaded || Direction != 1 || !bWelcome) return true;
@@ -186,7 +195,17 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			Model->SetActorEnableCollision(false);
 			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
 			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Mesh->SetSkeletalMesh(Body.Get());
+			USkeletalMesh* Appearance = Body.Get();
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+			if (Id.IsEmpty() ? bLocalLyra : Id == LyraActor)
+			{
+				Appearance = LoadObject<USkeletalMesh>(nullptr,
+					TEXT("/Game/BrokenSky/Characters/HumanF/SK_HumanF.SK_HumanF"));
+				if (!Appearance) return false;
+				UE_LOG(LogTemp, Display, TEXT("SkyParty Lyra HumanF local=%d"), Id.IsEmpty());
+			}
+#endif
+			Mesh->SetSkeletalMesh(Appearance);
 			Mesh->PlayAnimation(Idle.Get(), true);
 			UE_LOG(LogTemp, Display, TEXT("SkyClient human view local=%d collision=%d"), Id.IsEmpty(), Model->GetActorEnableCollision());
 		}
@@ -269,6 +288,26 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			? Goal : FMath::VInterpTo(Old, Goal, DeltaTime, 18.f);
 		View->Get()->SetActorLocation(Location);
 	}
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (bPartyReplay)
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (ReplayStart == 0.) ReplayStart = Now;
+		if (ReplayFrame < 3 && Now - ReplayStart >= 12. + 8. * ReplayFrame &&
+			!FScreenshotRequest::IsScreenshotRequested())
+		{
+			const FString File = FPaths::Combine(FPaths::ScreenShotDir(),
+				FString::Printf(TEXT("Party-%d.png"), ++ReplayFrame));
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+			UE_LOG(LogTemp, Display, TEXT("SkyParty replay frame %d"), ReplayFrame);
+		}
+		if (ReplayFrame == 3 && Now - ReplayStart >= 31.)
+		{
+			bPartyReplay = false;
+			FPlatformMisc::RequestExit(false, TEXT("SkyParty replay complete"));
+		}
+	}
+#endif
 	return true;
 }
 

@@ -24,6 +24,7 @@ LOCAL_IPV4 = str(IPv4Address(INADDR_LOOPBACK))
 
 import argparse
 import collections
+import concurrent.futures
 import contextlib
 import datetime
 import hashlib
@@ -190,6 +191,7 @@ class App:
         self.odycer = Provider() if os.getenv("BS_ODYCER_HOST") else None
         self.gateway = None
         self.pool, self.pool_lock = [], threading.Lock()
+        self.db_slots = threading.BoundedSemaphore(limits.DB_MAX_CONNECTIONS)
         self.calls = collections.defaultdict(collections.deque)
         self.calls_lock = threading.Lock()
         self.calls_swept = time.monotonic()
@@ -219,28 +221,34 @@ class App:
     # ------------------------------------------------------------------------------------------- the database
     @contextlib.contextmanager
     def db(self):
-        """A connection from the pool (autocommit; a step of several is `with c.transaction():`)."""
-        with self.pool_lock:
-            conn = self.pool.pop() if self.pool else None
-        if conn is None or conn.closed or conn.broken:
-            conn = psycopg.connect(autocommit=True, **self.conninfo)
+        """A connection from the bounded pool (autocommit; a step of several is `with c.transaction():`)."""
+        if not self.db_slots.acquire(timeout=limits.DB_WAIT_SECONDS):
+            raise psycopg.OperationalError("database connection pool exhausted")
+        conn = None
         try:
-            yield conn
-        except psycopg.OperationalError:
-            conn.close()
-            self.drop_connections()
-            raise
-        finally:
-            if not conn.closed:
-                if conn.broken or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
-                    conn.close()
-                else:
-                    with self.pool_lock:
-                        if len(self.pool) < 16:
-                            self.pool.append(conn)
-                            conn = None
-                    if conn is not None:
+            with self.pool_lock:
+                conn = self.pool.pop() if self.pool else None
+            if conn is None or conn.closed or conn.broken:
+                conn = psycopg.connect(autocommit=True, **self.conninfo)
+            try:
+                yield conn
+            except psycopg.OperationalError:
+                conn.close()
+                self.drop_connections()
+                raise
+            finally:
+                if conn is not None and not conn.closed:
+                    if conn.broken or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
                         conn.close()
+                    else:
+                        with self.pool_lock:
+                            if len(self.pool) < 16:
+                                self.pool.append(conn)
+                                conn = None
+                        if conn is not None:
+                            conn.close()
+        finally:
+            self.db_slots.release()
 
     def drop_connections(self):
         """After the database went away: every idle connection is closed, the next call makes a new one."""
@@ -316,11 +324,15 @@ class App:
         s = body.get("session")
         if not isinstance(s, str):
             raise Refused("session_unknown")
-        row = c.execute("UPDATE sessions SET last_used = clock_timestamp() WHERE token = %s "
-                        "AND last_used > clock_timestamp() - make_interval(secs => %s) RETURNING account",
-                        (s, limits.IDLE_SECONDS)).fetchone()
+        row = c.execute(
+            "SELECT account, (last_used < clock_timestamp() - make_interval(secs => %s)) "
+            "FROM sessions WHERE token = %s AND last_used > clock_timestamp() - make_interval(secs => %s)",
+            (limits.SESSION_TOUCH_SECONDS, s, limits.IDLE_SECONDS),
+        ).fetchone()
         if row is None:
             raise Refused("session_unknown")
+        if row[1]:
+            c.execute("UPDATE sessions SET last_used = clock_timestamp() WHERE token = %s", (s,))
         return row[0]
 
     def realm_of(self, c, body):
@@ -774,6 +786,19 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = system.REUSE_ADDRESS
     players = False
 
+    def __init__(self, server_address, RequestHandlerClass):
+        self._executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=limits.HTTP_WORKERS, thread_name_prefix="accounts-http"
+        )
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request(self, request, client_address):
+        self._executor.submit(self.process_request_thread, request, client_address)
+
+    def server_close(self):
+        super().server_close()
+        self._executor.shutdown(wait=False)
+
     def handle_error(self, request, client_address):
         logging.warning("HTTP request interrupted")
 
@@ -799,7 +824,7 @@ def arguments(argv=None):
     p.add_argument("--down-seconds", type=float, default=15, help="a realm with no beat for so long is down")
     p.add_argument("--beat-seconds", type=float, default=5, help="a realm's beat; a hero just let in waits one")
     p.add_argument("--most", type=int, default=8, help="heroes an account may have on a realm")
-    p.add_argument("--limit", type=int, default=32, help="the most players a realm may have")
+    p.add_argument("--limit", type=int, default=100, help="the most players a realm may have")
     p.add_argument("--calls-a-second", type=int, default=limits.SESSION_CALLS_PER_SECOND)
     p.add_argument("--max-body", type=int, default=8 << 20)
     p.add_argument("--ready-file", help="written with this process's pid and port once the port is bound")

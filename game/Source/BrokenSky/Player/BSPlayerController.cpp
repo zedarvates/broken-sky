@@ -20,6 +20,7 @@
 #include "BSNetAccount.h"
 #include "BSNetPlayerComponent.h"
 #include "BSNetRealm.h"
+#include "BSPluginAdmin.h"
 #include "BSNetRequests.h"
 #include "BSNetSettings.h"
 #include "BSSwimComponent.h"
@@ -390,6 +391,17 @@ void ABSPlayerController::TickTestScript(float DeltaTime)
 
 bool ABSPlayerController::InputKey(const FInputKeyEventArgs& Params)
 {
+	if (Params.Key == EKeys::F10 && IsLocalController())
+	{
+		if (UBSPluginAdmin* Panel = GetWorld()->GetSubsystem<UBSPluginAdmin>())
+		{
+			if (Params.Event == IE_Pressed)
+			{
+				Panel->Toggle(bTestRunning);
+			}
+			return true;
+		}
+	}
 	if (Params.Key == UBSDevSettings::Get()->OpenKey && UBSDevSubsystem::IsPanelAllowed()
 		&& IsLocalController() && GetNetMode() == NM_Standalone)
 	{

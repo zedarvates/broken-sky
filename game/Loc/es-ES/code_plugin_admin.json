@@ -1,0 +1,11 @@
+{
+ "Administration  /  Plugins": "Administración  /  Complementos",
+ "Quest tracker": "Seguimiento de misiones",
+ "Custom layout": "Diseño personalizado",
+ "Default layout": "Diseño predeterminado",
+ "Quest limit: {Limit}": "Límite de misiones: {Limit}",
+ "No extra quest limit": "Sin límite adicional de misiones",
+ "Spacing: {Gap}": "Espaciado: {Gap}",
+ "Offline preview  /  F10 to close": "Vista previa sin conexión  /  F10 para cerrar",
+ "Read only  /  F10 to close": "Solo lectura  /  F10 para cerrar"
+}

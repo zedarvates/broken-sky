@@ -128,6 +128,7 @@ def _connect(provider, host, port):
 class World:
     def __init__(self, stream):
         self.stream = stream
+        self._admitted = False
         self.runtime = self.nonce = self.sequence = self.generation = 0
         self.players = {}
         self.npcs = []
@@ -164,13 +165,16 @@ class World:
             reply = session.receive(14)
             if len(reply) != 49 or reply[:9] != prefix:
                 raise ProtocolError("Game admission refused")
+            session._admitted = True
             return session
         except BaseException:
             session.close()
             raise
 
     def close(self):
-        if self.runtime:
+        # A player may leave the character list before an actor is selected.
+        if self._admitted or self.runtime:
+            self._admitted = False
             self.runtime = 0
             try:
                 self.stream.settimeout(0.5)

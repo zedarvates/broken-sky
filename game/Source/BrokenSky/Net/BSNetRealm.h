@@ -60,6 +60,23 @@ public:
 	/** An admitted player whose hero has yet to receive his record. Also works before the pawn exists. */
 	bool IsArriving(const APlayerController* Player) const;
 
+	/** Check the service admission for this connection, never a client-provided hero name or ID. */
+	bool CanInspectPlugins(const APlayerController* Player, const TSet<FString>& Grants) const
+	{
+		if (!bReady || bAway || bEnding || bOver || bTaken || Realm <= 0 || Grants.IsEmpty())
+		{
+			return false;
+		}
+		const FHeroPtr Hero = FindHero(Player);
+		return Hero && MatchesPluginGrant(Grants, Realm, Hero->Id, Hero->Visit, Hero->bLoaded);
+	}
+
+	static bool MatchesPluginGrant(const TSet<FString>& Grants, int32 RealmId, int64 HeroId, int64 VisitId, bool bLoaded)
+	{
+		return bLoaded && RealmId > 0 && HeroId > 0 && VisitId > 0
+			&& Grants.Contains(FString::Printf(TEXT("%d:%lld"), RealmId, HeroId));
+	}
+
 	/** He leaves: his hero is written for the last time while his body still stands. */
 	void PlayerLeaves(APlayerController* Player);
 

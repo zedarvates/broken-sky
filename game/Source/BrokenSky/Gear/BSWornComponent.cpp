@@ -735,6 +735,7 @@ bool UBSWornComponent::LoadAhead(const TArray<FName>& Ids)
 		FString BodyName = BodyMesh->GetName();
 		BodyName.RemoveFromStart(TEXT("SK_"));
 		TArray<FSoftObjectPath> Paths;
+		PartPaths(FSoftObjectPath(BodyMesh), Paths);
 		auto Want = [&Paths](const FString& Package)
 		{
 			const bool bThere = FPackageName::DoesPackageExist(Package);

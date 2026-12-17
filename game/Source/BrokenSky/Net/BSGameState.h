@@ -20,6 +20,12 @@ public:
 	UPROPERTY(Replicated)
 	FString RealmName;
 
+	virtual void PostInitializeComponents() override;
+
+	/** Zero keeps the original number of blocks and the original spacing. */
+	int32 TrackerQuestLimit() const { return TrackerLayout ? 1 + (TrackerLayout - 1) / GapCount : MAX_int32; }
+	float TrackerGap() const { return TrackerLayout ? static_cast<float>((TrackerLayout - 1) % GapCount) : 10.f; }
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/**
@@ -40,6 +46,15 @@ public:
 	int32 GetClockReadings() const { return ClockReadings; }
 
 private:
+	// One replicated byte keeps both settings together, including on a late join.
+	static constexpr int32 GapCount = 13;
+
+	UPROPERTY(ReplicatedUsing=OnRep_TrackerLayout)
+	uint8 TrackerLayout = 0;
+
+	UFUNCTION()
+	void OnRep_TrackerLayout();
+
 	/** One word of the server's, the last of its frame: how far the server's time is ahead of this world's. */
 	void TakeClockWord(double Ahead);
 

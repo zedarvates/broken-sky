@@ -344,9 +344,15 @@ the gateway layout alone cannot convert a save.
 1. Rehearse on an isolated copy with its matching checkpoint store. Keep an
    untouched backup. Confirm that the source used flat XP, level 1 and
    100 maximum HP. Stop if profiles have different origins or custom HP.
-2. Install a dedicated Zig build supporting `UO_BROKEN_SKY_CONVERT_FLAT_XP`
-   and export the West Field index with `progression`. Set that variable
-   to `1` on the GameServer only. Omitted or `0` leaves conversion off.
+2. Install a dedicated Zig build supporting `UO_GAME_TEMPLATE` (`4225047c5`)
+   and export the West Field index with `progression`. Duplicate the profile
+   and add-on (`templates/game_profiles/` + `templates/game_addons/`) with
+   `"convert_flat_xp": true` on the GameServer only (keep it `false` in the
+   shipped `sky_west.json` and on fresh worlds). Stop the old server cleanly
+   before restoring or preparing PostgreSQL and start the upgraded server with
+   a virgin or head-coherent SQLite sidecar (`DB_SQLITE_FALLBACK_PATH`) so
+   `character_write_clock` never triggers `CharacterExternalHeadConflict`
+   (selection status `3`).
 3. Enter each affected hero through the normal gateway. Conversion runs
    on the first accepted movement input, including the stationary entry
    sample. It uses the mounted character's guarded checkpoint before
@@ -529,6 +535,42 @@ half the price rounded down, with a one-silver minimum. Purchases use
 a new slot. Batch orders, merging purchases into stacks and other merchants
 remain unsupported. See [Alder in Unreal](ODYCER_CLIENT.md#alder-in-unreal)
 for the controls and a restart check.
+
+### Character selection refusal statuses and mount prefetch
+
+Opcode `22` (`character_select`) uses either an 8-byte payload (`!Q`, flat/legacy mode) or a 41-byte `sha256_v2` payload (`!QB32s`: 8-byte big-endian character ID, version byte `2`, 32 raw SHA-256 bytes of `broken_sky_zone.json`). On West Field (`27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987`), Zig echoes the 41-byte acknowledgement before mounting the character and returning the 36-byte success payload. Any refusal returns 9 bytes (`!QB`: character ID + status byte, see `character_wire.zig:selectionRefusalStatus` and `broken_sky.zig:97-105`):
+
+- `1`: generic refusal (ownership, invalid payload or internal error).
+- `2`: revision conflict or catch-up pending (`CharacterRevisionConflict`, `*PendingCatchup`, `CharacterSidecarRecoveryPending`). The gateway (`server/odycer/world.py:240-242`) retries with a short backoff while reloading full prepared state.
+- `3`: external head conflict or operator quarantine (`CharacterExternalHeadConflict`, `CharacterRecoverySidecarConflict`, `CharacterSidecarIntentPending`, `CharacterCommitOutcomeUnknown`, `*Quarantined`). Stop immediately without looping; reconcile PostgreSQL `character_write_clock` against the server's SQLite sidecar (`DB_SQLITE_FALLBACK_PATH`). Never mutate PostgreSQL directly while a sidecar holds an older `(generation, revision)` head.
+- `4`: `ShardHandoffExpired`.
+- `5`: incompatible terrain profile or SHA-256 digest (rejected before mounting or acquiring any persistence lease).
+
+#### Wire opcode summary (Unreal gateway <-> Zig TLS)
+
+| Opcode | Message (`core_types.zig`) | Purpose |
+|---:|---|---|
+| `1` / `2` | `handshake_request` / `handshake_response` | TLS handshake, client version `1.0.0`, JWT proof, 32-byte `manifest_hash` |
+| `3` | `disconnect` | Graceful session teardown |
+| `10` / `11` | `login_request` / `login_response` | LoginServer authentication (`player_id` + JWT) |
+| `13` / `14` | `authenticate_request` / `authenticate_response` | GameServer session admission (follows opcode `95` `session_resume_token_push`) |
+| `20` | `character_create` | Hero creation (class kits when `broken_sky_kits.json` is installed) |
+| `22` | `character_select` | 8-byte legacy or 41-byte `sha256_v2` selection + refusal codes `1`–`5` |
+| `23` | `character_list` | Owned character summaries |
+| `31` | `movement_request` | Authoritative directional step + private snapshot (layout `1`/`2`/`4`/`5`) |
+| `40` / `44` | `attack_request` / `combat_result` | Combat & loot (`1` Hew, `2` loot, `3` Quick Shot, `4` Dawn Spark, `5`/`0x85` Twin Cut, `6`/`0x86` Rune Bolt) |
+| `50` / `51` | `inventory_request` / `inventory_update` | `00 05` full bag (`ff 49 48 02`), `0xe1` equipment, `0xe2` food, `0xe3` Alder shop |
+| `70` | `interact_request` | Dawnglade quest dialogue (Hegga, Maera) |
+| `248` | `server_status_request` | Read-only GameServer population and version probe |
+| `580` | `world_spawn_select` | Nonce-bound `vates_carte` world allowlist check |
+| `587` | `player_roster` | Bounded presence snapshot and client acknowledgement |
+
+#### Multi-client mount prefetch (`UO_MOUNT_PREFETCH=1`)
+
+On Zig Server V2 builds including commit `e4a17abe1` (`src/networking/mount_prefetch.zig`, `src/game/character_persistence.zig`, `src/networking/server.zig`), setting `UO_MOUNT_PREFETCH=1` on `mmorpg-server` (optionally with `ODYCER_TICK_PROBE=1` to log `CHARACTER_SWAP_BREAKDOWN` and `MOUNT_PREFETCH`) moves PostgreSQL loading and durable ref claiming (`claimCharacterRefDurableObserved`) off the simulation tick while preserving `CharacterRevisionConflict` (status `2`) and `CharacterExternalHeadConflict` (status `3`).
+
+- **Measured gain (`e4a17abe1`)**: in-tick `claim_ref_ns` drops from **~115 ms** to **0.015 ms** (15 µs), eliminating tick stalls during concurrent Unreal 5.9 client logins.
+- **Wire scope (`mount_prefetch.zig`, `broken_sky.zig:permitsCharacterSelectPrefetch`)**: one speculative worker slot per world with transparent fallback to the synchronous path on saturation or pipelined packets; `MountPrefetch.submit` accepts both 10-byte legacy `character_select` frames (`broken_sky_flat` / standard) and 43-byte `sha256_v2` West Field frames after fail-closed TLS + terrain SHA-256 validation (mismatched clients fall back to the synchronous status `5` refusal without acquiring any persistence lease).
 
 ## Verification gates
 

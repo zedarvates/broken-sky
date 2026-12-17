@@ -1,0 +1,4 @@
+{
+  "Aldric": {"class": "cl_mage", "temperament": "prudent", "skill": "sk_rune_bolt", "lead": 0, "protect_at": 75},
+  "Lyra": {"class": "cl_knight", "temperament": "protectrice", "skill": "sk_hew", "lead": 3, "protect_at": 85}
+}

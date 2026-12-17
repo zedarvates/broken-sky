@@ -1,0 +1,476 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atelier des boss · Caldeira XL</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 82% 0%,#422129,transparent 55%),#100f14;color:#f4e9dc;font:15px/1.5 system-ui}main{max-width:1220px;margin:auto;padding:36px 4%}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}small{color:#ffb675;letter-spacing:2px;text-transform:uppercase;font-size:11px}h1,h2{font:normal 40px Georgia;margin:6px 0 16px}h2{font-size:25px}nav{margin:16px 0 22px}button,a,input,select,.file{border:1px solid #634745;padding:9px 12px;border-radius:7px;background:#282127;color:#ffe5c7;font:inherit;max-width:100%}button,a,select,.file{cursor:pointer}button:hover,a:hover,.file:hover{border-color:#f6b56e}button:disabled{opacity:.42;cursor:default}nav button{flex:1;min-width:170px;text-align:left}nav button.active,.gold{background:#ffbe80;color:#301915;border-color:#ffc99a}nav button.active small,.gold small{color:#67280b}article,aside{border:1px solid #49343a;border-radius:14px;padding:22px;background:#1a171df2}section{display:grid;grid-template-columns:1.55fr 1fr;gap:20px;align-items:start}aside{position:sticky;top:14px}label,p,#trace{color:#c6bac1;font-size:14px}label input{display:block;width:100%;margin-top:5px;color:white;background:#121116}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 24px}.phase{margin-top:14px;padding:14px;background:#241e24;border:1px solid #463239;border-radius:9px}.phase input[type=number]{width:75px}.phase select{max-width:79%;font-size:14px}.phase .row{margin-top:8px}.phase button{padding:7px 10px}.phase label input{display:inline;width:auto}#bar{display:flex;gap:3px;margin:15px 0}#bar span{height:12px;border-radius:3px}progress{width:100%;accent-color:#e56845}#trace{max-height:210px;overflow:auto;padding-left:22px}#msg{color:#ffce94;min-height:24px}footer{margin-top:22px}strong{font-weight:550;color:#f7d8af}#sim{font-size:17px;margin:14px 0} @media(max-width:850px){section{display:block}aside{position:static;margin-top:12px}.stats{grid-template-columns:1fr 1fr}}
+</style>
+<main><header><div><small>Broken Sky　 /　 Caldeira XL</small><h1>Atelier des boss</h1></div><div><small id="status"></small><p id="msg" role="status"></p></div></header>
+<nav id="tabs"></nav>
+<section><article><label>Nom de la rencontre<input id="name" maxlength="48"></label><div class="stats" id="stats"></div>
+<div class="row"><h2>Phases</h2><button onclick="addPhase()">＋ Phase</button></div>
+<p>Commencez à 100 % des PV et diminuez les seuils. Les capacités se répètent dans l’ordre affiché. À 25 % ou moins, la phase déclenche la rage (×1,5).</p>
+<div id="phases"></div></article>
+<aside><small>Simulation locale</small><h2 id="title"></h2>
+<div id="bar"></div><progress id="hp"></progress><div id="sim"></div>
+<div class="row"><button id="hit" class="gold" onclick="strike()">Frapper</button><button onclick="reset()">Recommencer</button></div><ol id="trace"></ol>
+<p id="rules"></p><hr style="border:1px solid #463239">
+<p>La simulation suppose que chaque impact touche un joueur. Dans le donjon, sortez des cases orange avant la frappe. Chaque renfort absorbe une frappe. Une riposte retire du temps disponible et ajoute la même durée au score.</p>
+<button onclick="download(true)">Exporter ce boss · UO</button>
+<p>Les zones et leurs délais sont conservés dans les 4 profils locaux uniquement. Le fichier BossTemplate contient les statistiques, les phases, les capacités et les renforts. Le registre UO accepte trois phases normales et une rage finale. Il ne joue pas encore les séquences et ne matérialise pas les renforts. Les six phases et le chronomètre sont propres au prototype.</p>
+</aside></section>
+<footer><button onclick="download(false)">Exporter les 4 profils</button><label class="file">Importer un JSON<input type="file" id="file" accept=".json" hidden></label><button id="apply" class="gold" hidden onclick="publish()">Appliquer aux prochains groupes</button><a id="back" href="/#rank">Retour au donjon</a></footer>
+<p id="note">Les essais restent dans cet onglet. Exportez vos profils avant de fermer.</p></main>
+<dialog id="studio" aria-labelledby="zoneName">
+ <header><div><small id="zonePhase"></small><h2 id="zoneName"></h2></div><button onclick="$('studio').close()">Annuler</button></header>
+ <div class="workspace">
+  <div><canvas id="grid" width="544" height="544" aria-label="Zone de frappe sur le plan"></canvas>
+   <div class="row"><span style="color:#76e3d3">◆ Boss</span><span style="color:#ff9367">■ Impact</span><span id="coords"></span></div>
+  </div>
+  <div>
+   <div class="row"><canvas id="overview" width="144" height="144"></canvas><div><small>Disposition</small>
+   <p>Cliquez pour placer la forme.<br>Glissez en mode pinceau<br>pour ajouter ou effacer.</p></div></div>
+   <div class="row"><select id="shape" aria-label="Forme"><option value="disk">Disque</option><option value="ring">Anneau</option><option value="cone">Cône</option><option value="beam">Ligne</option><option value="cross">Croix</option><option value="brush">Pinceau libre</option></select>
+   <button id="rotate">↻ 90°</button><button id="clearZone">Effacer</button></div>
+   <label>Portée · <span id="reach"></span> cases<input type="range" min="1" max="8" value="3" id="radius"></label>
+   <div class="timings"><label>Alerte (s)<input id="delay" type="number" step=".05" min="1" max="15"></label>
+   <label>Impacts<input id="count" type="number" min="1" max="6"></label>
+   <label>Intervalle (s)<input id="interval" type="number" step=".05" min=".25" max="10"></label></div>
+   <div id="timeline"></div><div class="row"><button id="preview">▶ Tester</button><output id="clock"></output></div>
+   <p id="zoneInfo" role="status"></p>
+  </div>
+ </div>
+ <footer><button id="instant">Riposte immédiate</button><button class="gold" id="saveZone">Garder dans le brouillon</button></footer>
+</dialog>
+<style>
+#studio{width:min(980px,96vw);max-height:96vh;overflow:auto;background:#18151c;color:#ffe9ce;border:1px solid #986148;border-radius:16px;padding:20px}
+#studio::backdrop{background:#09070dcc}#studio h2{margin-bottom:6px}
+.workspace{display:grid;grid-template-columns:1.13fr 1fr;gap:22px;align-items:center}
+#grid{display:block;width:100%;touch-action:none;cursor:crosshair;border:1px solid #614042;border-radius:8px;margin:6px 0}
+#overview{width:112px}#studio p{margin:8px 0}#studio .row{gap:7px;margin-bottom:9px}
+.timings{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#studio input{accent-color:#ffb16b}#timeline{height:8px;border-radius:6px;background:#433039;margin:18px 4px;position:relative}
+#timeline i{position:absolute;background:#ffa660;width:6px;height:16px;top:-4px;border-radius:2px}
+#timeline b{position:absolute;background:white;width:2px;height:22px;top:-7px}#studio footer{justify-content:space-between;margin-top:8px}
+#zoneInfo,#coords,#clock{font-size:13px;color:#edc39b}.pattern{color:#8fe5d6}
+@media(max-width:780px){.workspace{display:block}#grid{max-width:460px;margin:auto}}
+</style>
+
+<dialog id="decision" style="background:#22191f;color:#ffeacc;border:1px solid #a36943;border-radius:12px;max-width:400px"><form method="dialog"><p id="question"></p><button value="no" autofocus>Annuler</button><button value="yes">Confirmer</button></form></dialog>
+<style>
+.language{display:flex;gap:4px;justify-content:flex-end;align-items:center}
+.language button{font:14px system-ui;padding:6px 10px}
+.language button[aria-pressed=true]{background:#ffd39c;color:#241922}
+@media(min-width:950px){header:has(>h1){position:relative}header:has(>h1) .language{position:absolute;top:0;right:0}}
+</style>
+<script src="language.js"></script>
+<script>
+function approval(text){
+ const dlg=document.getElementById('decision')
+ document.getElementById('question').textContent=text
+ dlg.returnValue='no'
+ return new Promise(resolve=>{dlg.onclose=()=>resolve(dlg.returnValue==='yes');dlg.showModal()})
+}
+const $=id=>document.getElementById(id),defaults=[
+  {
+    "id": "bs_scories",
+    "name": "Silex des Scories",
+    "base_hp": 170,
+    "hp_per_level": 0,
+    "base_attack": 20,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "griffure",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "charge",
+          "griffure"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_brasier",
+    "name": "Veilleur du Brasier",
+    "base_hp": 225,
+    "hp_per_level": 0,
+    "base_attack": 30,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "charge",
+          "rugissement_sonore"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "rugissement_sonore",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_fournaise",
+    "name": "Matriarche de la Fournaise",
+    "base_hp": 270,
+    "hp_per_level": 0,
+    "base_attack": 40,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "griffure",
+          "charge_double"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "charge_double",
+          "griffure"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_coeur",
+    "name": "Gardien du Cœur creux",
+    "base_hp": 500,
+    "hp_per_level": 0,
+    "base_attack": 50,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "coup_de_fleau",
+          "charge",
+          "colere_du_gardien"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 65,
+        "abilities": [
+          "charge",
+          "colere_du_gardien",
+          "coup_de_fleau"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "enraged",
+        "hp_threshold_pct": 25,
+        "abilities": [
+          "colere_du_gardien",
+          "coup_de_fleau",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  }
+],offline=location.protocol==='file:'
+const skills={griffure:1,charge:2,rugissement_sonore:3,charge_double:4,frenesie_sanguinaire:5,coup_de_fleau:3,malediction_mineure:2,malediction_majeure:4,colere_du_gardien:5}
+const fields={base_hp:['PV de base',1,20000],hp_per_level:['PV / niveau',0,500],base_attack:['Attaque',1,200],base_defense:['Défense',0,90]}
+let list=structuredClone(defaults),which=3,level=5,version,sim
+const current=()=>list[which],label=s=>s.replaceAll('_',' '),msg=s=>$('msg').textContent=s
+function requireOK(ok,text='Profil incompatible'){if(!ok)throw Error(text)}
+let layout={"floor":[433,481,529,386,434,482,530,578,1250,1298,1346,1394,1442,387,435,483,531,579,1203,1251,1299,1347,1395,1443,1491,340,388,436,484,532,580,628,1156,1204,1252,1300,1348,1396,1444,1492,1540,341,389,437,485,533,581,629,1109,1157,1205,1253,1301,1349,1397,1445,1493,1541,1589,342,390,438,486,534,582,630,1062,1110,1158,1206,1254,1302,1350,1398,1446,1494,1542,1590,391,439,487,535,583,631,1015,1063,1111,1159,1207,1255,1303,1351,1399,1447,1495,1543,1591,1639,392,440,488,536,584,632,680,920,1016,1064,1112,1160,1208,1256,1304,1352,1400,1448,1496,1544,1592,1640,1688,441,489,537,585,633,681,729,777,873,921,969,1017,1065,1113,1209,1257,1305,1353,1401,1449,1497,1545,1593,1641,1689,538,586,634,682,730,778,826,874,922,970,1018,1066,1114,1258,1306,1354,1402,1450,1594,1642,1690,1738,635,683,731,779,827,875,923,971,1019,1067,1595,1643,1691,1739,1787,732,780,828,876,924,972,1020,1644,1692,1740,1788,1836,829,877,925,973,1021,1645,1693,1741,1789,1837,830,878,926,974,1022,1598,1646,1694,1742,1790,1838,879,927,975,1023,1551,1599,1647,1695,1743,1791,1839,304,352,400,928,976,1024,1456,1504,1552,1600,1648,1696,1744,1792,1840,209,257,305,353,401,449,497,929,977,1025,1073,1409,1457,1505,1553,1601,1649,1745,1793,1841,210,258,306,354,402,450,498,930,978,1026,1074,1410,1458,1506,1554,1602,1746,1794,1842,163,211,259,307,355,403,451,499,547,979,1027,1075,1411,1459,1507,1747,1795,1843,2035,164,212,260,308,404,452,500,548,980,1028,1076,1124,1412,1460,1508,1748,1796,1844,1988,2036,2084,117,165,213,261,309,357,405,453,501,549,597,981,1029,1077,1125,1173,1365,1413,1461,1509,1557,1749,1797,1845,1941,1989,2037,2085,2133,118,166,214,262,310,358,406,454,502,550,598,646,694,742,790,838,886,934,982,1030,1078,1126,1174,1366,1414,1462,1510,1558,1750,1798,1846,1894,1942,1990,2038,2086,2134,2182,119,167,215,263,311,359,407,455,503,551,599,647,695,743,791,839,887,935,983,1031,1079,1127,1175,1367,1415,1463,1511,1559,1751,1799,1847,1895,1943,1991,2039,2087,2135,2183,120,168,216,264,312,360,408,456,504,552,600,648,696,744,792,840,888,936,984,1032,1080,1128,1176,1368,1416,1464,1512,1560,1752,1800,1848,1896,1944,1992,2040,2088,2136,2184,121,169,217,265,313,361,409,457,505,553,601,985,1033,1081,1129,1177,1369,1417,1465,1513,1561,1753,1801,1849,1945,1993,2041,2089,2137,170,218,266,314,410,458,506,554,986,1034,1082,1130,1418,1466,1514,1754,1802,1850,1994,2042,2090,171,219,267,315,363,411,459,507,555,939,987,1035,1083,1419,1467,1515,1755,1803,1851,2043,220,268,316,364,412,460,508,940,988,1036,1084,1420,1468,1516,1756,1804,1852,221,269,317,365,413,461,509,941,989,1037,1421,1469,1517,1565,1757,1805,1853,318,366,414,894,942,990,1038,1422,1470,1518,1566,1614,1758,1806,1854,895,943,991,1039,1471,1519,1567,1615,1663,1759,1807,1855,896,944,992,1520,1568,1616,1664,1712,1760,1808,1856,849,897,945,993,1569,1617,1665,1713,1761,1809,1857,802,850,898,946,994,1618,1666,1714,1762,1810,1858,659,707,755,803,851,899,947,995,1667,1715,1763,1811,1859,564,612,660,708,756,804,852,900,948,996,1284,1332,1380,1716,1764,1812,1860,469,517,565,613,661,709,757,805,853,901,949,997,1045,1237,1285,1333,1381,1429,1669,1717,1765,1813,1861,326,374,422,470,518,566,614,662,710,902,950,998,1046,1094,1238,1286,1334,1382,1430,1574,1622,1670,1718,1766,1814,279,327,375,423,471,519,567,615,951,999,1047,1095,1143,1191,1239,1287,1335,1383,1431,1479,1527,1575,1623,1671,1719,1767,280,328,376,424,472,520,1000,1048,1096,1144,1192,1240,1288,1336,1384,1432,1480,1528,1576,1624,1672,1720,233,281,329,377,425,473,521,1049,1097,1145,1193,1241,1289,1337,1385,1433,1481,1529,1577,1625,234,282,330,378,426,474,522,1050,1098,1146,1194,1242,1290,1338,1386,1434,1482,1530,1578,235,283,331,379,427,475,523,1099,1147,1195,1243,1291,1339,1387,1435,1483,1531,284,332,380,428,476,1244,1292,1340,1388,1436,285,333,381,429,477,1245,1293,1341,1389,1437,334,382,430,1294,1342,1390],"bosses":[[4,10],[23,30],[43,7],[23,7]]}, edit, animation
+function validateZone(a){
+ if(a===null)return
+ requireOK(a&&Object.keys(a).sort().join()==='cells,count,delay,interval','Zone invalide')
+ for(let [k,min,max] of [['delay',1000,15000],['count',1,6],['interval',250,10000]])
+  requireOK(Number.isInteger(a[k])&&a[k]>=min&&a[k]<=max,'Vérifiez les durées et le nombre d’impacts.')
+ requireOK(Array.isArray(a.cells)&&a.cells.length&&a.cells.length<=289&&a.cells.every(n=>Number.isInteger(n)&&n>=0&&n<289)&&new Set(a.cells).size===a.cells.length,'Dessinez au moins une case sur le sol.')
+}
+function zones(p){return p.patterns??=p.abilities.map(()=>null)}
+function setZone(a){
+ const p=current().phases[edit.i]
+ zones(p)[edit.j]=a
+ if(!p.patterns.some(Boolean))delete p.patterns
+ $('studio').close()
+ render()
+}
+function zoneValue(){
+ return {delay:Math.round(1000*$('delay').value),count:+$('count').value,interval:Math.round(1000*$('interval').value),cells:[...edit.cells].sort((a,b)=>a-b)}
+}
+function openZone(i,j){
+ const p=current().phases[i],a=p.patterns?.[j]
+ const [x,z]=layout.bosses[which]
+ const floor=new Set(layout.floor),allowed=new Set()
+ for(let n=0;n<289;n++){
+  const u=x+n%17-8,v=z+Math.floor(n/17)-8
+  if(u>=0&&u<48&&floor.has(u+48*v))allowed.add(n)
+ }
+ edit={i,j,x,z,allowed,center:144,dir:0,cells:new Set(a?.cells.filter(n=>allowed.has(n)))}
+ $('zoneName').textContent=label(p.abilities[j])
+ $('zonePhase').textContent=current().name+' · Phase '+(i+1)+' / Attaque '+(j+1)
+ $('shape').value=a?'brush':'disk'
+ $('radius').value=3
+ $('delay').value=(a?.delay??2000)/1000
+ $('count').value=a?.count??1
+ $('interval').value=(a?.interval??1000)/1000
+ const c=$('overview').getContext('2d')
+ c.clearRect(0,0,144,144)
+ c.fillStyle='#705358'
+ for(let n of floor)c.fillRect(n%48*3,Math.floor(n/48)*3,3,3)
+ c.strokeStyle='#ffbe80';c.strokeRect((x-8)*3,(z-8)*3,51,51)
+ c.fillStyle='#76e3d3';c.fillRect(x*3-1,z*3-1,5,5)
+ $('studio').showModal()
+ stamp()
+}
+function stamp(){
+ const shape=$('shape').value,r=+$('radius').value
+ $('radius').disabled=shape==='brush'
+ $('reach').textContent=r
+ if(shape!=='brush'){
+  edit.cells.clear()
+  for(let n of edit.allowed){
+   let x=n%17-edit.center%17,z=Math.floor(n/17)-Math.floor(edit.center/17)
+   for(let i=0;i<edit.dir;i++) [x,z]=[z,-x]
+   let d=Math.hypot(x,z)
+   if(({disk:d<=r,ring:Math.round(d)===r,beam:x===0&&z<=0&&z>=-r,
+        cone:z<=0&&Math.abs(x)<=-z&&d<=r,cross:(!x||!z)&&d<=r})[shape])edit.cells.add(n)
+  }
+ }
+ refreshZone()
+}
+function paint(flash=false){
+ const c=$('grid').getContext('2d')
+ c.fillStyle='#100e14';c.fillRect(0,0,544,544)
+ for(let n of edit.allowed){
+  const x=n%17*32,y=Math.floor(n/17)*32
+  c.fillStyle=edit.cells.has(n)?(flash?'#fff5b4':'#e4633f'):'#393139'
+  c.fillRect(x+1,y+1,30,30)
+  if(n===144||n===edit.center){
+   c.fillStyle=n===144?'#78f6df':'#fff4dd';c.font='bold 22px system-ui';c.textAlign='center'
+   c.shadowColor='#160f17';c.shadowBlur=6;c.fillText(n===144?'◆':'+',x+16,y+23);c.shadowBlur=0
+  }
+ }
+}
+function refreshZone(){
+ cancelAnimationFrame(animation)
+ paint()
+ $('timeline').replaceChildren()
+ $('clock').textContent=''
+ $('saveZone').disabled=$('preview').disabled=true
+ const a=zoneValue()
+ try{validateZone(a)}catch(e){$('zoneInfo').textContent=e.message;return}
+ $('saveZone').disabled=$('preview').disabled=false
+ const end=a.delay+(a.count-1)*a.interval
+ for(let k=0;k<a.count;k++){
+  const mark=document.createElement('i')
+  mark.style.left=(a.delay+k*a.interval)*100/end+'%'
+  $('timeline').append(mark)
+ }
+ $('zoneInfo').textContent=a.cells.length+' cases · Dernier impact à '+end/1000+' s · Le sol hors zone permet d’esquiver.'
+}
+function previewZone(){
+ refreshZone()
+ const a=zoneValue(),start=performance.now(),end=a.delay+(a.count-1)*a.interval
+ const cursor=document.createElement('b');$('timeline').append(cursor)
+ function frame(t){
+  const ms=Math.max(0,t-start),hit=Math.floor((ms-a.delay)/a.interval)+1
+  cursor.style.left=Math.min(100,ms*100/end)+'%'
+  paint(ms>=a.delay&&(ms-a.delay)%a.interval<160&&ms<end+160)
+  $('clock').textContent=ms>=end+180?'Terminé':ms<a.delay?'Alerte · '+((a.delay-ms)/1000).toFixed(1)+' s':'Impact '+Math.min(hit,a.count)+' / '+a.count
+  if(ms<end+180)animation=requestAnimationFrame(frame)
+ }
+ animation=requestAnimationFrame(frame)
+}
+function pointer(e,start){
+ const rect=$('grid').getBoundingClientRect()
+ const x=Math.floor(17*(e.clientX-rect.left)/rect.width),z=Math.floor(17*(e.clientY-rect.top)/rect.height),n=x+17*z
+ if(x<0||x>16||!edit.allowed.has(n))return
+ $('coords').textContent='X '+(edit.x+x-8)+' · Z '+(edit.z+z-8)
+ if(!start&&!$('grid').hasPointerCapture(e.pointerId))return
+ if($('shape').value==='brush'){
+  if(start)edit.erase=edit.cells.has(n)
+  if(edit.erase)edit.cells.delete(n);else edit.cells.add(n)
+  refreshZone()
+ }else{edit.center=n;stamp()}
+}
+$('grid').onpointerdown=e=>{if(e.button===0){$('grid').setPointerCapture(e.pointerId);pointer(e,true)}}
+$('grid').onpointermove=e=>pointer(e,false)
+$('studio').onclose=()=>cancelAnimationFrame(animation)
+$('shape').onchange=$('radius').oninput=stamp
+$('rotate').onclick=()=>{
+ if($('shape').value==='brush'){
+  edit.cells=new Set([...edit.cells].map(n=>n%17*17+16-Math.floor(n/17)).filter(n=>edit.allowed.has(n)))
+ }else edit.dir=(edit.dir+1)%4
+ stamp()
+}
+$('clearZone').onclick=()=>{edit.cells.clear();$('shape').value='brush';stamp()}
+for(let id of ['delay','interval','count'])$(id).oninput=refreshZone
+$('preview').onclick=previewZone
+$('instant').onclick=()=>setZone(null)
+$('saveZone').onclick=()=>{const a=zoneValue();validateZone(a);setZone(a)}
+
+function valid(items){
+ requireOK(Array.isArray(items)&&items.length===4)
+ items.forEach((b,k)=>{
+ requireOK(Object.keys(b).sort().join()===Object.keys(defaults[k]).sort().join()&&b.id===defaults[k].id&&typeof b.name==='string'&&b.name.trim()&&b.name.length<=48)
+ for(let [key,[name,min,max]] of Object.entries(fields))requireOK(Number.isInteger(b[key])&&b[key]>=min&&b[key]<=max,name+' hors limites')
+ requireOK(Array.isArray(b.phases)&&b.phases.length>=1&&b.phases.length<=6)
+ let prev=101
+ b.phases.forEach((p,i)=>{
+ requireOK(Object.keys(p).filter(k=>k!=='patterns').sort().join()==='abilities,add_count,add_template,hp_threshold_pct,phase')
+ let t=p.hp_threshold_pct
+ requireOK(Number.isInteger(t)&&t>=1&&t<prev&&(i||t===100),'Seuils décroissants depuis 100 % requis')
+ prev=t
+ requireOK(p.phase==='phase_'+(i+1)||(p.phase==='enraged'&&i===b.phases.length-1))
+ requireOK(Array.isArray(p.abilities)&&p.abilities.length>=1&&p.abilities.length<=8&&p.abilities.every(s=>typeof s==='string'&&Object.hasOwn(skills,s)))
+ if('patterns' in p){
+  requireOK(Array.isArray(p.patterns)&&p.patterns.length===p.abilities.length)
+  p.patterns.forEach(validateZone)
+ }
+ requireOK(Number.isInteger(p.add_count)&&p.add_count>=0&&p.add_count<=4&&p.add_template===(p.add_count?'custom_beast_01':null))
+ })
+ })
+}
+function findProfile(data){
+ const next=structuredClone(list)
+ if(Array.isArray(data))return data
+ const i=next.findIndex(b=>b.id===data.id);requireOK(i>=0,'Identifiant inconnu');next[i]=data;return next
+}
+function tabs(){
+ $('tabs').replaceChildren()
+ list.forEach((b,i)=>{
+ let el=document.createElement('button')
+ el.innerHTML='<small>'+['Ouest · Mini-boss','Centre · Mini-boss','Est · Mini-boss','Nord · Boss'][i]+'</small><br>'
+ el.append(b.name);if(i===which)el.className='active'
+ el.onclick=()=>{which=i;render()};$('tabs').append(el)
+ })
+}
+function render(){
+ tabs()
+ let b=current()
+ $('name').value=globalThis.calderaDisplayName?.(b.name) ?? b.name
+ $('name').oninput=e=>{b.name=e.target.value;tabs();reset()}
+ $('stats').innerHTML=Object.entries(fields).map(([k,[n,min,max]])=>'<label>'+n+'<input type="number" min="'+min+'" max="'+max+'" value="'+b[k]+'" oninput="current().'+k+'=+this.value;reset()"></label>').join('')
+ $('phases').innerHTML=b.phases.map((p,i)=>{
+ let last=i===b.phases.length-1
+ let html='<div class="phase"><strong>Phase '+(i+1)+'</strong><div class="row">PV ≤ <input aria-label="Seuil" type="number" min="1" max="100" value="'+p.hp_threshold_pct+'" '+(!i?'disabled':'')+' oninput="current().phases['+i+'].hp_threshold_pct=+this.value;reset()"> % · Renforts <input aria-label="Renforts" type="number" min="0" max="4" value="'+p.add_count+'" oninput="adds('+i+',+this.value)">'
+ if(last)html+='<label><input type="checkbox" '+(p.phase==='enraged'?'checked':'')+' onchange="rage('+i+',this.checked)"> Rage forcée</label>'
+ if(i)html+='<button onclick="removePhase('+i+')">Retirer la phase</button>'
+ html+='</div>'
+ p.abilities.forEach((s,j)=>{
+ html+='<div class="row">'+(j+1)+'<select aria-label="Capacité" onchange="current().phases['+i+'].abilities['+j+']=this.value;reset()">'+Object.keys(skills).map(a=>'<option value="'+a+'" '+(a===s?'selected':'')+'>'+label(a)+' · ×'+skills[a]+'</option>').join('')+'</select>'
+ const zone=p.patterns?.[j]
+ html+='<button class="pattern" onclick="openZone('+i+','+j+')">'+(zone?'◆ '+zone.cells.length+' cases · '+zone.delay/1000+' s × '+zone.count:'＋ Zone et rythme')+'</button>'
+ if(j)html+='<button aria-label="Monter" onclick="up('+i+','+j+')">↑</button>'
+ if(p.abilities.length>1)html+='<button aria-label="Retirer" onclick="removeSkill('+i+','+j+')">×</button>'
+ html+='</div>'
+ })
+ if(p.abilities.length<8)html+='<div class="row"><button onclick="addSkill('+i+')">＋ Capacité</button></div>'
+ return html+'</div>'
+ }).join('')
+ reset()
+}
+function addSkill(i){let p=current().phases[i];p.abilities.push('charge');p.patterns?.push(null);render()}
+function up(i,j){
+ let p=current().phases[i]
+ for(let a of [p.abilities,p.patterns])if(a)[a[j-1],a[j]]=[a[j],a[j-1]]
+ render()
+}
+function removeSkill(i,j){let p=current().phases[i];p.abilities.splice(j,1);p.patterns?.splice(j,1);render()}
+function adds(i,n){let p=current().phases[i];p.add_count=n;p.add_template=n?'custom_beast_01':null;reset()}
+function rage(i,on){current().phases[i].phase=on?'enraged':'phase_'+(i+1);reset()}
+function removePhase(i){let a=current().phases;a.splice(i,1);a.forEach((p,j)=>{if(p.phase!=='enraged')p.phase='phase_'+(j+1)});render()}
+function addPhase(){
+ let a=current().phases,n=a.length,t=a[n-1].hp_threshold_pct
+ if(n>=6||t<=1)return msg('Six phases maximum, seuil minimal 1 %')
+ let keepRage=a[n-1].phase==='enraged';a[n-1].phase='phase_'+n
+ a.push({phase:keepRage?'enraged':'phase_'+(n+1),hp_threshold_pct:Math.floor(t/2),abilities:['charge'],add_count:0,add_template:null});render()
+}
+function reset(){msg("")
+ $('hit').disabled=true;$('trace').replaceChildren();$('bar').replaceChildren()
+ try{valid(list)}catch(e){$('sim').textContent=e.message;return}
+ let b=current(),max=b.base_hp+b.hp_per_level*level
+ $('title').textContent=b.name
+ $('rules').textContent='Niveau '+level+' · '+(100-b.base_defense)+' dégâts par frappe. Malus en secondes = attaque × coefficient / 100, avant rage.'
+ $('bar').innerHTML=b.phases.map((p,i)=>'<span title="'+p.hp_threshold_pct+' %" style="flex:'+(p.hp_threshold_pct-(b.phases[i+1]?.hp_threshold_pct||0))+';background:hsl('+(42-i*10)+' 80% 60%)"></span>').join('')
+ sim={hp:max,max,i:0,turn:0,guards:b.phases[0].add_count,cost:0}
+ show()
+}
+function show(){
+ $('hp').max=sim.max;$('hp').value=sim.hp;$('hit').disabled=!sim.hp
+ $('sim').textContent=(sim.hp?'Phase '+(sim.i+1)+' · '+sim.hp+' PV · '+sim.guards+' renfort(s)':'Victoire')+' · +'+sim.cost.toFixed(2)+' s'
+}
+function strike(){
+ if(!sim.hp)return
+ let b=current(),a=b.phases
+ if(sim.guards)sim.guards--;else sim.hp=Math.max(0,sim.hp-100+b.base_defense)
+ if(!sim.hp)return show()
+ while(a[sim.i+1]&&sim.hp*100<=a[sim.i+1].hp_threshold_pct*sim.max){sim.guards+=a[++sim.i].add_count;sim.turn=0}
+ let p=a[sim.i],skill=p.abilities[sim.turn++%p.abilities.length],rage=p.phase==='enraged'||p.hp_threshold_pct<=25
+ let cost=b.base_attack*skills[skill]*(rage?1.5:1)/100
+ const zone=p.patterns?.[(sim.turn-1)%p.abilities.length]
+ if(zone)cost*=zone.count
+ sim.cost+=cost
+ let li=document.createElement('li');li.textContent='P'+(sim.i+1)+' · '+label(skill)+(zone?' · '+zone.count+' impact(s) après '+zone.delay/1000+' s':'')+(rage?' · rage':'')+' +'+cost.toFixed(2)+' s'
+ $('trace').prepend(li);show()
+}
+function uoProfile(){
+ const b=structuredClone(current())
+ for(const p of b.phases)delete p.patterns
+ return b
+}
+function download(one){
+ try{valid(list);if(one)requireOK(current().phases.every(p=>['phase_1','phase_2','phase_3','enraged'].includes(p.phase)),'UO accepte trois phases normales et une rage finale. Exportez les 4 profils pour conserver ce réglage local.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(one?uoProfile():list)],{type:'application/json'}));a.download=(one?current().id:'bosses')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){msg(e.message)}
+}
+$('file').onchange=async e=>{
+ try{let file=e.target.files[0];requireOK(file.size<=1048576);let next=findProfile(JSON.parse(await file.text()));valid(next);list=next;render();msg('Profils importés dans le brouillon')}catch(e){msg(e.message)}finally{e.target.value=''}
+}
+async function request(op){
+ let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,key:sessionStorage.calderaUE,version,profiles:list})})
+ let data=await res.json();if(data.error)throw Error(data.error)
+ valid(data.profiles)
+ const l=data.plan.levels[0]
+ layout={floor:l.tiles.map(t=>t.x+48*t.z),bosses:['spawner','boss'].flatMap(k=>l.markers.filter(m=>m.part_id===k).map(m=>[m.x,m.z]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]))}
+ version=data.version;level=data.level;list=data.profiles;render();$('status').textContent='Administration locale · V'+version
+}
+async function publish(){
+ try{valid(list);if(!await approval('Appliquer les quatre profils et réinitialiser le classement local ?'))return
+ $('apply').disabled=true;await request('publish_profiles');msg('Révision appliquée aux prochains groupes')}catch(e){msg(e.message)}finally{$('apply').disabled=false}
+}
+async function init(){
+ if(offline){$('status').textContent='Brouillon hors ligne';$('back').href='index.html';render();return}
+ try{await request('profiles');$('apply').hidden=false;$('note').textContent='Les parties en cours gardent leur réglage. La configuration est conservée localement.'}catch(e){msg('Déverrouillez la pierre des scores dans le donjon.')}
+}
+init()
+</script></html>

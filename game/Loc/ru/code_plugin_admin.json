@@ -1,0 +1,11 @@
+{
+ "Administration  /  Plugins": "Администрирование  /  Плагины",
+ "Quest tracker": "Отслеживание заданий",
+ "Custom layout": "Свой вид",
+ "Default layout": "Стандартный вид",
+ "Quest limit: {Limit}": "Лимит заданий: {Limit}",
+ "No extra quest limit": "Нет дополнительного лимита заданий",
+ "Spacing: {Gap}": "Интервал: {Gap}",
+ "Offline preview  /  F10 to close": "Локальный просмотр  /  F10 для закрытия",
+ "Read only  /  F10 to close": "Только чтение  /  F10 для закрытия"
+}

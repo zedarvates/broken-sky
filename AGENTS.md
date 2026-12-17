@@ -6,3 +6,4 @@
 - Use `pwsh -File game/Tools/run_game.ps1 -Test Tools/Tests/smoke.txt` and the relevant [feature scenarios](game/Tools/Tests/README.md). Verify the final completion line, errors and every picture. Test shared rules with two clients. Report any checks you could not run.
 - Preserve other people’s edits. Ask before changing binary assets, opening an interactive program, publishing anything or overwriting a save. Never edit LFS pointer text, generated caches or account data. Keep the separate world level out of Git.
 - Use the [wiki](wiki/index.html) to check the player’s experience. Keep text and tests in step with the code.
+- Follow [visual reviews](docs/visual-review/GUIDE.md) before and after each visible milestone. Preserve the baseline, compare matching shots, inspect the static pair and optional animated WebP, and report gaps. For network features document unused server capabilities and include a [copyable integration prompt](docs/visual-review/PROMPTS.md).

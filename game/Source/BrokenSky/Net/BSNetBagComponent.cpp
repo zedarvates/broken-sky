@@ -77,6 +77,64 @@ namespace
 		return !Ar.IsError();
 	}
 
+	/** Sparse serialization for fixed-size bag slots: sends total slot count + only non-empty (index, item, count) entries. */
+	bool SerializeSparseSlots(FArchive& Ar, TArray<FBSBagSlot>& List, const TCHAR* What)
+	{
+		uint32 Total = 0;
+		if (!ListLength(Ar, List, Total, What))
+		{
+			return false;
+		}
+		if (Ar.IsSaving())
+		{
+			uint32 Occupied = 0;
+			for (uint32 Index = 0; Index < Total; ++Index)
+			{
+				if (!List[Index].ItemId.IsNone() && List[Index].Count > 0)
+				{
+					++Occupied;
+				}
+			}
+			Ar.SerializeIntPacked(Occupied);
+			for (uint32 Index = 0; Index < Total; ++Index)
+			{
+				if (!List[Index].ItemId.IsNone() && List[Index].Count > 0)
+				{
+					uint32 SlotIndex = Index;
+					Ar.SerializeIntPacked(SlotIndex);
+					Ar << List[Index].ItemId;
+					Ar << List[Index].Count;
+				}
+			}
+			return !Ar.IsError();
+		}
+		// Loading: clear all slots first, then populate occupied indices.
+		for (uint32 Index = 0; Index < Total; ++Index)
+		{
+			List[Index] = FBSBagSlot();
+		}
+		uint32 Occupied = 0;
+		Ar.SerializeIntPacked(Occupied);
+		if (Occupied > Total)
+		{
+			Ar.SetError();
+			return false;
+		}
+		for (uint32 Entry = 0; Entry < Occupied; ++Entry)
+		{
+			uint32 SlotIndex = 0;
+			Ar.SerializeIntPacked(SlotIndex);
+			if (SlotIndex >= Total)
+			{
+				Ar.SetError();
+				return false;
+			}
+			Ar << List[SlotIndex].ItemId;
+			Ar << List[SlotIndex].Count;
+		}
+		return !Ar.IsError();
+	}
+
 	FString SlotsWord(const TArray<FBSBagSlot>& Slots, bool bPlaces)
 	{
 		FString Out;
@@ -94,11 +152,103 @@ namespace
 	}
 }
 
+void FBSNetShownGearItem::PreReplicatedRemove(const FBSNetShownGearList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyShownChanged();
+	}
+}
+
+void FBSNetShownGearItem::PostReplicatedAdd(const FBSNetShownGearList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyShownChanged();
+	}
+}
+
+void FBSNetShownGearItem::PostReplicatedChange(const FBSNetShownGearList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyShownChanged();
+	}
+}
+
+bool FBSNetShownGearList::SetFromArray(const TArray<FName>& List)
+{
+	bool bChanged = false;
+	bool bRemoved = false;
+	// Remove or update existing replicated entries.
+	for (int32 Index = Items.Num() - 1; Index >= 0; --Index)
+	{
+		const int32 Slot = static_cast<int32>(Items[Index].Slot);
+		const FName Wanted = List.IsValidIndex(Slot) ? List[Slot] : NAME_None;
+		if (Wanted.IsNone())
+		{
+			Items.RemoveAtSwap(Index);
+			bChanged = true;
+			bRemoved = true;
+		}
+		else if (Items[Index].ItemId != Wanted)
+		{
+			Items[Index].ItemId = Wanted;
+			MarkItemDirty(Items[Index]);
+			bChanged = true;
+		}
+	}
+	// Add newly occupied slots.
+	const int32 Limit = FMath::Min(List.Num(), static_cast<int32>(EBSEquipSlot::Count));
+	for (int32 Slot = 0; Slot < Limit; ++Slot)
+	{
+		if (List[Slot].IsNone())
+		{
+			continue;
+		}
+		const bool bExists = Items.ContainsByPredicate([Slot](const FBSNetShownGearItem& Entry)
+		{
+			return Entry.Slot == static_cast<uint8>(Slot);
+		});
+		if (!bExists)
+		{
+			FBSNetShownGearItem& Added = Items.AddDefaulted_GetRef();
+			Added.Slot = static_cast<uint8>(Slot);
+			Added.ItemId = List[Slot];
+			MarkItemDirty(Added);
+			bChanged = true;
+		}
+	}
+	if (bRemoved)
+	{
+		MarkArrayDirty();
+	}
+	return bChanged;
+}
+
+void FBSNetShownGearList::ToArray(TArray<FName>& Out) const
+{
+	Out.Reset();
+	if (Items.Num() == 0)
+	{
+		return;
+	}
+	Out.SetNum(static_cast<int32>(EBSEquipSlot::Count));
+	for (const FBSNetShownGearItem& Entry : Items)
+	{
+		if (Out.IsValidIndex(Entry.Slot))
+		{
+			Out[Entry.Slot] = Entry.ItemId;
+		}
+	}
+}
+
 UBSNetBagComponent::UBSNetBagComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 	SetIsReplicatedByDefault(true);
+	Shown.Owner = this;
 }
 
 void UBSNetBagComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -116,6 +266,7 @@ UBSNetBagComponent* UBSNetBagComponent::Of(const AActor* Hero)
 void UBSNetBagComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	Shown.Owner = this;
 	if (FBSNet::IsSinglePlayer(GetWorld()))
 	{
 		SetComponentTickEnabled(false);   // single player: the bag is the player's own, as it always was
@@ -240,7 +391,7 @@ bool FBSNetBagState::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSucc
 	Ar << Version;
 	Ar << Done;
 	Ar << Money;
-	bOutSuccess = SerializeSlots(Ar, Slots, TEXT("slots")) && SerializeSlots(Ar, Waiting, TEXT("waiting list"));
+	bOutSuccess = SerializeSparseSlots(Ar, Slots, TEXT("slots")) && SerializeSlots(Ar, Waiting, TEXT("waiting list"));
 	uint32 Num = 0;
 	bOutSuccess = bOutSuccess && ListLength(Ar, Worn, Num, TEXT("worn list"));
 	for (uint32 Index = 0; bOutSuccess && Index < Num; ++Index)
@@ -323,10 +474,7 @@ void UBSNetBagComponent::ReadBag()
 	++Bag.Version;
 	TArray<FName> List;
 	Inventory->GetShownList(List);
-	if (List != Shown)
-	{
-		Shown = MoveTemp(List);
-	}
+	Shown.SetFromArray(List);
 }
 
 void UBSNetBagComponent::NoteController()
@@ -895,6 +1043,11 @@ void UBSNetBagComponent::OnRep_Shown()
 	ShowGear();
 }
 
+void UBSNetBagComponent::NotifyShownChanged()
+{
+	bShownDue = true;
+}
+
 void UBSNetBagComponent::ShowGear()
 {
 	IBSHeroPawn* Hero = Cast<IBSHeroPawn>(GetOwner());
@@ -909,8 +1062,10 @@ void UBSNetBagComponent::ShowGear()
 		return;
 	}
 	bShownDue = false;
+	TArray<FName> List;
+	Shown.ToArray(List);
 	const double Began = FPlatformTime::Seconds();
-	Hero->ShowGearList(Shown);
+	Hero->ShowGearList(List);
 	const double Took = FPlatformTime::Seconds() - Began;
 	DressedSeconds += Took;
 	if (bHiddenUntilDressed)
@@ -947,7 +1102,9 @@ bool UBSNetBagComponent::MayDressNow()
 	// state that says it.)
 	const UBSNetHeroComponent* Who = GetOwner()->FindComponentByClass<UBSNetHeroComponent>();
 	UBSWornComponent* Body = GetOwner()->FindComponentByClass<UBSWornComponent>();
-	if ((!Who || Who->HasShownIdentity() || bLong) && (!Body || Body->LoadAhead(Shown)) && DressedSeconds < DressFrameSeconds)
+	TArray<FName> ShownList;
+	Shown.ToArray(ShownList);
+	if ((!Who || Who->HasShownIdentity() || bLong) && (!Body || Body->LoadAhead(ShownList)) && DressedSeconds < DressFrameSeconds)
 	{
 		return true;
 	}
@@ -986,7 +1143,7 @@ FString UBSNetBagComponent::DescribeState() const
 	}
 	else if (bOther)
 	{
-		List = Shown;
+		Shown.ToArray(List);
 	}
 	const UBSWornComponent* Body = bOther && Hero ? Hero->FindComponentByClass<UBSWornComponent>() : nullptr;
 	FString Out;

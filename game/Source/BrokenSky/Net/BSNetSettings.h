@@ -365,9 +365,9 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Chat", meta = (ClampMin = "0.05"))
 	float ChatLinesPerSecond = 1.f;
 
-	/** How many players a realm holds, as the accounts service shows it (at most 32, the service's own). */
-	UPROPERTY(EditAnywhere, Config, Category = "Realm", meta = (ClampMin = "1", ClampMax = "32"))
-	int32 RealmLimit = 32;
+	/** How many players a realm holds, as the accounts service shows it (aligned with GameSession.MaxPlayers). */
+	UPROPERTY(EditAnywhere, Config, Category = "Realm", meta = (ClampMin = "1", ClampMax = "200"))
+	int32 RealmLimit = 100;
 
 	/** The realm's door: a connection that has not said its login after so long is closed (a game does it in a second or two; the
 	 *  engine would wait InitialConnectTimeout, four minutes, with the memory of a whole connection). */

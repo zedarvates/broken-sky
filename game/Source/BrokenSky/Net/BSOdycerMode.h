@@ -20,6 +20,16 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	void UpdateInspector(APlayerController& PC, double Now);
+	void CloseInspector();
+	TSharedPtr<class SWidget> Inspector;
+	TSharedPtr<class STextBlock> InspectorBody;
+	FString WorldGeneration;
+	double SentAt = 0, SnapshotAt = 0, RoundTripMs = 0, NextRefresh = 0;
+	int32 ConfirmedSequence = 0, BlockedCount = 0;
+	bool bLastBlocked = false, bShowPeers = false;
+#endif
 	friend class ABSOdycerHUD;
 	FString RewardSummary;
 	void RequestBag();
@@ -97,6 +107,7 @@ private:
 	FVector QuestPoint = FVector::ZeroVector;
 	FString QuestPhase, Journal;
 	int32 TestDirection = 0;
+	bool bResumeProbe = false, bPeerStarted = false;
 	double Started = 0, NextInput = 0, ReadyAt = 0;
 	bool bPending = true, bDone = false, bSawPeer = false, bPeerMoved = false, bMoved = false;
 	FVector Confirmed = FVector::ZeroVector, Initial = FVector::ZeroVector, Display = FVector::ZeroVector;

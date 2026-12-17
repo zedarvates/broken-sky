@@ -1,0 +1,12 @@
+# Two ordinary clients. Neither has a verified admission, even with a matching display name.
+# The server counts the requests from both controllers. No role is supplied by the UI.
+2.0 EnableCheats
+2.5 BSNetStartTogether 2
+3.0 BSNetWatch 0
+23.0 BSNetStartTogether 2
+24.0 BSUIKey F10
+26.0 BSNetSee inspect who=Saelis level=1
+26.2 BSNetSeeWait inspect
+31.0 BSNetRequests no_view refused.plugins.inspect=2
+33.0 BSNetStartTogether 2
+35.0 quit

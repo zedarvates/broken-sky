@@ -1,0 +1,11 @@
+{
+  "guardian": "Aldric",
+  "scout": "Lyra",
+  "route": [
+    ["Le gué", 290],
+    ["La tour de veille", 335],
+    ["Le refuge", 315]
+  ],
+  "seed": 17,
+  "max_seconds": 1200
+}

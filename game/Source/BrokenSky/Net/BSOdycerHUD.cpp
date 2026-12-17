@@ -216,6 +216,14 @@ void ABSOdycerHUD::DrawHUD()
 		}
 	}
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (Mode->bResumeProbe && Captured == 0 && Mode->ReadyAt > 0. &&
+		FPlatformTime::Seconds() - Mode->ReadyAt >= 10. && !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const FString File = FPaths::Combine(FPaths::ScreenShotDir(), TEXT("Dawnglade-resumed.png"));
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+		++Captured;
+		UE_LOG(LogTemp, Display, TEXT("SkyClient resume frame requested"));
+	}
 	if (Mode->TestDirection == -1 && !Mode->Peers.IsEmpty() &&
 		((Captured == 0 && Mode->Sequence >= 60) || (Captured == 1 && Mode->Sequence >= 1300)) &&
 		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames")) && !FScreenshotRequest::IsScreenshotRequested())

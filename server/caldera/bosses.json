@@ -1,0 +1,135 @@
+[
+  {
+    "id": "bs_scories",
+    "name": "Silex des Scories",
+    "base_hp": 170,
+    "hp_per_level": 0,
+    "base_attack": 20,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "griffure",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "charge",
+          "griffure"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_brasier",
+    "name": "Veilleur du Brasier",
+    "base_hp": 225,
+    "hp_per_level": 0,
+    "base_attack": 30,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "charge",
+          "rugissement_sonore"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "rugissement_sonore",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_fournaise",
+    "name": "Matriarche de la Fournaise",
+    "base_hp": 270,
+    "hp_per_level": 0,
+    "base_attack": 40,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "griffure",
+          "charge_double"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 50,
+        "abilities": [
+          "charge_double",
+          "griffure"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  },
+  {
+    "id": "bs_coeur",
+    "name": "Gardien du Cœur creux",
+    "base_hp": 500,
+    "hp_per_level": 0,
+    "base_attack": 50,
+    "base_defense": 10,
+    "phases": [
+      {
+        "phase": "phase_1",
+        "hp_threshold_pct": 100,
+        "abilities": [
+          "coup_de_fleau",
+          "charge",
+          "colere_du_gardien"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "phase_2",
+        "hp_threshold_pct": 65,
+        "abilities": [
+          "charge",
+          "colere_du_gardien",
+          "coup_de_fleau"
+        ],
+        "add_count": 0,
+        "add_template": null
+      },
+      {
+        "phase": "enraged",
+        "hp_threshold_pct": 25,
+        "abilities": [
+          "colere_du_gardien",
+          "coup_de_fleau",
+          "charge"
+        ],
+        "add_count": 0,
+        "add_template": null
+      }
+    ]
+  }
+]

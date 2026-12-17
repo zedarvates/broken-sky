@@ -2,11 +2,57 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Net/Serialization/FastArraySerializer.h"
 #include "BSItemTypes.h"
 #include "BSNetBagComponent.generated.h"
 
 class AController;
 class UBSInventoryComponent;
+class UBSNetBagComponent;
+
+/** One visible equipped piece replicated to other clients via FFastArraySerializer delta compression. */
+USTRUCT()
+struct FBSNetShownGearItem : public FFastArraySerializerItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	uint8 Slot = 0;
+
+	UPROPERTY()
+	FName ItemId;
+
+	void PreReplicatedRemove(const struct FBSNetShownGearList& InArraySerializer);
+	void PostReplicatedAdd(const struct FBSNetShownGearList& InArraySerializer);
+	void PostReplicatedChange(const struct FBSNetShownGearList& InArraySerializer);
+};
+
+/** Delta-replicated visible gear list sent to nearby clients (COND_SkipOwner). */
+USTRUCT()
+struct FBSNetShownGearList : public FFastArraySerializer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FBSNetShownGearItem> Items;
+
+	UPROPERTY(NotReplicated)
+	TWeakObjectPtr<UBSNetBagComponent> Owner;
+
+	bool SetFromArray(const TArray<FName>& List);
+	void ToArray(TArray<FName>& Out) const;
+
+	bool NetDeltaSerialize(FNetDeltaSerializeInfo& DeltaParms)
+	{
+		return FFastArraySerializer::FastArrayDeltaSerialize<FBSNetShownGearItem, FBSNetShownGearList>(Items, DeltaParms, *this);
+	}
+};
+
+template<>
+struct TStructOpsTypeTraits<FBSNetShownGearList> : public TStructOpsTypeTraitsBase2<FBSNetShownGearList>
+{
+	enum { WithNetDeltaSerializer = true };
+};
 
 /** One wait of an item's use (by its group or its own id): the seconds left when the server read the bag, and its
  *  whole length. (Seconds left, not the server's clock: a client that has just joined does not know that clock yet.) */
@@ -227,6 +273,10 @@ private:
 	UFUNCTION()
 	void OnRep_Shown();
 
+	/** Called by FBSNetShownGearList FastArray callbacks whenever any visible slot is added, changed, or removed. */
+	void NotifyShownChanged();
+	friend struct FBSNetShownGearItem;
+
 	// The words of single changes, to his client only. Each carries the version of the state that has the change.
 	UFUNCTION(Client, Reliable)
 	void ClientAdded(FName ItemId, int32 Count, int32 Slot, uint8 Why, int32 AtVersion);
@@ -286,9 +336,9 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Bag)
 	FBSNetBagState Bag;
 
-	/** What everyone else sees him wear (UBSInventoryComponent::GetShownList). */
+	/** What everyone else sees him wear (UBSInventoryComponent::GetShownList), delta-replicated per slot. */
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
-	TArray<FName> Shown;
+	FBSNetShownGearList Shown;
 
 	/** The server: his record is to be written when what he carries, his level, his lessons or his bar changed. */
 	void WatchRecord();

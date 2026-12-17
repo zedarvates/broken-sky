@@ -1,0 +1,7 @@
+# Development-only standalone inspection fixture, explicit host opt-in and isolated save.
+1.0 BSUIScale 1.0
+3.0 BSUIKey F10
+4.5 shot plugin_admin_open
+5.0 BSUIKey F10
+6.0 shot plugin_admin_closed
+7.0 quit

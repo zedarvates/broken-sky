@@ -305,7 +305,7 @@ void UBSNetRealm::SayHello()
 	const TSharedRef<FJsonObject> Body = Call();
 	Body->SetStringField(TEXT("name"), Name.Left(64));
 	Body->SetStringField(TEXT("address"), Address.Left(128));
-	Body->SetNumberField(TEXT("limit"), FMath::Clamp(UBSNetSettings::Get()->RealmLimit, 1, 32));
+	Body->SetNumberField(TEXT("limit"), FMath::Clamp(UBSNetSettings::Get()->RealmLimit, 1, 200));
 	Body->SetStringField(TEXT("build"), FString::Printf(TEXT("%u"), FNetworkVersion::GetLocalNetworkVersion()));
 	// The names its AI players go by: a player's hero cannot take one of them.
 	TArray<TSharedPtr<FJsonValue>> Names;

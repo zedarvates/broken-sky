@@ -1,6 +1,14 @@
 #include "BSOdycerMode.h"
 #include "BSOdycerHUD.h"
 #include "BSNetCall.h"
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+#include "DevTools/BSDevSettings.h"
+#include "Engine/GameViewportClient.h"
+#include "Styling/CoreStyle.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/Text/STextBlock.h"
+#endif
 #include "Camera/CameraActor.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
@@ -48,12 +56,17 @@ void ABSOdycerMode::BeginPlay()
 	if (GetNetMode() != NM_Standalone) return Fail();
 	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerProbe="), TestDirection);
 	bWelcome = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWelcome"));
+	bResumeProbe = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerResumeProbe"));
+	if (bResumeProbe && (TestDirection || !bWelcome ||
+		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) ||
+		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop")))) return Fail();
 	Hero = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_HERO"));
 	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
 	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
 	bHewProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewProbe"));
-	if (!Zone.Start(GetWorld(), TestDirection, bWelcome)) return Fail();
+	if (!Zone.Start(GetWorld(), TestDirection, bWelcome) || (bResumeProbe && !Zone.bLoaded)) return Fail();
 	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
+	SentAt = FPlatformTime::Seconds();
 	Enter();
 #else
 	bDone = true;
@@ -136,7 +149,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
 			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
 		Initial = Position;
-		if (TestDirection && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
+		if (bResumeProbe || (TestDirection && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe"))))
 			bBagOpen = bBagRefresh = true;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
 	}
@@ -215,12 +228,34 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	// Rebase every prediction, including a rejected or obstructed move.
 	Display = Confirmed = Position;
 	Peers = MoveTemp(Snapshot);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	SnapshotAt = FPlatformTime::Seconds();
+	RoundTripMs = (SnapshotAt - SentAt) * 1000.;
+	ConfirmedSequence = Sequence;
+	WorldGeneration = Reply.Text(TEXT("generation"));
+	bLastBlocked = false;
+	if (Sequence && Reply.Body->TryGetBoolField(TEXT("blocked"), bLastBlocked) && bLastBlocked) ++BlockedCount;
+#endif
 	bPending = false;
+	// Only observe acknowledged state. The fresh-hero route must never run on resume.
+	if (bResumeProbe)
+	{
+		if (!Position.Equals(Initial, 1.)) return Fail();
+		if (ReadyAt == 0. && Sequence > 0 && !Peers.IsEmpty() && !QuestPhase.IsEmpty() &&
+			!bBagRefresh && !BagSilver.IsEmpty() && HeroLevelCap)
+		{
+			ReadyAt = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Display, TEXT("SkyClient resumed %s phase=%s level=%u xp=%u hp=%u/%u stacks=%d silver=%s peers=%d"),
+				*PrimarySkill, *QuestPhase, HeroLevel, HeroXP, PlayerHP, PlayerMaxHP, BagRows.Num(), *BagSilver, Peers.Num());
+		}
+		return;
+	}
 	if (TestDirection == 0) return;
 	bSawPeer |= !Peers.IsEmpty();
 	for (const auto& Pair : Peers)
 	{
 		const FVector& First = FirstSeen.FindOrAdd(Pair.Key, Pair.Value);
+		bPeerStarted |= FVector::DistSquared2D(First, Pair.Value) > FMath::Square(10.);
 		bPeerMoved |= (First.Y - Pair.Value.Y) * TestDirection > 10.;
 	}
 	bMoved |= (Position.Y - Initial.Y) * TestDirection > 10.;
@@ -738,7 +773,7 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	bInteract = false;
 	const FString Result = Reply.Text(TEXT("result"));
 	QuestPhase = Reply.Text(TEXT("phase"));
-	if (TestDirection && Result != TEXT("ok")) return Fail();
+	if ((TestDirection || bResumeProbe) && Result != TEXT("ok")) return Fail();
 	if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active"))
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Point = nullptr;
@@ -781,16 +816,25 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (bDone) return;
 	const double Now = FPlatformTime::Seconds();
+	if (bResumeProbe)
+	{
+		if (Now - Started > 150.) return Fail();
+		if (ReadyAt > 0. && Now - ReadyAt >= 14.) return Finish();
+	}
 	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (!TestDirection) UpdateInspector(*PC, Now);
+#endif
 	if (BagFeedbackUntil > 0. && Now >= BagFeedbackUntil)
 	{
 		GearResult.Reset();
 		BagFeedbackUntil = 0.;
 	}
 	if (BagProofUntil > 0. && Now >= BagProofUntil) return Finish();
-	if (!TestDirection && Zone.bLoaded)
+	const bool bManual = !TestDirection && !bResumeProbe;
+	if (bManual && Zone.bLoaded)
 	{
 		if (bShopOpen && (IsFallen() || FVector::Dist2D(Confirmed, Vendor.Feet) > 400.)) bShopOpen = false;
 		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() &&
@@ -841,7 +885,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	SelectCreature(!TestDirection && PC->WasInputKeyJustPressed(EKeys::Tab));
+	SelectCreature(bManual && PC->WasInputKeyJustPressed(EKeys::Tab));
 	const auto* Mob = Zone.GetCreatures().Find(HewTarget);
 	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
 		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(IsRangedPrimary() ? 2150. : 210.);
@@ -850,7 +894,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) BoltTarget = Victim->Feet;
 	}
 	else if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
-	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
+	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && ((bManual && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
 	if (!bPending && !bPickup && !LootPoints.IsEmpty())
 	{
@@ -869,7 +913,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	{
 		const auto* Drop = LootPoints.Find(LootTarget);
 		const bool bProbeInReach = bHewProbe && Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(190.);
-		if (bProbeInReach || (!TestDirection && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
+		if (bProbeInReach || (bManual && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
 	}
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty() && (!bAwaitingBolt || Now >= NextBoltRead)) RequestHew();
@@ -877,17 +921,19 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	else if (!bPending && !ShopAction.IsEmpty()) RequestShop();
 	else if (!bPending && !FoodIntent.IsEmpty()) RequestFood();
 	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
-	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
+	int32 X = !bManual ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));
-	int32 Z = TestDirection ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
-	if (!TestDirection && Zone.bLoaded) Z = -Z;
-	if (IsFallen()) X = Z = 0;
+	int32 Z = !bManual ? 0 : int32(PC->IsInputKeyDown(EKeys::W)) - int32(PC->IsInputKeyDown(EKeys::S));
+	if (bManual && Zone.bLoaded) Z = -Z;
+	// The short counter-route can hit its wall before the other client has a first sample.
+	// Wait for observed motion on either axis. Still require the signed movement proof above.
+	if (IsFallen() || (TestDirection == -1 && bWelcome && Zone.bLoaded && !bPeerStarted)) X = Z = 0;
 	if (bWelcome && !IsFallen())
 	{
 		const FVector Delta = QuestPoint - Confirmed;
 		const bool bOffered = QuestPhase == TEXT("offered");
 		const bool bActive = QuestPhase == TEXT("active");
-		if (!TestDirection)
+		if (bManual)
 		{
 			bInteract |= PC->WasInputKeyJustPressed(EKeys::E);
 			if (!Zone.bLoaded && GEngine) GEngine->AddOnScreenDebugMessage(710001, 1.f, FColor::White, Journal);
@@ -941,6 +987,9 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (!bPending && Now >= NextInput)
 	{
 		NextInput = Now + .08;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		SentAt = Now;
+#endif
 		bPending = true;
 		auto Request = MakeShared<FJsonObject>();
 		Request->SetStringField(TEXT("session"), Session);
@@ -962,6 +1011,106 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	Zone.SyncContact(GetWorld(), 2, Vendor.Actor, Vendor.Feet);
 	RenderPlayers();
 }
+
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+void ABSOdycerMode::CloseInspector()
+{
+	if (Inspector && GetWorld() && GetWorld()->GetGameViewport())
+		GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Inspector.ToSharedRef());
+	InspectorBody.Reset();
+	Inspector.Reset();
+}
+
+void ABSOdycerMode::UpdateInspector(APlayerController& PC, double Now)
+{
+	const UBSDevSettings* Settings = UBSDevSettings::Get();
+	const bool bToggle = PC.WasInputKeyJustPressed(Settings->OpenKey);
+	if (!Settings->bEnabled || (Inspector && (bToggle || PC.WasInputKeyJustPressed(EKeys::Escape))))
+	{
+		if (Inspector) CloseInspector();
+		return;
+	}
+	if (!Inspector)
+	{
+		UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+		if (!bToggle || !Viewport) return;
+		bShowPeers = false;
+		NextRefresh = 0;
+		const FLinearColor Gold(1.f, .73f, .32f);
+		SAssignNew(Inspector, SVerticalBox)
+			.Visibility(EVisibility::HitTestInvisible)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(18.f)
+			[
+				SNew(SBorder)
+				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(.012f, .025f, .047f, .96f))
+				.Padding(18.f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("ULTIMATE ODYCER   /   INSPECTOR")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16)).ColorAndOpacity(Gold)
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)
+					[
+						SAssignNew(InspectorBody, STextBlock)
+						.MinDesiredWidth(460.f).WrapTextAt(460.f)
+						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+						.ColorAndOpacity(FLinearColor::White)
+					]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(STextBlock).Text(FText::FromString(TEXT("Tab   Overview / Nearby      Esc   Close")))
+						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+						.ColorAndOpacity(Gold)
+					]
+				]
+			];
+		Viewport->AddViewportWidgetContent(Inspector.ToSharedRef(), 120);
+	}
+	if (PC.WasInputKeyJustPressed(EKeys::Tab))
+	{
+		bShowPeers = !bShowPeers;
+		NextRefresh = 0;
+	}
+	if (Now < NextRefresh) return;
+	NextRefresh = Now + .25;
+	const double Age = Now - SnapshotAt;
+	FString Lines = FString::Printf(TEXT("%s   |   Snapshot %.1f s old   |   %.0f ms RTT\nActor %s   /   Generation %s\n"),
+		Age > 2. ? TEXT("STALE") : TEXT("LIVE"), Age, RoundTripMs, *ActorId, *WorldGeneration);
+	if (bShowPeers)
+	{
+		Lines += FString::Printf(TEXT("\nNEARBY   /   %d visible peers\n"), Peers.Num());
+		TArray<FString> Ids;
+		Peers.GetKeys(Ids);
+		Ids.Sort([this](const FString& A, const FString& B)
+		{
+			const double Left = FVector::DistSquared(Confirmed, Peers.FindChecked(A));
+			const double Right = FVector::DistSquared(Confirmed, Peers.FindChecked(B));
+			return Left == Right ? A < B : Left < Right;
+		});
+		if (Ids.IsEmpty()) Lines += TEXT("No other actors in this snapshot.");
+		for (int32 I = 0; I < FMath::Min(Ids.Num(), 8); ++I)
+			Lines += FString::Printf(TEXT("%s      %.1f m\n"), *Ids[I], FVector::Dist(Confirmed, Peers.FindChecked(Ids[I])) / 100.);
+		if (Ids.Num() > 8) Lines += TEXT("Showing the closest eight.");
+	}
+	else
+	{
+		// Inverse of SkyPosition. Never report the predicted camera as a server coordinate.
+		Lines += FString::Printf(TEXT("\nWORLD   /   %d visible peers\nUO metres     X %.2f     Y %.2f     Z %.2f\nInput confirmed %d / %d    |    Blocked %d\n"),
+			Peers.Num(), Confirmed.Y / 100., Confirmed.Z / 100., Confirmed.X / 100., ConfirmedSequence, Sequence, BlockedCount);
+		if (bLastBlocked) Lines += TEXT("Last move blocked by server.\n");
+		Lines += TEXT("\nQUEST   /   Last journal response\n");
+		if (!bWelcome) Lines += TEXT("Welcome scenario disabled.");
+		else if (Journal.IsEmpty()) Lines += TEXT("Waiting for journal...");
+		else Lines += Journal.Replace(TEXT(" | XP "), TEXT("\nXP "));
+		if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active"))
+			Lines += FString::Printf(TEXT("\nObjective   %.1f m"), (QuestPoint - Confirmed).Size2D() / 100.);
+	}
+	InspectorBody->SetText(FText::FromString(Lines));
+}
+#endif
 
 void ABSOdycerMode::RenderPlayers()
 {
@@ -1027,6 +1176,9 @@ void ABSOdycerMode::Fail()
 
 void ABSOdycerMode::Finish()
 {
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	CloseInspector();
+#endif
 	ClearBag();
 	bBagOpen = bBagRefresh = false;
 	Zone.ClearView();
@@ -1038,7 +1190,7 @@ void ABSOdycerMode::Finish()
 		Session.Reset();
 		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/logout"), Request, [](const FBSNetAnswer&) {});
 	}
-	if (TestDirection) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
+	if (TestDirection || bResumeProbe) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
 }
 
 void ABSOdycerMode::EndPlay(const EEndPlayReason::Type Reason)

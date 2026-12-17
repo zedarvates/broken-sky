@@ -1,0 +1,24 @@
+# Host layout 1:2:2, two rendered clients at 1280x720 or larger. See server/plugins/README.md.
+# Each hero takes three personal notices. Count the blocks actually drawn after closing the board.
+2.00 EnableCheats
+2.20 BSUIDebug 1
+2.50 BSNetStartTogether 2
+3.00 BSNetWatch 0
+20.00 BSNetGive level 5
+21.00 BSNetPlace -139855 52740 ground 90
+24.00 BSLook 90 -10
+26.00 BSUITarget none
+27.30 BSQuestUse
+30.00 BSBoardExpectShown bd_dawnglade 0
+31.00 BSNetStartTogether 2
+32.00 BSBoardTakeAll 3
+35.00 BSBoardWaitTaken bd_dawnglade 3
+36.00 BSBoardExpectShown bd_dawnglade 3
+37.00 BSUIKey Escape
+39.00 BSNetStartTogether 2
+40.00 BSNetSee tracker_ready who=Saelis level=5
+40.20 BSNetSeeWait tracker_ready
+43.00 BSBoardExpectTracker 2 2 1
+44.00 shot plugin_tracker_a
+46.00 BSNetStartTogether 2
+48.00 quit

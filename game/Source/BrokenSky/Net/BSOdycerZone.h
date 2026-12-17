@@ -30,6 +30,13 @@ struct FBSOdycerZone
 	bool bLoaded = false;
 
 private:
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	FString LyraActor;
+	bool bLocalLyra = false;
+	bool bPartyReplay = false;
+	double ReplayStart = 0.;
+	int32 ReplayFrame = 0;
+#endif
 	struct FView
 	{
 		TWeakObjectPtr<class ASkeletalMeshActor> Model;

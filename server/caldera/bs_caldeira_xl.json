@@ -1,0 +1,7080 @@
+{
+  "dungeon_id": "bs_caldeira_xl",
+  "name": "La Caldeira des Trois Sceaux",
+  "theme": "cave",
+  "min_level": 5,
+  "max_level": 12,
+  "base_difficulty": "normal",
+  "time_limit_minutes": 15,
+  "reward_schema_version": 1,
+  "rewards": [],
+  "lot": {
+    "width": 48,
+    "depth": 48,
+    "cell_size": 1,
+    "floor_height": 3
+  },
+  "levels": [
+    {
+      "depth": 0,
+      "tiles": [
+        {
+          "x": 1,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 1,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 1,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 2,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 3,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 13,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 4,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 13,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 5,
+          "z": 33,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 13,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 6,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 6,
+          "z": 33,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 7,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 7,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 7,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 33,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 7,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 8,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 8,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 9,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 9,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 11,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 17,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 10,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 10,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 17,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 11,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 11,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 11,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 11,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 11,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 11,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 17,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 12,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 12,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 12,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 12,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 12,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 12,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 13,
+          "z": 17,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 13,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 13,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 13,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 13,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 13,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 13,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 13,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 13,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 13,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 17,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 14,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 14,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 14,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 14,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 14,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 14,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 18,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 15,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 15,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 15,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 15,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 16,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 16,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 16,
+          "z": 19,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 16,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 16,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 17,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 17,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 18,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 18,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 19,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 19,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 20,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 20,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 20,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 20,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 20,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 2,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 21,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 21,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 21,
+          "z": 40,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 21,
+          "z": 44,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 2,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 39,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 22,
+          "z": 40,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 44,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 22,
+          "z": 45,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 2,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 39,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 23,
+          "z": 40,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 44,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 23,
+          "z": 45,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 2,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 39,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 24,
+          "z": 40,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 44,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 24,
+          "z": 45,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 25,
+          "z": 2,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 12,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 20,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 32,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 25,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 25,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 25,
+          "z": 40,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 25,
+          "z": 44,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 26,
+          "z": 21,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 23,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 31,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 26,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 26,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 26,
+          "z": 41,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 26,
+          "z": 43,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 3,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 11,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 22,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 27,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 27,
+          "z": 42,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 28,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 28,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 29,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 29,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 30,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 30,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 30,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 29,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 30,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 30,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 31,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 32,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 33,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 34,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 35,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 11,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 36,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 36,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 36,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 36,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 9,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 10,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 11,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 15,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 16,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 17,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 37,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 37,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 37,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 37,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 37,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 37,
+          "z": 38,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 9,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 10,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 11,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 13,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 14,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 18,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 38,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 38,
+          "z": 37,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 10,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 11,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 12,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 19,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 39,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 39,
+          "z": 36,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 10,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 20,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 40,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 34,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 40,
+          "z": 35,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 41,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 41,
+          "z": 33,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 42,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 21,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 42,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 42,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 42,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 42,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 42,
+          "z": 32,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 43,
+          "z": 4,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 10,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 22,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 43,
+          "z": 23,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 43,
+          "z": 24,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 30,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 43,
+          "z": 31,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 44,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 44,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 5,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 9,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 25,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 45,
+          "z": 29,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 6,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 7,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 8,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 26,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 27,
+          "part_id": "sol_marbre_sombre"
+        },
+        {
+          "x": 46,
+          "z": 28,
+          "part_id": "sol_marbre_sombre"
+        }
+      ],
+      "walls": [
+        {
+          "x": 1,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 1,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 1,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 1,
+          "z": 12,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 1,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 26,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 26,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 27,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 31,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 2,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 25,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 3,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 14,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 24,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 4,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 7,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 14,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 5,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 6,
+          "z": 7,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 6,
+          "z": 14,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 6,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 6,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 6,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 14,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 21,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 35,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 7,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 15,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 8,
+          "z": 35,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 17,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 20,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 24,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 25,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 9,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 24,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 26,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 26,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 27,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 31,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 37,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 10,
+          "z": 36,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 38,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 11,
+          "z": 37,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 15,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 12,
+          "z": 38,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 17,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 13,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 14,
+          "z": 17,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 14,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 14,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 14,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 14,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 15,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 6,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 6,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 35,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 16,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 4,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 5,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 35,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 17,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 18,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 3,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 3,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 12,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 42,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 43,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 19,
+          "z": 42,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 3,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 7,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 12,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 24,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 41,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 41,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 44,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 20,
+          "z": 43,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 2,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 2,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 28,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 40,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 40,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 45,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 21,
+          "z": 44,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 2,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 28,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 39,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 46,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 22,
+          "z": 45,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 2,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 28,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 23,
+          "z": 46,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 2,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 28,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 39,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 24,
+          "z": 46,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 45,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 2,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 2,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 28,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 40,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 40,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 25,
+          "z": 45,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 44,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 3,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 7,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 8,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 12,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 24,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 41,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 41,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 26,
+          "z": 44,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 43,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 3,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 3,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 12,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 42,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 27,
+          "z": 43,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 42,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 28,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 4,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 5,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 29,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 6,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 6,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 30,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 21,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 35,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 31,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 31,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 35,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 32,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 17,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 33,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 16,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 34,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 35,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 26,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 26,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 27,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 35,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 36,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 15,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 16,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 17,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 21,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 25,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 37,
+          "z": 39,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 38,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 6,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 6,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 13,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 15,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 14,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 18,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 18,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 23,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 38,
+          "z": 38,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 37,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 5,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 5,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 11,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 13,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 12,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 19,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 19,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 39,
+          "z": 37,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 36,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 5,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 20,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 20,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 34,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 40,
+          "z": 36,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 35,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 4,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 41,
+          "z": 34,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 42,
+          "z": 33,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 42,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 42,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 42,
+          "z": 21,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 21,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 42,
+          "z": 33,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 32,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 4,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 4,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 11,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 10,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 22,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 22,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 23,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 24,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 30,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 43,
+          "z": 32,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 31,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 5,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 10,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 44,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 45,
+          "z": 5,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 5,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 45,
+          "z": 10,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 9,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 45,
+          "z": 25,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 25,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 45,
+          "z": 30,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 29,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 6,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 6,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 7,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 9,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 8,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 26,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 26,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 27,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 46,
+          "z": 29,
+          "edge": "N",
+          "part_id": "mur_pierre_brute"
+        },
+        {
+          "x": 47,
+          "z": 28,
+          "edge": "W",
+          "part_id": "mur_pierre_brute"
+        }
+      ],
+      "markers": [
+        {
+          "x": 23,
+          "z": 44,
+          "part_id": "entree",
+          "rotation": 0
+        },
+        {
+          "x": 4,
+          "z": 10,
+          "part_id": "spawner",
+          "rotation": 0,
+          "ref": "goblin"
+        },
+        {
+          "x": 23,
+          "z": 30,
+          "part_id": "spawner",
+          "rotation": 0,
+          "ref": "goblin"
+        },
+        {
+          "x": 43,
+          "z": 7,
+          "part_id": "spawner",
+          "rotation": 0,
+          "ref": "goblin"
+        },
+        {
+          "x": 23,
+          "z": 7,
+          "part_id": "boss",
+          "rotation": 0,
+          "ref": "custom_beast_01"
+        },
+        {
+          "x": 23,
+          "z": 3,
+          "part_id": "sortie",
+          "rotation": 0
+        }
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "BSDemonComponent.h"
 #include "BSDemonTypes.h"
+#include "BSNetHeroSection.h"
 #include "BSSaveSection.h"
 #include "BSDemonSubsystem.generated.h"
 
@@ -19,6 +20,7 @@ class UAnimMontage;
 class UNiagaraComponent;
 class UNiagaraSystem;
 class UStaticMeshComponent;
+struct FStreamableHandle;
 
 /**
  * the secret quest (task demon-001): five red stones, a pentagram in a wood, a demon in an arena on the mountain. No
@@ -57,7 +59,7 @@ class UStaticMeshComponent;
  * stones are not all dark is never let in (the pentagram shows him its question marks).
  */
 UCLASS()
-class BROKENSKY_API UBSDemonSubsystem : public UTickableWorldSubsystem, public IBSSaveSection
+class BROKENSKY_API UBSDemonSubsystem : public UTickableWorldSubsystem, public IBSSaveSection, public IBSNetHeroSection
 {
 	GENERATED_BODY()
 
@@ -422,7 +424,18 @@ public:
 	virtual void ReadSave(const FJsonObject& In, int32 SavedVersion) override;
 	virtual void ResetSave() override;
 
+	// IBSNetHeroSection "demon": the same of each player's hero, in his record on a realm server.
+	virtual FName GetSectionName() const override { return GetSaveName(); }
+	virtual int32 GetSectionVersion() const override { return GetSaveVersion(); }
+	virtual bool IsReadyFor(const FBSNetHeroRef& Hero) const override;
+	virtual bool WriteHero(const FBSNetHeroRef& Hero, FJsonObject& Out) const override;
+	virtual bool ReadHero(const FBSNetHeroRef& Hero, const FJsonObject& In, int32 SavedVersion) override;
+	virtual void StartHero(const FBSNetHeroRef& Hero) override;
+
 private:
+	void WritePart(const UBSDemonComponent* Part, FJsonObject& Out) const;
+	void ReadPart(UBSDemonComponent& Part, const FJsonObject& In);
+	void ResetPart(UBSDemonComponent& Part);
 	static void RegisterOnce();
 	static FBSDemonData& Data();
 	static void LoadData();
@@ -725,6 +738,9 @@ private:
 	float KneelSeenFor = 0.f;
 	bool bKneelSeen = false;
 	bool bSeenSent = false;
+
+	/** Background preload of the demon's look assets so runtime spawns avoid Game Thread IO hitches. */
+	TSharedPtr<FStreamableHandle> LookAssetsHandle;
 	/** The body that word named. */
 	TWeakObjectPtr<ACharacter> SeenSentFor;
 	bool bChoiceOffered = false;

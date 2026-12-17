@@ -1,0 +1,20 @@
+# clients: -CaldeiraLocal
+# The online runner starts both heroes on L_Zone. Confirm the stone, UI and return to the game.
+2.0 EnableCheats
+3.0 BSNetWatch 0
+24.0 BSNetPlace -80160 -34400 ground 0
+24.3 BSNetPlaceOther -79640 -34400 ground 180
+26.0 BSLook 0 -12
+29.0 BSWhere
+30.0 shot caldera_a_stone
+31.0 BSUIKeyDown F8
+31.3 BSUIKeyUp F8
+39.0 shot caldera_a_scores
+58.0 shot caldera_a_role
+74.0 shot caldera_a_revision
+78.0 BSNetPlace -81300 -34400 ground 0
+78.3 BSNetPlaceOther -78500 -34400 ground 180
+82.0 shot caldera_a_closed
+84.0 BSNetSee caldera who=Saelis mode=walking riding=0
+85.0 BSNetSee caldera_other who=Vaenor mode=walking riding=0
+90.0 quit

@@ -1,0 +1,11 @@
+{
+ "Administration  /  Plugins": "管理  /  插件",
+ "Quest tracker": "任务追踪",
+ "Custom layout": "自定义布局",
+ "Default layout": "默认布局",
+ "Quest limit: {Limit}": "任务上限：{Limit}",
+ "No extra quest limit": "无额外任务限制",
+ "Spacing: {Gap}": "间距：{Gap}",
+ "Offline preview  /  F10 to close": "离线预览  /  按 F10 关闭",
+ "Read only  /  F10 to close": "只读  /  按 F10 关闭"
+}

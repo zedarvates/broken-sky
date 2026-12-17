@@ -112,6 +112,12 @@ class WorldTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.session.move(1, 0)
 
+    def test_close_before_admission_sends_nothing(self):
+        stream = Stream(b"")
+        World(stream).close()
+        self.assertEqual(stream.requests, [])
+        self.assertTrue(stream.data.closed)
+
     def test_login_does_not_return_or_store_bearer_tokens(self):
         class Connection(Stream):
             def __enter__(self):
@@ -130,3 +136,8 @@ class WorldTests(unittest.TestCase):
             session = World.connect(provider, "Ada", "sample", b"a" * 32)
         self.assertEqual(game.requests[1], frame(13, b"\0\3jwt"))
         self.assertNotIn(b"jwt", vars(session).values())
+        self.assertEqual(session.runtime, 0)
+        session.close()
+        session.close()
+        self.assertEqual(game.requests[2:], [frame(3, b"")])
+        self.assertTrue(game.data.closed)

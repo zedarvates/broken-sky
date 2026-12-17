@@ -1,0 +1,15 @@
+# One board, three notices. Compare the same camera before and after the host enables the plugin.
+0.5 BSUIScale 1.0
+1.0 BSQuestLog 1
+1.2 BSAIOnline 0
+1.4 BSCombatClass cl_knight
+1.6 BSCombatLevel 6
+1.8 BSQuestReset
+2.0 BSUICuts start 0 0
+2.4 BSQuestGoto ob_notice_board 1 220 0
+3.6 BSQuestUse
+4.6 BSBoardTakeAll 3
+5.0 BSUIKey Escape
+6.0 BSUIState
+7.0 shot tracker
+8.0 quit

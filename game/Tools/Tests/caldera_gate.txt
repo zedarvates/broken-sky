@@ -1,0 +1,15 @@
+# Long Look, same player camera before and after the stone is enabled.
+0.5 BSUIScale 1
+6.0 BSDev goto -80160 -34400 0 land
+9.0 BSLook 0 -12
+10.0 BSWhere
+12.0 shot caldera_gate_stone
+13.0 BSUIKeyDown F8
+13.3 BSUIKeyUp F8
+22.0 shot caldera_gate_scores
+# Press, move two pixels inside Fermer and release. Slate needs a hover event.
+22.5 BSUIDragTo screen 0.9665 0.033 screen 0.968 0.033
+23.0 BSDev goto -81300 -34400 0 land
+26.0 BSWhere
+27.0 shot caldera_gate_closed
+29.0 quit

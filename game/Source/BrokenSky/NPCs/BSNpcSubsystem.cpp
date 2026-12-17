@@ -559,10 +559,29 @@ bool UBSNpcSubsystem::AskForBodies()
 		{
 			Paths.AddUnique(Body->Mesh);
 		}
-		const FBSNpcBody* Own = Data.Npcs.IsValidIndex(Person.Spec) ? Data.FindBody(Data.Npcs[Person.Spec].Id, Person.bFemale, Person.RaceId) : nullptr;
-		if (Own && Own->Mesh.IsValid())
+		if (Data.Npcs.IsValidIndex(Person.Spec))
 		{
-			Paths.AddUnique(Own->Mesh);
+			const FBSNpcSpec& Spec = Data.Npcs[Person.Spec];
+			const FBSNpcBody* Own = Data.FindBody(Spec.Id, Person.bFemale, Person.RaceId);
+			if (Own && Own->Mesh.IsValid())
+			{
+				Paths.AddUnique(Own->Mesh);
+			}
+			if (Spec.Skin.IsValid())
+			{
+				Paths.AddUnique(Spec.Skin);
+			}
+			for (const FBSNpcProp& Prop : Spec.Props)
+			{
+				if (Prop.Mesh.IsValid())
+				{
+					Paths.AddUnique(Prop.Mesh);
+				}
+			}
+			if (Spec.Aura.IsValid())
+			{
+				Paths.AddUnique(Spec.Aura);
+			}
 		}
 	}
 	if (Paths.Num() == 0)

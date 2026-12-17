@@ -2,6 +2,8 @@
 // log (L). Everything is read from the quests lane's subsystem while it is painted; the buttons call its functions.
 
 #include "SBSHud.h"
+#include "BSGameState.h"
+#include "Engine/World.h"
 #include "BSUIIcons.h"
 #include "BSUIMapSigns.h"
 #include "BSUIRewards.h"
@@ -481,23 +483,26 @@ void SBSQuestTracker::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 			FBSUIPaint::WrapText(BSFMT("+{Count} more in the quest log", { TEXT("Count"), Count }), LineType.Font, Group.Size.X - 16.f, Paint.GetScale(), 0, Out);
 		}
 	};
-	auto HeightOf = [&Blocks, &TitleType, &LineType](int32 Kept, int32 FoldCount)
+	const UWorld* World = Owner.IsValid() ? Owner->GetWorld() : nullptr;
+	const ABSGameState* State = World ? World->GetGameState<ABSGameState>() : nullptr;
+	const float BlockGap = State ? State->TrackerGap() : 10.f;
+	auto HeightOf = [&Blocks, &TitleType, &LineType, BlockGap](int32 Kept, int32 FoldCount)
 	{
 		float High = 22.f;
 		for (int32 Block = 0; Block < Kept; ++Block)
 		{
 			for (const FRow& Row : Blocks[Block])
 			{
-				High += (Row.bTitle && Row.bFirstOfLine && Block > 0 ? 10.f : 0.f) + (Row.bTitle ? TitleType.LinePx : LineType.LinePx);
+				High += (Row.bTitle && Row.bFirstOfLine && Block > 0 ? BlockGap : 0.f) + (Row.bTitle ? TitleType.LinePx : LineType.LinePx);
 			}
 		}
 		return High + (FoldCount > 0 ? 10.f + FoldCount * LineType.LinePx : 0.f);
 	};
 	// Too tall for the room (long lines, a small screen): the last quests are folded too, whole, so that the fold's line
 	// is always there to say they are in the log (board-002); at the very least the fold's line alone.
-	int32 Kept = Blocks.Num();
+	int32 Kept = State ? FMath::Min(Blocks.Num(), State->TrackerQuestLimit()) : Blocks.Num();
 	TArray<FString> Fold;
-	FoldRows(Folded, Fold);
+	FoldRows(Folded + Blocks.Num() - Kept, Fold);
 	while (Kept > 0 && HeightOf(Kept, Fold.Num()) > Group.Size.Y)
 	{
 		--Kept;
@@ -532,7 +537,12 @@ void SBSQuestTracker::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 	float Height = 22.f;
 	for (int32 Index = 0; Index < Rows.Num(); ++Index)
 	{
-		Height += ((Rows[Index].bTitle || Rows[Index].bFold) && Rows[Index].bFirstOfLine && Index > 0 ? 10.f : 0.f) + (Rows[Index].bTitle ? TitleType.LinePx : LineType.LinePx);
+		const FRow& Row = Rows[Index];
+		if ((Row.bTitle || Row.bFold) && Row.bFirstOfLine && Index > 0)
+		{
+			Height += Row.bFold ? 10.f : BlockGap;
+		}
+		Height += Row.bTitle ? TitleType.LinePx : LineType.LinePx;
 	}
 	Height = FMath::Min(Height, Group.Size.Y);
 
@@ -565,7 +575,7 @@ void SBSQuestTracker::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 		const FBSUITypeStyle& Type = Row.bTitle ? TitleType : LineType;
 		if ((Row.bTitle || Row.bFold) && Row.bFirstOfLine && Index > 0)
 		{
-			Y += 10.f;
+			Y += Row.bFold ? 10.f : BlockGap;
 		}
 		if (Y + Type.LinePx > Group.Size.Y)
 		{

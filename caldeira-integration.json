@@ -1,0 +1,35 @@
+{
+  "route": "direct",
+  "objective": "Ateliers locaux et liaison WebAdmin dans le dépôt",
+  "max_retries": 2,
+  "criteria": {
+    "editor": "Editeur de rencontres",
+    "server": "Permissions et tests du service",
+    "panel": "Panneau local"
+  },
+  "max_reviews": 3,
+  "files": [
+    "server/caldera/bosses.html",
+    "server/caldera/bosses.json",
+    "server/caldera/bs_caldeira_xl.json",
+    "server/caldera/caldera.py",
+    "server/caldera/combat.py",
+    "server/caldera/index.html",
+    "server/caldera/test_boss.py",
+    "server/caldera/test_caldera.py",
+    "server/caldera/test_editor.cjs",
+    "server/caldera/test_panel.cjs",
+    "server/caldera/test_stone.py",
+    "server/caldera/test_uo.py",
+    "server/caldera/uo_stone.py",
+    "server/caldera/.gitignore",
+    "docs/CALDEIRA.md"
+  ],
+  "variables": {},
+  "version": 1,
+  "trigger": "Broken Sky",
+  "constraints": [
+    "Sans déploiement"
+  ],
+  "id": "bs-caldera-service-28037"
+}

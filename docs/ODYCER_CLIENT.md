@@ -360,6 +360,44 @@ direction moves away and waits for the other actor to leave. Require
 `SkyClient confirmed welcome reward` and `SkyClient confirmed departure`
 respectively, then restart the private GameServer and inspect both journals.
 
+### Reopen both heroes in Unreal after a restart
+
+Use two living heroes on an isolated West Field server with layout 5 and
+the level curve enabled. Record each position, primary skill, vitals,
+journal, silver, stack IDs and equipment before exiting. Keep the same
+database and checkpoint store when restarting the GameServer. Wait for
+it to be ready and obtain a new session for each hero. Keep credentials
+and session handles out of command lines and screenshots.
+
+Start the two Development clients together. For each process, supply
+`BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO` in its private environment.
+Use a fresh user directory and log per client. Adapt the listener port
+and paths to your local setup. The previous direction and route flags
+must be omitted.
+
+```powershell
+& "$env:BROKEN_SKY_ENGINE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" `
+  (Resolve-Path game/BrokenSky.uproject).Path `
+  "/Game/BrokenSky/Maps/L_Zone?game=/Script/BrokenSky.BSOdycerMode" `
+  -game -unattended -nosound -NoLiveCoding -BSNoLoading -RenderOffscreen `
+  -windowed -ResX=1280 -ResY=720 -ForceRes -d3d12 -BSAccountsPort=7700 `
+  -BSOdycerWelcome -BSOdycerWestField -BSOdycerResumeProbe `
+  "-UserDir=$RunDir" "-ABSLOG=$RunDir/resume.log"
+```
+
+The resume probe reads the bag and journal and sends stationary inputs.
+It waits for a peer and the server's progression snapshot. It requests
+`Dawnglade-resumed.png` after ten seconds of observation and exits four
+seconds later. In each fresh log require `SkyClient resumed` with the
+expected values, `SkyClient resume frame requested`, a clean exit and
+no `SkyClient stopped`. Inspect both PNGs. Compare the full inventory
+response against the original item IDs and slots, including items
+outside the visible bag page. Confirm each peer's ID and position against
+the other client's new admission. The summary alone cannot verify those
+details. Automatic reconnection during a network outage is a separate test.
+
+### Inventory and equipment checks
+
 For the [Dawnglade route](ODYCER_ZONE.md), add `-BSOdycerBagProbe` to
 both game processes to fetch each initial inventory and refresh the first
 after turn-in. Look for `SkyClient bag stacks=` in both logs. With

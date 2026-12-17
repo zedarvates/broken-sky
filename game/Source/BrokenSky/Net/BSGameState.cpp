@@ -1,12 +1,48 @@
 #include "BSGameState.h"
 #include "BrokenSky.h"
 #include "Engine/World.h"
+#include "HAL/PlatformMisc.h"
 #include "Net/UnrealNetwork.h"
+
+void ABSGameState::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	if (!HasAuthority() || !GetWorld()->IsGameWorld())
+	{
+		return;
+	}
+	// Only the host reads the operator's environment. Never read a join URL or a player profile.
+	const FString Layout = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_TRACKER_LAYOUT"));
+	if (Layout.IsEmpty())
+	{
+		return;
+	}
+	// Strict v1 format: 1:<1..5>:<0..12>. Reject signs, whitespace and partial numbers.
+	if ((Layout.Len() == 5 || Layout.Len() == 6) && Layout.StartsWith(TEXT("1:"))
+		&& Layout[2] >= '1' && Layout[2] <= '5' && Layout[3] == ':'
+		&& Layout[4] >= '0' && Layout[4] <= '9'
+		&& (Layout.Len() == 5 || (Layout[4] == '1' && Layout[5] >= '0' && Layout[5] <= '2')))
+	{
+		const int32 Gap = FCString::Atoi(*Layout + 4);
+		TrackerLayout = static_cast<uint8>(1 + (Layout[2] - '1') * GapCount + Gap);
+		UE_LOG(LogBrokenSky, Display, TEXT("Tracker plugin host: max_quests=%d gap=%.0f"), TrackerQuestLimit(), TrackerGap());
+	}
+	else
+	{
+		UE_LOG(LogBrokenSky, Warning, TEXT("Invalid BS_TRACKER_LAYOUT, using the default quest tracker"));
+	}
+}
+
+void ABSGameState::OnRep_TrackerLayout()
+{
+	UE_LOG(LogBrokenSky, Display, TEXT("Tracker plugin client: max_quests=%d gap=%.0f"), TrackerQuestLimit(), TrackerGap());
+}
 
 void ABSGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ABSGameState, RealmName);
+	DOREPLIFETIME(ABSGameState, TrackerLayout);
 }
 
 double ABSGameState::GetServerWorldTimeSeconds() const

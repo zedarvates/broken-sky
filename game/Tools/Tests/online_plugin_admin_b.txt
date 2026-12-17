@@ -1,0 +1,8 @@
+# Second ordinary client. Request the same read-only window.
+2.0 EnableCheats
+2.5 BSNetStartTogether 2
+3.0 BSNetWatch 0
+23.0 BSNetStartTogether 2
+24.0 BSUIKey F10
+33.0 BSNetStartTogether 2
+36.0 quit
