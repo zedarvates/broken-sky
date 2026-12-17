@@ -177,6 +177,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			GearIntent.Reset();
 			FoodIntent.Reset();
 			HewIntent.Reset();
+			bAwaitingBolt = false;
 			bPickup = bInteract = false;
 			if (bBagOpen && HP != PlayerHP)
 			{
@@ -453,7 +454,7 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	// hint for the mesh and the inventory response for its equipped state.
 	FName WeaponClass = NAME_None;
 	if (bMainHand && HasWeaponView())
-		WeaponClass = IsTwinCut() ? TEXT("cl_skirmisher") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("cl_mender") : TEXT("cl_archer");
+		WeaponClass = IsRuneBolt() ? TEXT("cl_mage") : IsTwinCut() ? TEXT("cl_skirmisher") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("cl_mender") : TEXT("cl_archer");
 	Zone.SetPrimaryWeapon(WeaponClass);
 	if (!bBagOpen) return;
 	BagRows = MoveTemp(Rows);
@@ -470,11 +471,11 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 		if (QuestPhase == TEXT("completed") && TestDirection == 1)
 		{
 			const bool bCheckWeapon = HasWeaponView() && FParse::Param(FCommandLine::Get(),
-				IsTwinCut() ? TEXT("BSOdycerDaggersProbe") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("BSOdycerCrookProbe") : TEXT("BSOdycerBowProbe"));
+				IsRuneBolt() ? TEXT("BSOdycerStaffProbe") : IsTwinCut() ? TEXT("BSOdycerDaggersProbe") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("BSOdycerCrookProbe") : TEXT("BSOdycerBowProbe"));
 			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerGearProbe")) && GearSequence < (bCheckWeapon ? 6 : 4))
 			{
 				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") :
-					GearSequence >= 4 ? (IsTwinCut() ? TEXT("Needle Daggers") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("Curlwood Crook") : TEXT("Ashwood Bow")) : TEXT("Reeve's Badge");
+					GearSequence >= 4 ? (IsRuneBolt() ? TEXT("Shardtip Staff") : IsTwinCut() ? TEXT("Needle Daggers") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("Curlwood Crook") : TEXT("Ashwood Bow")) : TEXT("Reeve's Badge");
 				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(Target); });
 				if (BagCursor == INDEX_NONE) return Fail();
 				GearIntent = BagIds[BagCursor];
@@ -565,6 +566,7 @@ void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
 
 const TCHAR* ABSOdycerMode::PrimaryName() const
 {
+	if (IsRuneBolt()) return TEXT("Rune Bolt");
 	if (IsTwinCut()) return TEXT("Twin Cut");
 	if (PrimarySkill == TEXT("sk_dawn_spark")) return TEXT("Dawn Spark");
 	if (PrimarySkill == TEXT("sk_quick_shot")) return TEXT("Quick Shot");
@@ -577,9 +579,14 @@ void ABSOdycerMode::RequestHew()
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("target"), HewIntent);
-	Request->SetStringField(TEXT("skill"), PrimarySkill);
-	Request->SetNumberField(TEXT("sequence"), ++HewSequence);
-	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/attack"), Request,
+	if (!bAwaitingBolt)
+	{
+		Request->SetStringField(TEXT("skill"), PrimarySkill);
+		++HewSequence;
+		if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) BoltTarget = Victim->Feet;
+	}
+	Request->SetNumberField(TEXT("sequence"), HewSequence);
+	FBSNetCall::Post(FBSNetCall::GetPort(), bAwaitingBolt ? TEXT("/uo/cast-result") : TEXT("/uo/attack"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
 		{
 			if (Weak.IsValid()) Weak->ReceiveHew(Reply);
@@ -593,6 +600,22 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		Reply.Text(TEXT("target")) != HewIntent) return Fail();
 	const FString Result = Reply.Text(TEXT("result"));
 	const double Now = FPlatformTime::Seconds();
+	if (IsRuneBolt() && Result == TEXT("pending"))
+	{
+		if (!bAwaitingBolt)
+		{
+			BoltStart = Now;
+			Zone.ShowPrimary(BoltTarget);
+			bAwaitingBolt = true;
+			if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient Rune Bolt started %d"), HewSequence);
+		}
+		if (Now - BoltStart > 8.) return Fail();
+		NextBoltRead = Now + .12;
+		bPending = false;
+		return;
+	}
+	if (IsRuneBolt() && !bAwaitingBolt && (Result == TEXT("ok") || Result == TEXT("defeated"))) return Fail();
+	bAwaitingBolt = false;
 	if (Result == TEXT("ok") || Result == TEXT("defeated"))
 	{
 		const bool bDead = Result == TEXT("defeated");
@@ -622,7 +645,13 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 			if (!Interrupted.IsEmpty()) HewResult += TEXT("   /   ") + Interrupted.Replace(TEXT("_"), TEXT(" "));
 			if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Twin Cut %s"), *Detail);
 		}
-		if (HasWeaponView())
+		if (IsRuneBolt())
+		{
+			Zone.ShowRuneImpact(BoltTarget);
+			ShotDirection = (Zone.Project(BoltTarget) - Zone.Project(Confirmed)).GetSafeNormal2D();
+			FrameShotUntil = Now + 1.45;
+		}
+		else if (HasWeaponView())
 		{
 			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent))
 			{
@@ -636,13 +665,14 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		}
 		if (bDead)
 		{
-			if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
+			if (IsRuneBolt()) LootPoints.Add(HewIntent, BoltTarget);
+			else if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) LootPoints.Add(HewIntent, Victim->Feet);
 			LootTarget = HewIntent;
 			const FVector* Drop = LootPoints.Find(HewIntent);
 			bPickup = Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(250.);
 			if (bHewProbe) bHewComplete = true;
 		}
-		NextHew = Now + 1.05;
+		NextHew = Now + (IsRuneBolt() ? .75 : 1.05);
 	}
 	else
 	{
@@ -789,7 +819,11 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const auto* Mob = Zone.GetCreatures().Find(HewTarget);
 	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
 		FVector::DistSquared(Mob->Feet, Confirmed) <= FMath::Square(IsRangedPrimary() ? 2150. : 210.);
-	if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
+	if (bAwaitingBolt)
+	{
+		if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) BoltTarget = Victim->Feet;
+	}
+	else if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
 	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && ((!TestDirection && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
 	if (!bPending && !bPickup && !LootPoints.IsEmpty())
@@ -812,7 +846,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (bProbeInReach || (!TestDirection && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
 	}
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
-	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
+	else if (!bPending && !HewIntent.IsEmpty() && (!bAwaitingBolt || Now >= NextBoltRead)) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
 	else if (!bPending && !ShopAction.IsEmpty()) RequestShop();
 	else if (!bPending && !FoodIntent.IsEmpty()) RequestFood();
@@ -859,7 +893,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 					WatchReturnUntil = Now + 12.;
 					UE_LOG(LogTemp, Display, TEXT("SkyClient observing return"));
 				}
-				if (!bStopForHew && Now >= WatchReturnUntil && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
+				if (!bAwaitingBolt && !bStopForHew && Now >= WatchReturnUntil && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
 			}
 			else if (!bPending && !bHold && bSawPeer && (bOffered || bActive))
 			{

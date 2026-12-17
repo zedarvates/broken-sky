@@ -88,7 +88,7 @@ class GatewayTests(unittest.TestCase):
                 self.request("enter", hero="3", zone=WEST_FIELD, **{key: "sk_quick_shot"})
         self.world.enter.assert_not_called()
         for native, primary in (("ranger", "sk_quick_shot"), ("warrior", "sk_hew"),
-                                ("healer", "sk_dawn_spark"), ("adventurer", "sk_twin_cut"), ("mage", "")):
+                                ("healer", "sk_dawn_spark"), ("adventurer", "sk_twin_cut"), ("mage", "sk_rune_bolt")):
             self.world.hero_class = native
             self.assertEqual(self.request("enter", hero="3", zone=WEST_FIELD)["primary"], primary)
 

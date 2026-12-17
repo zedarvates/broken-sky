@@ -8,7 +8,7 @@ from .world import WEST_FIELD, World
 from .quest import interact
 from .inventory import consume, equipment, inventory
 from .kits import CLASSES
-from .combat import ATTACKS, PRIMARY, loot
+from .combat import ATTACKS, PRIMARY, cast_result, loot
 from .shop import shop
 
 
@@ -60,6 +60,12 @@ class Link:
             reply = loot(world, seq, body.get("target"))
             self.loot_id = seq
             return reply
+        if path == "/cast-result":
+            if set(body) - {"ask", "session", "sequence", "target"}:
+                raise ValueError
+            # The server binds a receipt to session, actor, sequence and target.
+            # A later rejected intent must not invalidate an earlier cast.
+            return cast_result(world, body.get("sequence"), body.get("target"))
         if path == "/attack":
             seq = body.get("sequence")
             skill = body.get("skill")
@@ -134,7 +140,7 @@ class Link:
 
 class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
-             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/loot",
+             "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
              "/uo/consume", "/uo/shop", "/uo/logout")
 
     def __init__(self, provider, manifest):

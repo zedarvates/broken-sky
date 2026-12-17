@@ -22,6 +22,42 @@ class CombatTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             knight_hew(source)
 
+    def test_rune_profile(self):
+        catalog = read_catalog()
+        self.assertEqual(monster_templates(catalog)["broken_sky_creatures.json"]["sk_rune_bolt"],
+                         dict(damage=[16, 20], cast_ms=1500, speed_cm_s=3500, range_cm=3000,
+                              cooldown_ms=1000, min_level=1))
+        skill = catalog["classes"]["cl_mage"]["skills"][0]
+        for field, value in (("cast_time_s", 0), ("projectile_speed_cm_s", 0), ("range_cm", 3001)):
+            with patch.dict(skill, {field: value}), self.assertRaises(ValueError):
+                monster_templates(catalog)
+
+    def test_rune_cast_and_receipt(self):
+        intent = dict(self.intent, skill="sk_rune_bolt")
+        receipt = dict(sequence=1, target="9")
+        for extra in (dict(cast_ms=0), dict(damage=99), dict(result="ok"), dict(action=134)):
+            for route, request in (("/attack", intent), ("/cast-result", receipt)):
+                with self.assertRaises(ValueError):
+                    self.link.dispatch(route, {**request, **extra})
+        self.world.send.assert_not_called()
+        self.world.receive.side_effect = [REPLY.pack(6, 7, 1, 9, 8, 0, 0, 0),
+                                          REPLY.pack(134, 7, 1, 9, 8, 0, 0, 0),
+                                          REPLY.pack(6, 7, 2, 9, 6, 0, 0, 0),
+                                          REPLY.pack(134, 7, 1, 9, 0, 17, 33, 0),
+                                          REPLY.pack(134, 7, 1, 9, 1, 0, 0, 0)]
+        self.assertEqual(self.link.dispatch("/attack", intent), dict(receipt, result="pending"))
+        self.assertEqual(self.link.dispatch("/cast-result", receipt), dict(receipt, result="pending"))
+        self.assertEqual(self.link.dispatch("/attack", dict(intent, sequence=2))["result"], "cooldown")
+        self.assertEqual(self.link.dispatch("/cast-result", receipt),
+                         dict(receipt, result="ok", damage=17, hp=33, xp="0"))
+        self.assertEqual(self.link.dispatch("/cast-result", receipt), dict(receipt, result="stale"))
+
+    def test_rune_rejects_immediate_damage(self):
+        for status in (0, 7, 8):
+            self.world.receive.return_value = REPLY.pack(6, 7, 1, 9, status, 16, 34, 0)
+            with self.assertRaises(ProtocolError):
+                self.link.dispatch("/attack", dict(self.intent, skill="sk_rune_bolt"))
+
     def test_twin_profile(self):
         catalog = read_catalog()
         self.assertEqual(monster_templates(catalog)["broken_sky_creatures.json"]["sk_twin_cut"],

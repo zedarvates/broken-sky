@@ -133,7 +133,7 @@ void ABSOdycerHUD::DrawHUD()
 			FVector::Dist(Mode->Confirmed, *Feet) / 100.) : TEXT("[F]  Loot Driftstone");
 		Label(Hint, X + 12 * U, Y + 6 * U, .95f, Gold);
 	}
-	const bool bFeedback = FPlatformTime::Seconds() < Mode->FeedbackUntil;
+	const bool bFeedback = Mode->bAwaitingBolt || FPlatformTime::Seconds() < Mode->FeedbackUntil;
 	if (bReady && (Mob || bFeedback))
 	{
 		const float W = 328 * U;
@@ -152,7 +152,15 @@ void ABSOdycerHUD::DrawHUD()
 				FString::Printf(TEXT("[Tab] Target     [1] %s"), Mode->PrimaryName());
 			Label(Hint, L + 14 * U, T + 44 * U, .94f, Mist);
 		}
-		if (bFeedback) Label(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, Gold);
+		if (Mode->bAwaitingBolt)
+		{
+			const float Fraction = FMath::Clamp(float((FPlatformTime::Seconds() - Mode->BoltStart) / 1.5), 0.f, 1.f);
+			const float Row = T + (Mob ? 65 : 35) * U;
+			Label(Fraction < 1.f ? TEXT("Casting Rune Bolt") : TEXT("Awaiting impact"), L + 14 * U, Row, .98f, Gold);
+			DrawRect(Ink, L + 175 * U, Row + 6 * U, 139 * U, 6 * U);
+			DrawRect(Gold, L + 175 * U, Row + 6 * U, 139 * U * Fraction, 6 * U);
+		}
+		else if (bFeedback) Label(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, Gold);
 	}
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
@@ -201,6 +209,7 @@ void ABSOdycerHUD::DrawHUD()
 	{
 		const bool bRanged = Mode->IsRangedPrimary();
 		const bool bMidpoint = Mode->bHewProbe ? Mob && Mob->Health < Mob->Maximum &&
+			(!Mode->IsRuneBolt() || !Mode->bAwaitingBolt) &&
 			(!Mode->IsTwinCut() || (Mode->NextHew > 0. && Mode->NextHew - FPlatformTime::Seconds() <= .7)) &&
 			(!bRanged || Mode->FrameShotUntil - FPlatformTime::Seconds() <= .95) :
 			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))

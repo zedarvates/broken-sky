@@ -15,7 +15,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Presence | Scoped player rosters, authoritative positions and removal in the [UE development client](ODYCER_CLIENT.md) | Validate L_Zone interpolation and locomotion visually. Add server-driven appearance and equipment. |
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
-| Combat | Knight Hew, Archer Quick Shot, Mender Dawn Spark and Skirmisher Twin Cut, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
+| Combat | Knight Hew, Archer Quick Shot, Mender Dawn Spark, Skirmisher Twin Cut and Mage Rune Bolt, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
@@ -249,6 +249,41 @@ receipt request. Check that a replay or a foreign session cannot claim
 the receipt. Repeat with the daggers removed between strikes and check
 for zero additional damage. On logout inspect the server log as well as
 HP. A Driftstone can heal on returning home.
+
+### Mage Rune Bolt
+
+Upgrade the private Zig handler, West Field export, HTTP gateway and UE
+client together. A strict reader predating `sk_rune_bolt` can reject the
+new creature index. Keep `/uo/cast-result` available wherever the gateway
+accepts `/uo/attack`. Both use the same authenticated session.
+
+1. Send `/uo/attack` with the selected session, `skill` set to
+   `sk_rune_bolt`, target entity ID as a string and a fresh sequence.
+   Opcode 40 action 6 requires a living Mage with a usable Shardtip Staff,
+   a visible enemy, a clear segment and at most 30 m of separation.
+2. A `pending` reply starts the client presentation. Keep sending input.
+   The server owns a 1,500 ms timer. An accepted displacement before
+   launch interrupts the spell, even if the player immediately returns.
+   A second cast while the first is outstanding returns `cooldown`.
+3. At launch Zig checks eligibility again and schedules impact using the
+   3D distance and the exported speed of 35 m/s. At impact it checks
+   class, gear, life, path and range again, then rolls 16–20 rune damage
+   through the native magical damage calculator. Moving after launch
+   alone does not interrupt the projectile. Leaving range can still
+   prevent impact.
+4. Poll `/uo/cast-result` with the original session, sequence and target.
+   Opcode 40 action `0x86` reads the server receipt. Pending replies carry
+   no damage, HP or XP. The first terminal read consumes the receipt.
+   A foreign session, wrong target or repeated read gets `stale`.
+   The tick resolves damage independently of polling. A later accepted
+   cast can replace an unread result. Read the result before recasting.
+
+For a timing check, stand 18 m from a stationary Driftstone. A second
+session should see unchanged HP after 1.6 seconds and a hit after about
+2.02 seconds, even if the caster has yet to read the result. Repeat with
+movement during casting and with the staff removed before launch.
+Neither attempt should reduce HP. Test a blocked line and a target beyond
+30 m separately. Close the session to discard its pending work.
 
 ### Timed replacement
 

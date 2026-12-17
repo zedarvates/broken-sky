@@ -68,7 +68,16 @@ def twin_cut(world, sequence, target):
     raise ProtocolError("Missing second cut receipt")
 
 
+def rune_bolt(world, sequence, target):
+    return _strike(world, sequence, target, 6)
+
+
+def cast_result(world, sequence, target):
+    return _strike(world, sequence, target, 0x86)
+
+
 PRIMARY = {
+    "mage": ("sk_rune_bolt", rune_bolt),
     "warrior": ("sk_hew", hew),
     "ranger": ("sk_quick_shot", quick_shot),
     "healer": ("sk_dawn_spark", dawn_spark),
@@ -84,8 +93,10 @@ def _strike(world, sequence, target, action):
     if len(packet) != REPLY.size or not packet.startswith(request):
         raise ProtocolError("Mismatched combat result")
     _, _, _, _, status, damage, hp, xp = REPLY.unpack(packet)
-    if action == 0x85 and status == len(RESULTS) and not (damage or hp or xp):
+    if action in (6, 0x85, 0x86) and status == len(RESULTS) and not (damage or hp or xp):
         return dict(sequence=sequence, target=target, result="pending")
+    if action == 6 and status in (0, 7):
+        raise ProtocolError("Rune Bolt resolved before launch")
     if status >= len(RESULTS):
         raise ProtocolError("Unknown combat result")
     result = RESULTS[status]

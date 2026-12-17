@@ -37,6 +37,15 @@ def dawn_spark(catalog, classes_path=DATA / "classes.json"):
     return _primary(catalog, classes_path, "cl_mender", "sk_dawn_spark", "light", 2500)
 
 
+def rune_bolt(catalog, classes_path=DATA / "classes.json"):
+    profile = _primary(catalog, classes_path, "cl_mage", "sk_rune_bolt", "rune", 3000, cast=1.5)
+    skill, = [s for s in catalog["classes"]["cl_mage"]["skills"] if s["id"] == "sk_rune_bolt"]
+    speed = integer(skill["projectile_speed_cm_s"], 1)
+    if speed != 3500:
+        raise ValueError("Unsupported Rune Bolt speed")
+    return dict(profile, cast_ms=round(skill["cast_time_s"] * 1000), speed_cm_s=speed)
+
+
 def twin_cut(catalog, classes_path=DATA / "classes.json"):
     # BSCombatComponent spaces non-channel hits by 180 ms by default.
     profile = _primary(catalog, classes_path, "cl_skirmisher", "sk_twin_cut", "slashing", 220, hits=2)
@@ -45,10 +54,10 @@ def twin_cut(catalog, classes_path=DATA / "classes.json"):
     return dict(profile, hits=2, gap_ms=180)
 
 
-def _primary(catalog, classes_path, hero, key, kind, limit, hits=1):
+def _primary(catalog, classes_path, hero, key, kind, limit, hits=1, cast=0):
     skill, = [s for s in catalog["classes"][hero]["skills"] if s["id"] == key]
     fields = {"damage", "hits"} if hits > 1 else {"damage"}
-    if (integer(skill["slot"], 1) != 1 or skill["target"] != "enemy" or number(skill["cast_time_s"]) != 0
+    if (integer(skill["slot"], 1) != 1 or skill["target"] != "enemy" or number(skill["cast_time_s"]) != cast
             or skill["damage_kind"] != kind or set(skill["power"]) != fields
             or integer(skill["power"].get("hits", 1), 1) != hits):
         raise ValueError(f"Unsupported {key} profile")
@@ -163,5 +172,6 @@ def monster_templates(catalog):
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog),
                                              sk_quick_shot=quick_shot(catalog),
                                              sk_dawn_spark=dawn_spark(catalog),
-                                             sk_twin_cut=twin_cut(catalog))
+                                             sk_twin_cut=twin_cut(catalog),
+                                             sk_rune_bolt=rune_bolt(catalog))
     return docs

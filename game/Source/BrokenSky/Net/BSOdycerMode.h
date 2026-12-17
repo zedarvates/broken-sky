@@ -56,10 +56,14 @@ private:
 	TMap<FString, FVector> LootPoints;
 	int32 LootSequence = 0;
 	bool bPickup = false;
-	bool IsRangedPrimary() const { return PrimarySkill == TEXT("sk_quick_shot") || PrimarySkill == TEXT("sk_dawn_spark"); }
+	bool IsRuneBolt() const { return PrimarySkill == TEXT("sk_rune_bolt"); }
+	bool IsRangedPrimary() const { return IsRuneBolt() || PrimarySkill == TEXT("sk_quick_shot") || PrimarySkill == TEXT("sk_dawn_spark"); }
 	bool IsTwinCut() const { return PrimarySkill == TEXT("sk_twin_cut"); }
 	bool HasWeaponView() const { return IsRangedPrimary() || IsTwinCut(); }
 	const TCHAR* PrimaryName() const;
+	bool bAwaitingBolt = false;
+	double NextBoltRead = 0., BoltStart = 0.;
+	FVector BoltTarget = FVector::ZeroVector;
 	void RequestHew();
 	void ReceiveHew(const FBSNetAnswer& Reply);
 	void SelectCreature(bool bCycle);

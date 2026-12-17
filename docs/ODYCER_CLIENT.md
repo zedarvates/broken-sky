@@ -92,11 +92,16 @@ Press **1** to request the selected class's primary attack.
   within 2.2 m. Equip Needle Daggers and press **1** once. Stay in
   reach for the second strike 180 ms later. The HUD shows both damage
   amounts or the reason the second strike was interrupted.
+- Mages use [Rune Bolt](ODYCER_AUTHORITY.md#mage-rune-bolt) within
+  30 m. Equip the Shardtip Staff, select a creature and press **1**.
+  Stand still for the 1.5-second cast. Moving before launch interrupts
+  it. The progress bar estimates cast time. Wait for the server to
+  confirm impact before starting the next cast.
 
-The Archer, Mender and Skirmisher read the server inventory at admission even with
+The Archer, Mage, Mender and Skirmisher read the server inventory at admission even with
 the bag closed. The current starting kits allow one main hand per class.
 When UO reports it equipped the local view attaches the bow to the left
-hand, the crook to the right hand or a dagger to each hand. Both daggers
+hand, the staff or crook to the right hand or a dagger to each hand. Both daggers
 represent one item. Unequipping the pair removes both models. Other
 players' weapons are still outside the presence snapshot.
 
@@ -109,7 +114,7 @@ The weapon model and animation have no collision or hit detection.
 Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
 snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on a fresh Knight, Archer, Mender or Skirmisher. The creatures
+one victory and the welcome quest on any fresh class. The creatures
 can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
@@ -296,7 +301,7 @@ against the inventory after restarting the private server.
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
 the positive client. The flag retains its original name for compatibility.
-It pauses within 2.1 m for a Knight or Skirmisher and 21.5 m for an Archer or Mender and requests
+It pauses within 2.1 m for a Knight or Skirmisher and 21.5 m for an Archer, Mage or Mender and requests
 the admitted primary until Zig confirms defeat. After a ranged kill the
 probe resumes the route and requests pickup within 1.9 m of the recorded
 drop. Both routes continue to Maera. Add `-BSOdycerBowProbe` alongside
@@ -304,6 +309,7 @@ drop. Both routes continue to Maera. Add `-BSOdycerBowProbe` alongside
 after the badge test. Verify the empty main hand and the return of the
 original item ID in slot 13. For a Mender use `-BSOdycerCrookProbe`
 instead of `-BSOdycerBowProbe` to check the crook in the same slot.
+For a Mage use `-BSOdycerStaffProbe` to check the Shardtip Staff.
 For a Skirmisher use `-BSOdycerDaggersProbe` with `-BSOdycerGearProbe`.
 Check for one item ID and two models attached to `Gear_HandR` and
 `Gear_HandL`. Confirm that both disappear and return together.
@@ -376,3 +382,17 @@ and traded with Alder. Fresh gateway sessions after a server restart
 confirmed both inventories, positions and primary skills. A repeated
 turn-in was refused with 70 XP and three silver unchanged. Manual
 keyboard play and equipment visibility on the other client remain open.
+
+The automated Mage and Knight run used two UE 5.9 game processes
+(D3D12 and NullRHI). The first cast started at 21.42 m. Zig recorded
+launch at 1,506 ms and impact at 2,120 ms. The Mage received 13, 12 and
+11 input snapshots during the three casts. The hits removed 20, 17 and
+13 HP. Frame 2 showed the staff, rune effect, marker and 30/50 target HP.
+The client currently shows the gathering and impact effects. It does
+not render the projectile in flight. One pickup at 1.78 m collected both
+guaranteed test drops. The same staff was removed and re-equipped.
+The Mage ate one loaf to recover from 74 to 100 HP and traded at Alder.
+After restart, fresh gateway sessions verified both inventories, primary
+skills and positions. Replaying the quest turn-in left 70 XP and three
+silver. This build awards base kill XP. Level and gear modifiers remain
+to be integrated.

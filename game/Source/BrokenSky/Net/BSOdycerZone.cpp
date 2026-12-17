@@ -107,10 +107,22 @@ void FBSOdycerZone::SetPrimaryWeapon(FName ClassId)
 	{
 		Weapon->DestroyComponent();
 		Weapon.Reset();
-		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_skirmisher") ? TEXT("daggers") : WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
+		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_mage") ? TEXT("staff") : WeaponClass == TEXT("cl_skirmisher") ? TEXT("daggers") : WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
 	}
 	PrimaryClip.Reset();
 	WeaponClass = ClassId;
+}
+
+void FBSOdycerZone::ShowRuneImpact(const FVector& Target)
+{
+	const FView* Local = Views.Find(FString());
+	if (!Local || !Local->Model.IsValid()) return;
+	if (UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr,
+		TEXT("/Game/BrokenSky/VFX/Skills/Mage/NS_RuneBolt_Impact.NS_RuneBolt_Impact")))
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(Local->Model->GetWorld(), Impact,
+			Project(Target) + FVector(0., 0., 95.));
+	}
 }
 
 void FBSOdycerZone::ShowPrimary(const FVector& Target)
@@ -122,7 +134,16 @@ void FBSOdycerZone::ShowPrimary(const FVector& Target)
 	if (Aim.SizeSquared2D() > 1.) Model->SetActorRotation(FRotator(0., Aim.Rotation().Yaw - 90., 0.));
 	Model->GetSkeletalMeshComponent()->PlayAnimation(PrimaryClip.Get(), false);
 	ShotEnd = Model->GetWorld()->GetTimeSeconds() + PrimaryClip->GetPlayLength();
-	if (WeaponClass == TEXT("cl_mender"))
+	if (WeaponClass == TEXT("cl_mage"))
+	{
+		if (UNiagaraSystem* Gather = LoadObject<UNiagaraSystem>(nullptr,
+			TEXT("/Game/BrokenSky/VFX/Skills/Mage/NS_RuneBolt_Gather.NS_RuneBolt_Gather")))
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(Model->GetWorld(), Gather,
+				Model->GetActorLocation() + FVector(0., 0., 125.), Aim.Rotation());
+		}
+	}
+	else if (WeaponClass == TEXT("cl_mender"))
 	{
 		if (UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr,
 			TEXT("/Game/BrokenSky/VFX/Skills/Mender/NS_DawnSpark_Impact.NS_DawnSpark_Impact")))
@@ -175,11 +196,12 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
 			if (!Gear) return false;
 			const bool bTwin = WeaponClass == TEXT("cl_skirmisher");
+			const bool bMage = WeaponClass == TEXT("cl_mage");
 			const bool bMender = WeaponClass == TEXT("cl_mender");
 			if (!PrimaryClip.IsValid())
 				PrimaryClip.Reset(LoadObject<UAnimSequence>(nullptr, bTwin
 					? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Attack1HTwin.A_Hero_Attack1HTwin")
-					: bMender ? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
+					: (bMender || bMage) ? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
 					: TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
 			if (!PrimaryClip.IsValid()) return false;
 			auto AttachPiece = [&](const FBSGearPiece& Part) -> UStaticMeshComponent*
@@ -194,7 +216,7 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 				Piece->SetupAttachment(Mesh, Part.DrawnSocket);
 				Piece->RegisterComponent();
 				UE_LOG(LogTemp, Display, TEXT("SkyClient %s %s socket=%s collision=%d"),
-					bTwin ? TEXT("daggers") : bMender ? TEXT("crook") : TEXT("bow"),
+					bTwin ? TEXT("daggers") : bMage ? TEXT("staff") : bMender ? TEXT("crook") : TEXT("bow"),
 					*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
 				return Piece;
 			};

@@ -24,6 +24,7 @@ struct FBSOdycerZone
 	const TMap<FString, FCreature>& GetCreatures() const { return Creatures; }
 	void SetPrimaryWeapon(FName ClassId);
 	void ShowPrimary(const FVector& Target);
+	void ShowRuneImpact(const FVector& Target);
 	void ClearView();
 	double PreviewStart = 0.;
 	bool bLoaded = false;
