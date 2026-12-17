@@ -522,8 +522,26 @@ void UBSP2PTradeSubsystem::NotifySessionState(const FSession& Session) const
 			.AddInt(Self.bConfirmed ? 1 : 0)
 			.AddInt(Other.bConfirmed ? 1 : 0)
 			.AddInt(Self.Offers.Num())
-			.AddInt(Other.Offers.Num())
-			.SetText(HeroNameOf(Other.Controller.Get()));
+			.AddInt(Other.Offers.Num());
+
+		// Pack offered item IDs in Args.Names (max 6 + 6 = 12 <= MostNames 16) and bagSlot:count pairs in Args.Text.
+		auto PackMeta = [&Args](const TArray<FBSP2POfferSlot>& Offers)
+		{
+			FString Out;
+			for (int32 Index = 0; Index < Offers.Num(); ++Index)
+			{
+				Args.AddName(Offers[Index].ItemId);
+				if (Index > 0)
+				{
+					Out += TEXT(",");
+				}
+				Out += FString::Printf(TEXT("%d:%d"), Offers[Index].BagSlot, Offers[Index].Count);
+			}
+			return Out;
+		};
+		const FString OwnMeta = PackMeta(Self.Offers);
+		const FString OtherMeta = PackMeta(Other.Offers);
+		Args.SetText(FString::Printf(TEXT("%s\t%s\t%s"), *HeroNameOf(Other.Controller.Get()), *OwnMeta, *OtherMeta));
 		FBSNetRequests::Notify(Self.Controller.Get(), NoticeState, Args);
 	};
 	SendTo(Session.A, Session.B);
@@ -973,16 +991,37 @@ void UBSP2PTradeSubsystem::SendCancel()
 	FBSNetRequests::Send(GetWorld(), KindCancel, FBSNetArgs());
 }
 
+bool UBSP2PTradeSubsystem::CanOfferBagSlot(int32 BagSlot) const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	const UBSInventoryComponent* Bag = InventoryOf(PC);
+	if (!Bag)
+	{
+		return false;
+	}
+	const TArray<FBSBagSlot>& Slots = Bag->ReadSlots();
+	if (!Slots.IsValidIndex(BagSlot))
+	{
+		return false;
+	}
+	const FBSBagSlot& Held = Slots[BagSlot];
+	return !Held.ItemId.IsNone() && Held.Count > 0 && IsTradableItem(*Bag, Held.ItemId);
+}
+
 void UBSP2PTradeSubsystem::OnClientInvited(const FBSNetArgs& Args)
 {
 	ClientView.bHasInvite = true;
 	ClientView.InviteFrom = Args.Text;
 	ClientView.LastNotice = TEXT("invited");
+	ClientView.LastRefusal.Reset();
+	ClientView.StateChangedAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	UE_LOG(LogBrokenSky, Display, TEXT("P2PTrade: invited by %s"), *ClientView.InviteFrom);
 }
 
 void UBSP2PTradeSubsystem::OnClientState(const FBSNetArgs& Args)
 {
+	const bool bWasActive = ClientView.bActive;
 	ClientView.bHasInvite = false;
 	ClientView.bActive = true;
 	ClientView.TradeId = Args.Int(0);
@@ -993,8 +1032,51 @@ void UBSP2PTradeSubsystem::OnClientState(const FBSNetArgs& Args)
 	ClientView.bOtherLocked = Args.Int(5) != 0;
 	ClientView.bOwnConfirmed = Args.Int(6) != 0;
 	ClientView.bOtherConfirmed = Args.Int(7) != 0;
-	ClientView.PartnerName = Args.Text;
+
+	const int32 OwnCount = FMath::Clamp(Args.Int(8), 0, MaxOfferSlots);
+	const int32 OtherCount = FMath::Clamp(Args.Int(9), 0, MaxOfferSlots);
+	TArray<FString> Parts;
+	Args.Text.ParseIntoArray(Parts, TEXT("\t"), false);
+	ClientView.PartnerName = Parts.IsValidIndex(0) ? Parts[0] : Args.Text;
+
+	auto ParseOffers = [&Args](const FString& Meta, int32 NameOffset, int32 ExpectedCount, TArray<FBSP2POfferSlot>& Out)
+	{
+		Out.Reset();
+		TArray<FString> Pairs;
+		if (!Meta.IsEmpty())
+		{
+			Meta.ParseIntoArray(Pairs, TEXT(","), true);
+		}
+		for (int32 Index = 0; Index < ExpectedCount; ++Index)
+		{
+			const FName ItemId = Args.Name(NameOffset + Index);
+			if (ItemId.IsNone())
+			{
+				continue;
+			}
+			int32 BagSlot = INDEX_NONE;
+			int32 Count = 1;
+			if (Pairs.IsValidIndex(Index))
+			{
+				FString SlotStr, CountStr;
+				if (Pairs[Index].Split(TEXT(":"), &SlotStr, &CountStr))
+				{
+					BagSlot = FCString::Atoi(*SlotStr);
+					Count = FMath::Max(FCString::Atoi(*CountStr), 1);
+				}
+			}
+			Out.Add({ BagSlot, ItemId, Count });
+		}
+	};
+	ParseOffers(Parts.IsValidIndex(1) ? Parts[1] : FString(), 0, OwnCount, ClientView.OwnOffers);
+	ParseOffers(Parts.IsValidIndex(2) ? Parts[2] : FString(), OwnCount, OtherCount, ClientView.OtherOffers);
+
 	ClientView.LastNotice = TEXT("state");
+	ClientView.LastRefusal.Reset();
+	if (!bWasActive)
+	{
+		ClientView.StateChangedAt = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	}
 }
 
 void UBSP2PTradeSubsystem::OnClientRefused(const FBSNetArgs& Args)
@@ -1016,6 +1098,9 @@ void UBSP2PTradeSubsystem::OnClientDone(const FBSNetArgs& Args)
 	ClientView.bOtherLocked = false;
 	ClientView.bOwnConfirmed = false;
 	ClientView.bOtherConfirmed = false;
+	ClientView.OwnOffers.Reset();
+	ClientView.OtherOffers.Reset();
+	ClientView.LastRefusal.Reset();
 	++ClientView.CompletedCount;
 	ClientView.LastNotice = TEXT("done");
 	UE_LOG(LogBrokenSky, Display, TEXT("P2PTrade: trade %d completed"), Args.Int(0));
@@ -1033,6 +1118,8 @@ void UBSP2PTradeSubsystem::OnClientCancelled(const FBSNetArgs& Args)
 	ClientView.bOtherLocked = false;
 	ClientView.bOwnConfirmed = false;
 	ClientView.bOtherConfirmed = false;
+	ClientView.OwnOffers.Reset();
+	ClientView.OtherOffers.Reset();
 	ClientView.LastNotice = TEXT("cancelled");
 	UE_LOG(LogBrokenSky, Display, TEXT("P2PTrade: cancelled (%s)"), *Args.Text);
 }

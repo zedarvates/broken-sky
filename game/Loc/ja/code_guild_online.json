@@ -1,0 +1,8 @@
+{
+ "Invite to guild": "ギルドに招待",
+ "Player guilds are only available online.": "プレイヤーギルドはオンライン時のみ利用できます。",
+ "Usage: /gfound <guild name>": "使い方: /gfound <ギルド名>",
+ "Invite whom? Type /ginvite and a name, or target a player first.": "誰を招待しますか？ /ginvite と名前を入力するか、先にプレイヤーをターゲットしてください。",
+ "<{Guild}> ({Count}): {Members}": "<{Guild}> ({Count}): {Members}",
+ "{Name} invites you to join <{Guild}>": "{Name} が <{Guild}> に招待しています"
+}

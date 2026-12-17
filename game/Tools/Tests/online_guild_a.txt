@@ -1,113 +1,16 @@
-# Online, the last kinds of quest (task online-a-001, lane light): the guild book, through the server. The FIRST client's
-# script (Saelis, mage); the second is online_guild_b.txt (Vaenor, knight). The scripts meet where one waits for the
-# other. Played by Tools/Online/run_online.ps1 (a server and two clients), with windows or without:
-#   pwsh -File Tools/Online/run_online.ps1 -Test online_guild -Port 7811 -Headless
-#   pwsh -File Tools/Online/run_online.ps1 -Test online_guild -Port 7811 -Headless -Lag 200 -Loss 5
-#   pwsh -File Tools/Online/run_online.ps1 -Test online_guild -Port 7811        (two windows, under the GPU lock)
-# The book's window opens on his own client at the ledger (or from Yrvane's window); its four actions (join, found,
-# leave, switch) are requests (quest.guild), and the server signs him in by the book's rules in his own book: he stands
-# at the ledger or by its keeper, A Banner to Stand Under is in his book, no leave of his is too fresh, and the name is
-# one of the ledger's (to join) or nobody's (to found). His guild is part of who he is: every window sees it
-# (Quests/BSQuestGuild.cpp: ServeGuild).
-#  1. Saelis asks to join far from the book (refused: too far), at the book before the quest (refused: no quest), and to
-#     leave a guild he is not in (refused). The book opens at the ledger; Join does nothing before the quest.
-#  2. He takes A Banner to Stand Under from Yrvane. Vaenor takes it too and founds a guild of his own in the book.
-#  3. Saelis asks to found a guild under Vaenor's name (taken), with a name of one letter (refused) and to join a guild
-#     the ledger has not (refused). He joins Sixth Chair Regulars in the book: the step counts. Asked to join another
-#     while he stands under a banner: refused. He leaves (asked twice); a join asked during the wait: refused.
-#  4. After the wait he joins Riftway Riders, and hands the quest in to Yrvane. Vaenor leaves his own guild: it closes.
-# The window is used through its own code (BSGuildPress: a row picked, a name typed, a button pressed): a game
-# without windows paints nothing, and the window's boxes for a click are measured as it paints.
-# What a pass needs: run_online.ps1's PASS.
+# Online persistent multiplayer guild test (Mission M7): Client A (Saelis) founds Dawn Watch, invites Vaenor, promotes him, leaves so Vaenor becomes leader.
+# Run: pwsh -File game/Tools/Online/run_online.ps1 -Test online_guild -Headless -NoCrowd
 2.00 EnableCheats
-2.20 BSUIDebug 1
-2.50 BSNetStartTogether 2
-3.00 BSNetWatch 0
-20.00 BSNetGive level 5
-20.40 BSNetGive quest q_the_reeves_welcome
-# ---- 1. far from the book; at the book before the quest
-21.00 BSNetPlace -138300 49500 ground -100
-23.00 BSNetAsk quest.guild 1 0 n:join t:Five_Hands
-# (the red line of the refusal on his screen, for the films' frame of a refused cheat)
-23.50 BSNetShot online_guild_00_a_cheat_refused
-24.00 BSNetPlace -143927 54058 ground 166
-25.00 BSLook 166 -14
-26.00 BSNetAsk quest.guild 1 0 n:join t:Five_Hands
-26.30 BSNetAsk quest.guild 1 0 n:leave
-27.50 BSNetRequests g_cheats quest.refused_TooFar_Saelis=1 quest.refused_NoQuest_Saelis=1 quest.refused_NoGuild_Saelis=1 quest.guild_done_Saelis=0
-28.00 BSUITarget none
-28.30 BSQuestUse
-29.50 BSUIExpect guild open
-29.60 BSUIExpect guildrows 10
-29.70 BSGuildExpect mayjoin no
-29.80 BSGuildExpect gate A_Banner_to_Stand_Under
-30.00 BSGuildPress pick Sixth_Chair_Regulars
-30.40 BSUIExpect guildchosen Sixth_Chair_Regulars
-30.60 BSGuildPress join
-31.50 BSUIExpect heroguild none
-31.70 BSNetShot online_guild_01_the_book_before_the_quest
-32.00 BSGuildPress close
-32.50 BSUIExpect guild closed
-# ---- 2. the quest from Yrvane
-33.00 BSNpcTalk yrvane
-34.50 BSUIExpect quest open
-35.00 BSQuestYes
-36.00 BSNetSee g_taken who=Saelis quests=q_a_banner_to_stand_under:a:0:-,q_the_reeves_welcome:d:1:- qlog=q_a_banner_to_stand_under
-36.10 BSNetSeeWait g_taken
-37.00 BSNetStartTogether 2
-# (Vaenor takes the quest and founds his guild)
-52.00 BSNetShot online_guild_02_saelis_sees_vaenor_found
-52.20 BSQuestExpectGuildOf Vaenor Lantern_Keepers
-56.00 BSNetStartTogether 2
-# ---- 3. the names the server refuses; a guild joined; a second join refused; a leave and its wait
-57.00 BSNetAsk quest.guild 1 0 n:found t:Lantern_Keepers
-57.30 BSNetAsk quest.guild 1 0 n:found t:Xy
-57.60 BSNetAsk quest.guild 1 0 n:join t:No_Such_Banner
-59.00 BSNetRequests g_names quest.refused_NameTaken_Saelis=1 quest.refused_BadName_Saelis=1 quest.refused_NoSuchGuild_Saelis=1 quest.guild_done_Saelis=0
-59.50 BSUITarget none
-60.00 BSQuestUse
-61.00 BSUIExpect guild open
-61.20 BSGuildExpect mayjoin yes
-61.50 BSGuildPress pick Sixth_Chair_Regulars
-61.90 BSUIExpect guildchosen Sixth_Chair_Regulars
-62.20 BSGuildPress join
-64.50 BSUIExpect heroguild Sixth_Chair_Regulars
-64.60 BSUIExpect chathas.You_have_joined yes
-64.70 BSNetSee g_joined who=Saelis quests=q_a_banner_to_stand_under:r:1:o1.1,q_the_reeves_welcome:d:1:-
-64.80 BSNetSeeWait g_joined
-65.00 BSNetShot online_guild_03_joined
-65.50 BSNetAsk quest.guild 1 0 n:join t:Five_Hands
-66.50 BSGuildPress leave
-67.00 BSGuildExpect ask leave
-67.50 BSGuildPress leave
-70.00 BSUIExpect heroguild none
-70.20 BSGuildExpect wait yes
-70.30 BSUIExpect chathas.You_have_left yes
-70.50 BSNetAsk quest.guild 1 0 n:join t:Five_Hands
-72.00 BSNetRequests g_wait quest.refused_InGuild_Saelis=1 quest.refused_Wait_Saelis=1 quest.guild_done_Saelis=2
-72.20 BSGuildExpect gate You_left_a_guild
-72.50 BSNetShot online_guild_04_left_and_a_join_refused
-# ---- 4. after the wait: another guild, and the quest handed in
-131.00 BSGuildExpect wait no
-131.20 BSGuildExpect mayjoin yes
-131.50 BSGuildPress pick Riftway_Riders
-132.00 BSUIExpect guildchosen Riftway_Riders
-132.30 BSGuildPress join
-135.00 BSUIExpect heroguild Riftway_Riders
-135.20 BSNetRequests g_after_wait quest.guild_done_Saelis=3
-# (a switch, asked at the book: from Riftway Riders to Sixth Chair Regulars; the judge's first read, 9 Dec)
-135.30 BSNetAsk quest.guild 1 0 n:switch t:Sixth_Chair_Regulars
-135.50 BSGuildPress close
-136.00 BSUIExpect guild closed
-136.20 BSUIExpect heroguild Sixth_Chair_Regulars
-136.50 BSNpcTalk yrvane
-138.00 BSUIExpect quest open
-138.50 BSQuestYes
-140.00 BSNetSee g_done who=Saelis quests=q_a_banner_to_stand_under:d:1:o1.1,q_the_reeves_welcome:d:1:- qlog=none bag=0:it_guild_emblem*1
-140.10 BSNetSeeWait g_done
-140.50 BSNpcBye
-141.00 BSNetShot online_guild_05_handed_in
-142.00 BSNetStartTogether 2
-142.50 BSNetRequests g_switched quest.guild_done_Saelis=4
-142.70 BSQuestExpectGuildOf Vaenor none
-150.00 quit
+20.00 BSNetPlace -136340 53543 ground 42
+24.00 BSGuild found Dawn Watch
+27.00 BSGuildExpect in_guild 1
+27.20 BSGuildExpect members 1
+27.40 BSGuildExpect rank leader
+27.60 BSGuildExpect name Dawn Watch
+29.00 BSGuild invite Vaenor
+35.00 BSGuildExpect members 2
+35.50 BSNetSee guild_both who=Saelis
+36.00 BSGuild promote Vaenor
+39.00 BSGuild leave
+42.00 BSGuildExpect in_guild 0
+48.00 quit

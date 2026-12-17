@@ -17,6 +17,8 @@
 #include "BSLoadingSettings.h"
 #include "BSLoadingSubsystem.h"
 #include "BSNet.h"
+#include "BSNetGuild.h"
+#include "BSNetP2PTrade.h"
 #include "BSNpcCharacter.h"
 #include "BSNpcSubsystem.h"
 #include "BSUICheats.h"
@@ -2686,6 +2688,104 @@ void UBSUISubsystem::SubmitChat(const FString& Typed)
 			{
 				// /invite Maera asks her into the group; /invite alone asks the target.
 				InviteToParty(Rest);
+			}
+			else if (Command == TEXT("trade"))
+			{
+				UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this);
+				FString TargetName = Rest.TrimStartAndEnd();
+				if (TargetName.IsEmpty() && Model.Target.bValid)
+				{
+					TargetName = Model.Target.Name;
+				}
+				if (!P2P || !FBSNet::IsJoinedClient(GetWorld()))
+				{
+					AddLocalError(BSLOC("Player trading is only available online."));
+				}
+				else if (TargetName.IsEmpty())
+				{
+					AddLocalError(BSLOC("Trade with whom? Type /trade and a name, or target a player first."));
+				}
+				else
+				{
+					P2P->SendInvite(TargetName);
+				}
+			}
+			else if (Command == TEXT("gfound") || Command == TEXT("ginvite") || Command == TEXT("gaccept") || Command == TEXT("gdecline") || Command == TEXT("gleave") || Command == TEXT("gkick") || Command == TEXT("groster"))
+			{
+				UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this);
+				if (!Guilds || !FBSNet::IsJoinedClient(GetWorld()))
+				{
+					AddLocalError(BSLOC("Player guilds are only available online."));
+				}
+				else if (Command == TEXT("gfound"))
+				{
+					const FString Name = Rest.TrimStartAndEnd();
+					if (Name.IsEmpty())
+					{
+						AddLocalError(BSLOC("Usage: /gfound <guild name>"));
+					}
+					else
+					{
+						Guilds->SendFound(Name);
+					}
+				}
+				else if (Command == TEXT("ginvite"))
+				{
+					FString TargetName = Rest.TrimStartAndEnd();
+					if (TargetName.IsEmpty() && Model.Target.bValid)
+					{
+						TargetName = Model.Target.Name;
+					}
+					if (TargetName.IsEmpty())
+					{
+						AddLocalError(BSLOC("Invite whom? Type /ginvite and a name, or target a player first."));
+					}
+					else
+					{
+						Guilds->SendInvite(TargetName);
+					}
+				}
+				else if (Command == TEXT("gaccept"))
+				{
+					Guilds->SendAccept();
+				}
+				else if (Command == TEXT("gdecline"))
+				{
+					Guilds->SendDecline();
+				}
+				else if (Command == TEXT("gleave"))
+				{
+					Guilds->SendLeave();
+				}
+				else if (Command == TEXT("gkick"))
+				{
+					const FString TargetName = Rest.TrimStartAndEnd();
+					if (!TargetName.IsEmpty())
+					{
+						Guilds->SendKick(TargetName);
+					}
+				}
+				else if (Command == TEXT("groster"))
+				{
+					const FBSGuildClientView& GV = Guilds->GetClientView();
+					if (!GV.bInGuild)
+					{
+						AddLocalError(BSLOC("You are not in a guild."));
+					}
+					else
+					{
+						FString List;
+						for (int32 I = 0; I < GV.Members.Num(); ++I)
+						{
+							if (I > 0) { List += TEXT(", "); }
+							List += FString::Printf(TEXT("%s (%s)"), *GV.Members[I].Name, *GV.Members[I].Rank);
+						}
+						AddChatLine(BSFMT("<{Guild}> ({Count}): {Members}",
+							FBSArg::Plain(TEXT("Guild"), GV.GuildName),
+							{ TEXT("Count"), GV.Members.Num() },
+							FBSArg::Plain(TEXT("Members"), List)), TEXT("chat.system"), false);
+					}
+				}
 			}
 			else if (Command == TEXT("leave") && FBSUIPartyLines::LeaveOnline(this))
 			{

@@ -35,6 +35,9 @@ struct FBSP2PTradeView
 	int32 CompletedCount = 0;
 	FString LastNotice;
 	FString LastRefusal;
+	TArray<FBSP2POfferSlot> OwnOffers;
+	TArray<FBSP2POfferSlot> OtherOffers;
+	double StateChangedAt = 0.0;
 };
 
 /**
@@ -88,6 +91,7 @@ public:
 	void SendCancel();
 
 	const FBSP2PTradeView& GetClientView() const { return ClientView; }
+	bool CanOfferBagSlot(int32 BagSlot) const;
 	FString DescribeState() const;
 	bool IsAddonConfigured() const { return bAddonConfigured; }
 	int32 GetEffectiveReachMeters() const { return FMath::RoundToInt(EffectiveReachCm / 100.f); }

@@ -37,7 +37,7 @@ BASE = int(os.environ.get("BS_ACCOUNTS_TEST_PORT", "7835"))
 DB_PORT, PORT, PORT_OFF = BASE, BASE + 1, BASE + 2
 RUN_PY = os.path.join(pg.ROOT, "run.py")
 EXTRA = ()
-TABLES = "tickets, sessions, realm_ai_names, heroes, realms, accounts, auth_events, account_codes"
+TABLES = "guild_members, guilds, tickets, sessions, realm_ai_names, heroes, realms, accounts, auth_events, account_codes"
 
 home = None
 keys = None

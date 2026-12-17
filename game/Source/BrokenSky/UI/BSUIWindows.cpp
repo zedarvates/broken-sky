@@ -19,6 +19,8 @@
 #include "BSItemSettings.h"
 #include "BSEffectsSubsystem.h"
 #include "BSGraphics.h"
+#include "BSNetGuild.h"
+#include "BSNetP2PTrade.h"
 #include "BSUIGroupPanel.h"
 #include "BSUISettings.h"
 #include "BSUIStyle.h"
@@ -112,10 +114,18 @@ bool UBSUISubsystem::IsPartVisible(FName Part) const
 	// A group's question stands over the map and every window until it is answered or gone.
 	static const FName GroupAsk(TEXT("group_ask"));
 	static const FName GroupMenu(TEXT("group_menu"));
+	static const FName P2PTradePart(TEXT("p2p_trade"));
 	if (Part == GroupAsk)
 	{
 		const UBSUIGroupPanel* Group = UBSUIGroupPanel::Get(this);
 		return Group && Group->HoldsAsk();
+	}
+	if (Part == P2PTradePart)
+	{
+		const UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this);
+		const UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this);
+		return (P2P && (P2P->GetClientView().bHasInvite || P2P->GetClientView().bActive))
+			|| (Guilds && Guilds->GetClientView().bHasInvite);
 	}
 	if (Part == WindowMap)
 	{
@@ -373,6 +383,24 @@ bool UBSUISubsystem::CloseTopWindow()
 		Group->CloseMenu();
 		return true;
 	}
+	if (UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this))
+	{
+		if (P2P->GetClientView().bActive)
+		{
+			P2P->SendCancel();
+			return true;
+		}
+		if (P2P->GetClientView().bHasInvite)
+		{
+			P2P->SendDecline();
+			return true;
+		}
+	}
+	if (UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this); Guilds && Guilds->GetClientView().bHasInvite)
+	{
+		Guilds->SendDecline();
+		return true;
+	}
 	for (const FName Window : { WindowSettings, WindowMenu })
 	{
 		if (IsWindowOpen(Window))
@@ -589,7 +617,11 @@ void UBSUISubsystem::UpdateEscapeKey()
 		return;
 	}
 	const UBSUIGroupPanel* Group = UBSUIGroupPanel::Get(this);
-	const bool bAny = (Group && Group->IsMenuOpen()) || Model.bBagOpen || Model.bMapOpen || Model.bCharacterOpen || Model.bMenuOpen || Model.bSettingsOpen || Model.bLogOpen || Model.bQuestDialog || Model.bMountChoice || Model.bBoardOpen || Model.bGuildOpen || Model.bDemonOpen
+	const UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this);
+	const UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this);
+	const bool bAny = (Group && Group->IsMenuOpen()) || (P2P && (P2P->GetClientView().bActive || P2P->GetClientView().bHasInvite))
+		|| (Guilds && Guilds->GetClientView().bHasInvite)
+		|| Model.bBagOpen || Model.bMapOpen || Model.bCharacterOpen || Model.bMenuOpen || Model.bSettingsOpen || Model.bLogOpen || Model.bQuestDialog || Model.bMountChoice || Model.bBoardOpen || Model.bGuildOpen || Model.bDemonOpen
 		|| Model.bVendorOpen || Model.bTrainerOpen || Model.bSkillsOpen || !Model.PicturesItem.IsNone();
 	for (FInputKeyBinding& Binding : InputComponent->KeyBindings)
 	{

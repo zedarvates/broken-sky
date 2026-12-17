@@ -19,6 +19,8 @@ enum class EBSUIGroupAct : uint8
 	Join,
 	Remove,
 	Leave,
+	Trade,
+	GuildInvite,
 };
 
 /** One row of the menu. */

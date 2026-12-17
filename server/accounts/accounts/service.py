@@ -58,7 +58,7 @@ from odycer.gateway import Gateway
 
 LOOPBACK = LOCAL_IPV4
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version int NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts (
@@ -127,6 +127,22 @@ CREATE TABLE IF NOT EXISTS realm_instances (
   instance text NOT NULL,
   PRIMARY KEY (realm, instance)
 );
+CREATE TABLE IF NOT EXISTS guilds (
+  id bigserial PRIMARY KEY,
+  realm int NOT NULL REFERENCES realms(id),
+  name text NOT NULL,
+  name_key text NOT NULL,
+  leader_hero bigint NOT NULL REFERENCES heroes(id),
+  created timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (realm, name_key)
+);
+CREATE TABLE IF NOT EXISTS guild_members (
+  guild bigint NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+  hero bigint PRIMARY KEY REFERENCES heroes(id) ON DELETE CASCADE,
+  rank text NOT NULL DEFAULT 'member',
+  joined timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS guild_members_by_guild ON guild_members (guild);
 """
 
 # A new process's visits go on from the database's clock in milliseconds, so a number is never given twice, even after
@@ -134,7 +150,11 @@ CREATE TABLE IF NOT EXISTS realm_instances (
 VISITS_FROM_CLOCK = "floor(extract(epoch from clock_timestamp()) * 1000)::bigint"
 
 PLAYER_PATHS = ("/login", "/realms", "/heroes", "/name", "/heroes/create", "/enter", "/logout") + auth.PATHS + Gateway.paths
-ROUTE_NAMES = PLAYER_PATHS + ("/realm/hello", "/realm/beat", "/realm/line", "/realm/ticket", "/realm/save", "/realm/leave")
+GUILD_ROUTES = (
+    "/realm/guild/create", "/realm/guild/join", "/realm/guild/leave",
+    "/realm/guild/kick", "/realm/guild/rank", "/realm/guild/info",
+)
+ROUTE_NAMES = PLAYER_PATHS + ("/realm/hello", "/realm/beat", "/realm/line", "/realm/ticket", "/realm/save", "/realm/leave") + GUILD_ROUTES
 LINE_NAME = re.compile(r"^[0-9a-f]{32}$")
 SECTION_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 TEST_LOGIN_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
@@ -203,6 +223,12 @@ class App:
             "/realm/hello": self.realm_hello, "/realm/beat": self.realm_beat, "/realm/line": self.realm_line,
             "/realm/ticket": self.realm_ticket,
             "/realm/save": self.realm_save, "/realm/leave": self.realm_leave,
+            "/realm/guild/create": self.realm_guild_create,
+            "/realm/guild/join": self.realm_guild_join,
+            "/realm/guild/leave": self.realm_guild_leave,
+            "/realm/guild/kick": self.realm_guild_kick,
+            "/realm/guild/rank": self.realm_guild_rank,
+            "/realm/guild/info": self.realm_guild_info,
         }
         with self.db() as c:
             if c.execute("SELECT to_regclass('public.schema_version') IS NOT NULL").fetchone()[0]:
@@ -680,6 +706,205 @@ class App:
 
     def realm_leave(self, body, address):
         return self.realm_save(body, address, leave=True)
+
+    # ------------------------------------------------------------------------------------------- persistent guilds (M7)
+    def _guild_payload(self, c, guild_id):
+        g = c.execute("SELECT id, name, leader_hero FROM guilds WHERE id = %s", (guild_id,)).fetchone()
+        if g is None:
+            return None
+        rows = c.execute(
+            "SELECT m.hero, h.name, h.level, m.rank, (h.online_realm IS NOT NULL) "
+            "FROM guild_members m JOIN heroes h ON h.id = m.hero "
+            "WHERE m.guild = %s "
+            "ORDER BY CASE m.rank WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, m.joined, m.hero",
+            (guild_id,),
+        ).fetchall()
+        return {
+            "id": g[0],
+            "name": g[1],
+            "leader": g[2],
+            "members": [
+                {"hero": r[0], "name": r[1], "level": r[2], "rank": r[3], "online": bool(r[4])}
+                for r in rows
+            ],
+        }
+
+    def _clean_guild_name(self, raw):
+        if not isinstance(raw, str):
+            raise Refused("bad_request")
+        clean = " ".join(raw.strip().split())
+        if len(clean) < 3 or len(clean) > 32 or any(ord(ch) < 32 for ch in clean):
+            raise Refused("guild_name_invalid")
+        key = names.key(clean)
+        if not key:
+            raise Refused("guild_name_invalid")
+        return clean, key
+
+    def realm_guild_create(self, body, address):
+        hero = body.get("hero")
+        if type(hero) is not int or hero <= 0:
+            raise Refused("bad_request")
+        name, key = self._clean_guild_name(body.get("name"))
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            h = c.execute("SELECT realm FROM heroes WHERE id = %s FOR UPDATE", (hero,)).fetchone()
+            if h is None or h[0] != realm:
+                raise Refused("hero_unknown")
+            if c.execute("SELECT 1 FROM guild_members WHERE hero = %s", (hero,)).fetchone():
+                raise Refused("already_in_guild")
+            if c.execute("SELECT 1 FROM guilds WHERE realm = %s AND name_key = %s", (realm, key)).fetchone():
+                raise Refused("guild_name_taken")
+            gid = c.execute(
+                "INSERT INTO guilds (realm, name, name_key, leader_hero) VALUES (%s, %s, %s, %s) RETURNING id",
+                (realm, name, key, hero),
+            ).fetchone()[0]
+            c.execute("INSERT INTO guild_members (guild, hero, rank) VALUES (%s, %s, 'leader')", (gid, hero))
+            c.execute(
+                "UPDATE heroes SET identity = jsonb_set(identity, '{guild}', to_jsonb(%s::text), true) WHERE id = %s",
+                (name, hero),
+            )
+            return {"guild": self._guild_payload(c, gid)}
+
+    def realm_guild_join(self, body, address):
+        guild_id, hero = body.get("guild"), body.get("hero")
+        if type(guild_id) is not int or guild_id <= 0 or type(hero) is not int or hero <= 0:
+            raise Refused("bad_request")
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            g = c.execute("SELECT name FROM guilds WHERE id = %s AND realm = %s FOR UPDATE", (guild_id, realm)).fetchone()
+            if g is None:
+                raise Refused("guild_unknown")
+            h = c.execute("SELECT realm FROM heroes WHERE id = %s FOR UPDATE", (hero,)).fetchone()
+            if h is None or h[0] != realm:
+                raise Refused("hero_unknown")
+            if c.execute("SELECT 1 FROM guild_members WHERE hero = %s", (hero,)).fetchone():
+                raise Refused("already_in_guild")
+            c.execute("INSERT INTO guild_members (guild, hero, rank) VALUES (%s, %s, 'member')", (guild_id, hero))
+            c.execute(
+                "UPDATE heroes SET identity = jsonb_set(identity, '{guild}', to_jsonb(%s::text), true) WHERE id = %s",
+                (g[0], hero),
+            )
+            return {"guild": self._guild_payload(c, guild_id)}
+
+    def realm_guild_leave(self, body, address):
+        hero = body.get("hero")
+        if type(hero) is not int or hero <= 0:
+            raise Refused("bad_request")
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            m = c.execute(
+                "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
+                "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
+                (hero, realm),
+            ).fetchone()
+            if m is None:
+                raise Refused("not_in_guild")
+            guild_id, rank = m
+            c.execute("DELETE FROM guild_members WHERE hero = %s", (hero,))
+            c.execute(
+                "UPDATE heroes SET identity = jsonb_set(identity, '{guild}', '\"\"'::jsonb, true) WHERE id = %s",
+                (hero,),
+            )
+            remaining = c.execute(
+                "SELECT hero FROM guild_members WHERE guild = %s "
+                "ORDER BY CASE rank WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, joined, hero LIMIT 1",
+                (guild_id,),
+            ).fetchone()
+            if remaining is None:
+                c.execute("DELETE FROM guilds WHERE id = %s", (guild_id,))
+                return {"disbanded": True, "new_leader": None, "guild": None}
+            new_leader = None
+            if rank == "leader":
+                new_leader = remaining[0]
+                c.execute("UPDATE guild_members SET rank = 'leader' WHERE hero = %s", (new_leader,))
+                c.execute("UPDATE guilds SET leader_hero = %s WHERE id = %s", (new_leader, guild_id))
+            return {"disbanded": False, "new_leader": new_leader, "guild": self._guild_payload(c, guild_id)}
+
+    def realm_guild_kick(self, body, address):
+        actor, target = body.get("actor"), body.get("target")
+        if type(actor) is not int or actor <= 0 or type(target) is not int or target <= 0 or actor == target:
+            raise Refused("bad_request")
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            a = c.execute(
+                "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
+                "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
+                (actor, realm),
+            ).fetchone()
+            if a is None:
+                raise Refused("not_in_guild")
+            guild_id, actor_rank = a
+            if actor_rank not in ("leader", "officer"):
+                raise Refused("no_permission")
+            t = c.execute("SELECT rank FROM guild_members WHERE guild = %s AND hero = %s FOR UPDATE", (guild_id, target)).fetchone()
+            if t is None:
+                raise Refused("not_in_guild")
+            target_rank = t[0]
+            if target_rank == "leader" or (actor_rank == "officer" and target_rank == "officer"):
+                raise Refused("no_permission")
+            c.execute("DELETE FROM guild_members WHERE hero = %s", (target,))
+            c.execute(
+                "UPDATE heroes SET identity = jsonb_set(identity, '{guild}', '\"\"'::jsonb, true) WHERE id = %s",
+                (target,),
+            )
+            return {"guild": self._guild_payload(c, guild_id)}
+
+    def realm_guild_rank(self, body, address):
+        actor, target, rank = body.get("actor"), body.get("target"), body.get("rank")
+        if (type(actor) is not int or actor <= 0 or type(target) is not int or target <= 0 or actor == target
+                or rank not in ("leader", "officer", "member")):
+            raise Refused("bad_request")
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            a = c.execute(
+                "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
+                "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
+                (actor, realm),
+            ).fetchone()
+            if a is None:
+                raise Refused("not_in_guild")
+            guild_id, actor_rank = a
+            if actor_rank != "leader":
+                raise Refused("no_permission")
+            t = c.execute("SELECT rank FROM guild_members WHERE guild = %s AND hero = %s FOR UPDATE", (guild_id, target)).fetchone()
+            if t is None:
+                raise Refused("not_in_guild")
+            if rank == "leader":
+                c.execute("UPDATE guild_members SET rank = 'officer' WHERE hero = %s", (actor,))
+                c.execute("UPDATE guild_members SET rank = 'leader' WHERE hero = %s", (target,))
+                c.execute("UPDATE guilds SET leader_hero = %s WHERE id = %s", (target, guild_id))
+            else:
+                c.execute("UPDATE guild_members SET rank = %s WHERE hero = %s", (rank, target))
+            return {"guild": self._guild_payload(c, guild_id)}
+
+    def realm_guild_info(self, body, address):
+        hero, guild_id = body.get("hero"), body.get("guild")
+        if hero is None and guild_id is None:
+            raise Refused("bad_request")
+        realm = body["realm"]
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            if guild_id is None:
+                if type(hero) is not int or hero <= 0:
+                    raise Refused("bad_request")
+                row = c.execute(
+                    "SELECT m.guild FROM guild_members m JOIN guilds g ON g.id = m.guild WHERE m.hero = %s AND g.realm = %s",
+                    (hero, realm),
+                ).fetchone()
+                if row is None:
+                    return {"guild": None}
+                guild_id = row[0]
+            else:
+                if type(guild_id) is not int or guild_id <= 0:
+                    raise Refused("bad_request")
+                if not c.execute("SELECT 1 FROM guilds WHERE id = %s AND realm = %s", (guild_id, realm)).fetchone():
+                    return {"guild": None}
+            return {"guild": self._guild_payload(c, guild_id)}
 
 
 # ----------------------------------------------------------------------------------------------- HTTP

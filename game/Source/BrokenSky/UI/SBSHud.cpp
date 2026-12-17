@@ -3,6 +3,7 @@
 #include "BSUICost.h"
 #include "SBSHudEmotes.h"
 #include "SBSHudGroup.h"
+#include "SBSHudP2PTrade.h"
 #include "BSUIGroupPanel.h"
 #include "BSHeroCharacter.h"
 #include "BSMountComponent.h"
@@ -1527,6 +1528,16 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 	}));
 	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(38)[ GroupMenu ];
 	Parts.Add(MakeTuple(FName(TEXT("group_menu")), FName(NAME_None), TSharedPtr<SWidget>(GroupMenu)));
+
+	// Player-to-player trade invite prompt and two-column trade window (SBSHudP2PTrade.cpp).
+	TSharedRef<SBSP2PTradeLayer> P2PTrade = SNew(SBSP2PTradeLayer, InOwner);
+	P2PTrade->SetVisibility(TAttribute<EVisibility>::CreateLambda([WeakOwner]()
+	{
+		const UBSUISubsystem* Now = WeakOwner.Get();
+		return (Now && Now->IsPartVisible(TEXT("p2p_trade"))) ? EVisibility::Visible : EVisibility::Collapsed;
+	}));
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(42)[ P2PTrade ];
+	Parts.Add(MakeTuple(FName(TEXT("p2p_trade")), FName(NAME_None), TSharedPtr<SWidget>(P2PTrade)));
 
 	// The menu and the settings lie over the map too.
 	TSharedRef<SBSPauseLayer> Pause = SNew(SBSPauseLayer, InOwner);

@@ -1,0 +1,8 @@
+{
+ "Invite to guild": "Пригласить в гильдию",
+ "Player guilds are only available online.": "Гильдии игроков доступны только в сети.",
+ "Usage: /gfound <guild name>": "Использование: /gfound <название гильдии>",
+ "Invite whom? Type /ginvite and a name, or target a player first.": "Кого пригласить? Введите /ginvite и имя или сначала выберите игрока целью.",
+ "<{Guild}> ({Count}): {Members}": "<{Guild}> ({Count}): {Members}",
+ "{Name} invites you to join <{Guild}>": "{Name} приглашает вас вступить в <{Guild}>"
+}

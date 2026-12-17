@@ -7,6 +7,8 @@
 #include "BSBodyTop.h"
 #include "BSMountComponent.h"
 #include "BSNet.h"
+#include "BSNetGuild.h"
+#include "BSNetP2PTrade.h"
 #include "BSPartySubsystem.h"
 #include "BSPlayerState.h"
 #include "BSText.h"
@@ -129,6 +131,14 @@ bool UBSUIGroupPanel::RowsOn(const AActor* Hero, TArray<FBSUIGroupRow>& Out) con
 	{
 		Out.Add({ EBSUIGroupAct::Remove, BSLOC("Remove from group") });
 	}
+	if (UBSP2PTradeSubsystem::Get(this))
+	{
+		Out.Add({ EBSUIGroupAct::Trade, BSLOC("Trade") });
+	}
+	if (const UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this); Guilds && Guilds->CanInviteFromClient())
+	{
+		Out.Add({ EBSUIGroupAct::GuildInvite, BSLOC("Invite to guild") });
+	}
 	if (Out.IsEmpty())
 	{
 		// Nothing can be asked of him now: the menu says why, so that the click is not a riddle.
@@ -145,6 +155,14 @@ void UBSUIGroupPanel::RowsOnMember(const FBSNetPartyMember& Member, TArray<FBSUI
 {
 	const bool bRemove = UBSPartySubsystem::MenuOf(GetWorld(), Member).bMayRemove;
 	Out.Add({ bRemove ? EBSUIGroupAct::Remove : EBSUIGroupAct::None, bRemove ? BSLOC("Remove from group") : BSLOC("In your group") });
+	if (UBSP2PTradeSubsystem::Get(this))
+	{
+		Out.Add({ EBSUIGroupAct::Trade, BSLOC("Trade") });
+	}
+	if (const UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this); Guilds && Guilds->CanInviteFromClient())
+	{
+		Out.Add({ EBSUIGroupAct::GuildInvite, BSLOC("Invite to guild") });
+	}
 }
 
 bool UBSUIGroupPanel::RowsNow(TArray<FBSUIGroupRow>& Out) const
@@ -294,6 +312,20 @@ bool UBSUIGroupPanel::Pick(int32 Row)
 		}
 		return Member != nullptr;
 	}
+	case EBSUIGroupAct::Trade:
+		if (UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this))
+		{
+			P2P->SendInvite(Menu.Name);
+			return true;
+		}
+		return false;
+	case EBSUIGroupAct::GuildInvite:
+		if (UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this))
+		{
+			Guilds->SendInvite(Menu.Name);
+			return true;
+		}
+		return false;
 	default:
 		return false;
 	}

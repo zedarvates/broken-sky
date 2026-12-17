@@ -1,52 +1,16 @@
-# Online, the last kinds of quest (task online-a-001, lane light): the guild book. The SECOND client's script (Vaenor,
-# knight); the first is online_guild_a.txt, which says what the test does. Vaenor stands by the ledger and watches
-# Saelis. Before the quest his founding is refused; with it he founds Lantern Keepers in the book (the name typed in its
-# field, BSGuildPress). Later he leaves his own guild, and it closes with him.
+# Online persistent multiplayer guild test (Mission M7): Client B (Vaenor) accepts Dawn Watch invite, gets promoted, becomes leader when Saelis leaves, then leaves.
 2.00 EnableCheats
-2.20 BSUIDebug 1
-2.50 BSNetStartTogether 2
-3.00 BSNetWatch 0
-20.00 BSNetGive level 5
-20.40 BSNetGive quest q_the_reeves_welcome
-21.00 BSNetPlace -143990 54175 ground -90
-22.00 BSLook -110 -12
-26.00 BSNetAsk quest.guild 1 0 n:found t:Lantern_Keepers
-27.50 BSNetRequests gb_cheats quest.refused_NoQuest_Vaenor=1 quest.guild_done_Vaenor=0
-30.50 BSNetShot online_guild_01_vaenor_watches
-37.00 BSNetStartTogether 2
-# ---- 2. the quest, and a guild of his own
-38.00 BSNpcTalk yrvane
-39.50 BSUIExpect quest open
-40.00 BSQuestYes
-41.00 BSNetSee gb_taken who=Vaenor quests=q_a_banner_to_stand_under:a:0:-,q_the_reeves_welcome:d:1:-
-41.10 BSNetSeeWait gb_taken
-41.50 BSUITarget none
-41.80 BSLook -90 -14
-42.20 BSQuestUse
-43.20 BSUIExpect guild open
-43.40 BSGuildExpect mayjoin yes
-43.70 BSGuildPress type Lantern_Keepers
-45.00 BSGuildPress found
-47.50 BSUIExpect heroguild Lantern_Keepers
-47.60 BSUIExpect chathas.You_have_founded yes
-47.70 BSNetSee gb_founded who=Vaenor quests=q_a_banner_to_stand_under:r:1:o1.1,q_the_reeves_welcome:d:1:-
-47.80 BSNetSeeWait gb_founded
-48.00 BSNetRequests gb_found quest.guild_done_Vaenor=1
-48.30 BSNetShot online_guild_02_founded
-56.00 BSNetStartTogether 2
-# ---- 3. he watches Saelis sign; then he leaves his own guild, which closes
-58.00 BSLook -150 -12
-65.20 BSNetShot online_guild_03_vaenor_sees_saelis_join
-65.40 BSQuestExpectGuildOf Saelis Sixth_Chair_Regulars
-76.00 BSGuildPress leave
-76.60 BSGuildExpect ask leave
-77.20 BSGuildPress leave
-79.50 BSUIExpect heroguild none
-79.70 BSUIExpect chathas.it_is_closed yes
-79.90 BSGuildExpect wait yes
-80.20 BSNetRequests gb_left quest.guild_done_Vaenor=2
-80.50 BSNetShot online_guild_04_vaenor_left_his_own
-80.70 BSQuestExpectGuildOf Saelis none
-142.00 BSNetStartTogether 2
-142.50 BSQuestExpectGuildOf Saelis Sixth_Chair_Regulars
-150.00 quit
+20.00 BSNetPlace -136400 53650 ground 0
+31.50 BSGuildExpect invite 1
+32.00 BSGuild accept
+35.00 BSGuildExpect in_guild 1
+35.20 BSGuildExpect members 2
+35.40 BSGuildExpect rank member
+35.60 BSGuildExpect name Dawn Watch
+35.80 BSNetSee guild_both_b who=Vaenor
+38.00 BSGuildExpect rank officer
+42.00 BSGuildExpect rank leader
+42.20 BSGuildExpect members 1
+44.00 BSGuild leave
+46.50 BSGuildExpect in_guild 0
+48.00 quit
