@@ -1,0 +1,22 @@
+{
+  "id": "jev-test-players",
+  "author": "Broken Sky / Ultimate Odycer",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "llm-test-players",
+  "target": "server",
+  "authority": "any",
+  "apply_mode": "next-start",
+  "capabilities": ["bots.llm-player.v1"],
+  "settings": {
+    "enabled": true,
+    "provider": "jev-typesafe",
+    "model": "jev-latest",
+    "api_key_env": "TYPESAFE_API_KEY",
+    "endpoint_host": "api.typesafe.ai",
+    "endpoint_path": "/v1/systemone",
+    "timeout_seconds": 5,
+    "confidence_threshold_pct": 85,
+    "max_bots": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "west-field-respawn",
+  "author": "Broken Sky / Ultimate Odycer",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "uo-creatures-respawn",
+  "target": "server",
+  "authority": "uo",
+  "apply_mode": "restart-required",
+  "capabilities": ["creatures.respawn.v1"],
+  "settings": {
+    "creature": "cr_driftstone",
+    "respawn_seconds": 60
+  }
+}

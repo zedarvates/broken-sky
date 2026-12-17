@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from .catalog import export, read_catalog
-from .creatures import monster_templates
+from .creatures import monster_templates, parse_respawn_override_env
 
 
 class CreatureTests(unittest.TestCase):
@@ -118,3 +118,28 @@ class CreatureTests(unittest.TestCase):
             (data if group == "attack" else data[0])[field] = value
             with self.assertRaises(ValueError):
                 monster_templates(source)
+
+    def test_addon_respawn_override_preserves_authored_catalog_and_rewards(self):
+        self.assertEqual(parse_respawn_override_env(""), {})
+        parsed = parse_respawn_override_env("1:cr_driftstone:60")
+        self.assertEqual(parsed, {"cr_driftstone": 60})
+        for bad in ("2:cr_driftstone:60", "1:cr_driftstone:4", "1:cr_driftstone:3601", "1:bad:60", "1:cr_driftstone:abc"):
+            with self.assertRaises(ValueError):
+                parse_respawn_override_env(bad)
+
+        source = read_catalog()
+        baseline_doc = monster_templates(source)["templates/monsters/bs_cr_driftstone.json"]
+        overridden_doc = monster_templates(source, respawn_overrides=parsed)["templates/monsters/bs_cr_driftstone.json"]
+        self.assertEqual(source["creatures"]["cr_driftstone"]["respawn_s"], 45)
+        self.assertEqual(baseline_doc["broken_sky"]["respawn_s"], 45)
+        self.assertEqual(overridden_doc["broken_sky"]["respawn_s"], 60)
+        self.assertEqual(overridden_doc["loot_table"], baseline_doc["loot_table"])
+
+        with self.assertRaises(ValueError):
+            monster_templates(source, respawn_overrides={"cr_unknown": 60})
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "export"
+            export(source, path, creatures=True, respawn_overrides=parsed)
+            written = json.loads((path / "templates/monsters/bs_cr_driftstone.json").read_text(encoding="utf-8"))
+            self.assertEqual(written["broken_sky"]["respawn_s"], 60)

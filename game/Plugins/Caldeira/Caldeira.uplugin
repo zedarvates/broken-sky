@@ -1,0 +1,1 @@
+{"FileVersion":3,"Version":1,"VersionName":"0.1","FriendlyName":"Caldeira | Ateliers","EnabledByDefault":true,"CanContainContent":false,"Modules":[{"Name":"Caldeira","Type":"Runtime","LoadingPhase":"Default","PlatformAllowList":["Win64"],"TargetConfigurationAllowList":["Development","DebugGame"],"TargetDenyList":["Server"]}]}

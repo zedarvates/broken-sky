@@ -136,7 +136,7 @@ def alder(catalog):
     return docs
 
 
-def export(catalog, output, *, kits=False, creatures=False, shop=False):
+def export(catalog, output, *, kits=False, creatures=False, shop=False, respawn_overrides=None):
     documents = welcome(catalog)
     if shop:
         if not creatures:
@@ -144,7 +144,7 @@ def export(catalog, output, *, kits=False, creatures=False, shop=False):
         documents.update(alder(catalog))
     if creatures:
         from .creatures import monster_templates
-        documents.update(monster_templates(catalog))
+        documents.update(monster_templates(catalog, respawn_overrides=respawn_overrides))
     if kits:
         from .kits import starting_kits
         gear = starting_kits(catalog)

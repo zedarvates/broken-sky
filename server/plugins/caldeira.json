@@ -1,0 +1,18 @@
+{
+  "id": "caldeira-dungeon",
+  "author": "Broken Sky / Ultimate Odycer",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "dungeon-caldeira",
+  "target": "combined",
+  "authority": "any",
+  "apply_mode": "next-start",
+  "capabilities": ["dungeon.caldeira.v1"],
+  "settings": {
+    "enabled": true,
+    "service_port": 8765,
+    "difficulty": "normal",
+    "time_limit_minutes": 45,
+    "staff_pairing": true
+  }
+}

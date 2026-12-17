@@ -1,0 +1,8 @@
+{
+  "id": "compact-tracker",
+  "author": "Example contributor",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "quest-tracker",
+  "settings": {"max_quests": 3, "gap": 2}
+}

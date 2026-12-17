@@ -1,0 +1,15 @@
+{
+  "id": "p2p-trade",
+  "author": "Broken Sky / Ultimate Odycer",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "uo-p2p-trade",
+  "target": "combined",
+  "authority": "any",
+  "apply_mode": "next-start",
+  "capabilities": ["trade.p2p.v1"],
+  "settings": {
+    "max_distance_m": 6,
+    "timeout_seconds": 60
+  }
+}

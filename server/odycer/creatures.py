@@ -1,9 +1,29 @@
 """Adapt authored creature data to the UO biome loader and Sky profile."""
 import json
 import math
+import os
 import re
 
 from .catalog import DATA, integer
+
+
+def parse_respawn_override_env(raw=None):
+    """Parse BS_UO_RESPAWN_OVERRIDE (format '1:<creature_id>:<respawn_seconds>')."""
+    if raw is None:
+        raw = os.environ.get("BS_UO_RESPAWN_OVERRIDE", "")
+    raw = raw.strip()
+    if not raw:
+        return {}
+    parts = raw.split(":")
+    if len(parts) != 3 or parts[0] != "1":
+        raise ValueError("Invalid BS_UO_RESPAWN_OVERRIDE format")
+    creature, seconds_text = parts[1], parts[2]
+    if not re.fullmatch(r"cr_[a-z0-9_]{1,58}", creature) or not re.fullmatch(r"[1-9][0-9]*", seconds_text):
+        raise ValueError("Invalid BS_UO_RESPAWN_OVERRIDE values")
+    seconds = int(seconds_text)
+    if not 5 <= seconds <= 3600:
+        raise ValueError("BS_UO_RESPAWN_OVERRIDE seconds out of bounds (5..3600)")
+    return {creature: seconds}
 
 
 def number(value):
@@ -119,11 +139,21 @@ def driftstone_loot(catalog, drops, docs):
     return dict(category_fallback=False, currency=dict(enabled=False, chance=0), common_drops=entries)
 
 
-def monster_templates(catalog):
+def monster_templates(catalog, respawn_overrides=None):
     ox, oz = map(number, catalog["npc_spots"]["npc_hegga"]["cm"])
     docs, ids = {}, []
     if not 1 <= len(catalog["creatures"]) <= 256:
         raise ValueError("Invalid creature catalogue size")
+    overrides = {}
+    if respawn_overrides:
+        if not isinstance(respawn_overrides, dict):
+            raise ValueError("Invalid respawn overrides")
+        for cid, sec in respawn_overrides.items():
+            if cid not in catalog["creatures"]:
+                raise ValueError(f"Unknown creature override: {cid}")
+            if type(sec) is not int or not 5 <= sec <= 3600:
+                raise ValueError(f"Invalid respawn override for {cid}")
+            overrides[cid] = sec
     for key, row in sorted(catalog["creatures"].items()):
         if key != row["id"] or not re.fullmatch(r"cr_[a-z0-9_]{1,58}", key):
             raise ValueError("Invalid creature ID")
@@ -178,13 +208,14 @@ def monster_templates(catalog):
                 bounds(qty)
             else:
                 integer(qty, 1)
+        effective_respawn = overrides[key] if key in overrides else row["respawn_s"]
         docs[f"templates/monsters/{uid}.json"] = dict(
             id=uid, name=row["name"], template_type="monster",
             base_stats=dict(health=health, level=level(row["level"]), strength=strength),
             broken_sky=dict(behaviour=behaviour, xp=xp, attack=hit, camps=camps,
                             speeds=dict(walk_cm_s=walk, run_cm_s=run),
                             aggro_radius_cm=aggro, leash_cm=leash,
-                            respawn_s=integer(row["respawn_s"], 1 if key == "cr_driftstone" else 0),
+                            respawn_s=integer(effective_respawn, 1 if key == "cr_driftstone" else 0),
                             drops=row["drops"]))
         if key == "cr_driftstone":
             # BSCreature::Tick and BSCombatSettings::LeashHealShare.

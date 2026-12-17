@@ -1,0 +1,5 @@
+/contract.local.json
+/panel.local.json
+/catalog.local.json
+__pycache__/
+*.sqlite*

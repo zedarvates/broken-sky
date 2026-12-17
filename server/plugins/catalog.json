@@ -1,0 +1,42 @@
+{
+  "compact-tracker": {
+    "1.0.0": {
+      "file": "compact.json",
+      "sha256": "168f0f72d325a7859205a6540ca2092a4a9173af9bf3328b381c891db549d4de",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "caldeira-dungeon": {
+    "1.0.0": {
+      "file": "caldeira.json",
+      "sha256": "3f904321331bfac682e1092cdc73b7db5342af4b126bac4808035e282fb85042",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "west-field-respawn": {
+    "1.0.0": {
+      "file": "west_field_respawn.json",
+      "sha256": "8c43d1923f0c12bd0de1563ae3c6e75af81a4ba2d4b5253c2fe2151953e2979d",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "p2p-trade": {
+    "1.0.0": {
+      "file": "p2p_trade.json",
+      "sha256": "47095e99bdc54ed6809e26859b62da1407c0fee5e09c4f0ade2de1003a88141c",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "jev-test-players": {
+    "1.0.0": {
+      "file": "jev_bots.json",
+      "sha256": "168d566a76c9f47952f74a23a390c4b9381e53b5af31e32d0d9d7566d3c663a5",
+      "requires": {},
+      "optional": {}
+    }
+  }
+}
