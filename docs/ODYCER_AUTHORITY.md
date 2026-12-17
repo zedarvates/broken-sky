@@ -309,8 +309,9 @@ vendor. Zig calculates the price and prepares the complete bag with
 UO's merchant system. The checkpoint, balance and receipt commit before
 the live inventory changes. Alder buys back only his three foods for
 half the price rounded down, with a one-silver minimum. Purchases use
-a new slot. Batch orders, merging purchases into stacks, other merchants
-and the Unreal shop interface remain outside this protocol test.
+a new slot. Batch orders, merging purchases into stacks and other merchants
+remain unsupported. See [Alder in Unreal](ODYCER_CLIENT.md#alder-in-unreal)
+for the controls and a restart check.
 
 ## Verification gates
 

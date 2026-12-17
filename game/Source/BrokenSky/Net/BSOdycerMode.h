@@ -77,7 +77,13 @@ private:
 		FString Actor, Name;
 		FVector Feet = FVector::ZeroVector;
 	};
-	FContact Contacts[2];
+	FContact Contacts[2], Vendor;
+	void RequestShop();
+	void ReceiveShop(const FBSNetAnswer& Reply);
+	TArray<FString> OfferIds, ShopRows;
+	FString ShopAction, ShopOperation, ShopSelector, ShopResult;
+	int32 ShopSequence = 0;
+	bool bShopOpen = false, bShopProbe = false, bVisitShop = false;
 	FVector QuestPoint = FVector::ZeroVector;
 	FString QuestPhase, Journal;
 	int32 TestDirection = 0;

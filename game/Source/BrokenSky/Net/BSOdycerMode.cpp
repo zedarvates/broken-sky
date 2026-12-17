@@ -128,6 +128,9 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Dawnglade grid"));
 		}
 		ActorId = Id;
+		bShopProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShopProbe"));
+		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
+			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
 		Initial = Position;
 		if (TestDirection && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe")))
 			bBagOpen = bBagRefresh = true;
@@ -182,7 +185,8 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		if (bFoodProbeWaiting && HP == Maximum)
 		{
 			bFoodProbeWaiting = false;
-			BagProofUntil = FPlatformTime::Seconds() + 3.;
+			if (bShopProbe) bVisitShop = true;
+			else BagProofUntil = FPlatformTime::Seconds() + 3.;
 		}
 	}
 	// Rebase every prediction, including a rejected or obstructed move.
@@ -222,6 +226,90 @@ void ABSOdycerMode::ClearBag()
 	BagSilver.Reset();
 	GearIntent.Reset();
 	GearResult.Reset();
+}
+
+void ABSOdycerMode::RequestShop()
+{
+	bPending = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetNumberField(TEXT("sequence"), ++ShopSequence);
+	Request->SetStringField(TEXT("action"), ShopAction);
+	if (ShopAction != TEXT("browse"))
+	{
+		ShopOperation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+		Request->SetStringField(TEXT("vendor"), Vendor.Actor);
+		Request->SetStringField(TEXT("operation"), ShopOperation);
+		Request->SetStringField(ShopAction == TEXT("buy") ? TEXT("offer") : TEXT("item"), ShopSelector);
+		ShopResult = TEXT("Waiting for server...");
+	}
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/shop"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveShop(Reply);
+		}, 20.f);
+}
+
+void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || !Reply.Body.IsValid() || Reply.Int(TEXT("sequence")) != ShopSequence ||
+		Reply.Text(TEXT("action")) != ShopAction) return Fail();
+	bPending = false;
+	const FString Result = Reply.Text(TEXT("result"));
+	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient shop %d %s %s"), ShopSequence, *ShopAction, *Result);
+	if (ShopAction == TEXT("browse"))
+	{
+		ShopAction.Reset();
+		if (Result == TEXT("unavailable") && !bShopProbe) return;
+		const TArray<TSharedPtr<FJsonValue>>* Offers = nullptr;
+		Vendor.Actor = Reply.Text(TEXT("vendor"));
+		Vendor.Name = Reply.Text(TEXT("name"));
+		if (Result != TEXT("ok") || Vendor.Actor.IsEmpty() || Vendor.Name.IsEmpty() ||
+			!SkyPosition(*Reply.Body, Vendor.Feet) ||
+			!Reply.Body->TryGetArrayField(TEXT("offers"), Offers) || Offers->Num() != 3) return Fail();
+		for (const auto& Offer : *Offers)
+		{
+			const TSharedPtr<FJsonObject>* Row = nullptr;
+			uint32 Price = 0;
+			FString Id, Name;
+			if (!Offer->TryGetObject(Row) || !Row->IsValid() ||
+				!(*Row)->TryGetStringField(TEXT("offer"), Id) || Id.IsEmpty() || OfferIds.Contains(Id) ||
+				!(*Row)->TryGetStringField(TEXT("name"), Name) || Name.IsEmpty() ||
+				!(*Row)->TryGetNumberField(TEXT("price"), Price) || !Price) return Fail();
+			OfferIds.Add(Id);
+			ShopRows.Add(FString::Printf(TEXT("[%d]  %s     %u silver"), OfferIds.Num() + 1, *Name, Price));
+		}
+		return;
+	}
+	const bool bBuy = ShopAction == TEXT("buy");
+	if (Reply.Text(TEXT("vendor")) != Vendor.Actor || Reply.Text(TEXT("operation")) != ShopOperation ||
+		Reply.Text(bBuy ? TEXT("offer") : TEXT("item")) != ShopSelector) return Fail();
+	ShopAction.Reset();
+	if (Result == TEXT("ok")) ShopResult = bBuy ? TEXT("Purchased one") : TEXT("Sold one");
+	else if (Result == TEXT("poor")) ShopResult = TEXT("Not enough silver");
+	else if (Result == TEXT("full")) ShopResult = TEXT("Bag full");
+	else if (Result == TEXT("distant")) ShopResult = TEXT("Move closer and clear the counter");
+	else if (Result == TEXT("unavailable")) ShopResult = TEXT("Item unavailable");
+	else if (Result == TEXT("replayed")) ShopResult = TEXT("Already traded");
+	else if (Result == TEXT("stale") || Result == TEXT("conflict")) ShopResult = TEXT("Request rejected");
+	else return Fail();
+	ReceiveBag(Reply);
+	if (bDone || !bShopProbe) return;
+	if (Result != TEXT("ok")) return Fail();
+	if (ShopSequence == 2)
+	{
+		BagCursor = BagRows.IndexOfByPredicate([](const FString& Row) { return Row.EndsWith(TEXT("Glade Cider")); });
+		if (BagCursor == INDEX_NONE) return Fail();
+		ShopAction = TEXT("sell");
+		ShopSelector = BagIds[BagCursor];
+	}
+	else if (ShopSequence == 3)
+	{
+		ShopAction = TEXT("buy");
+		ShopSelector = OfferIds[2];
+	}
+	else BagProofUntil = FPlatformTime::Seconds() + 3.;
 }
 
 void ABSOdycerMode::RequestFood()
@@ -571,20 +659,29 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (bDone) return;
 	const double Now = FPlatformTime::Seconds();
-	if (TestDirection && Now - Started > (bWelcome ? 240. : 65.)) return Fail();
+	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
 	if (BagProofUntil > 0. && Now >= BagProofUntil) return Finish();
 	if (!TestDirection && Zone.bLoaded)
 	{
+		if (bShopOpen && (IsFallen() || FVector::Dist2D(Confirmed, Vendor.Feet) > 400.)) bShopOpen = false;
+		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() &&
+			FVector::Dist2D(Confirmed, Vendor.Feet) <= 400.)
+		{
+			bShopOpen = !bShopOpen;
+			ShopResult.Reset();
+			if (bShopOpen && !bBagOpen) bBagOpen = bBagRefresh = true;
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::I))
 		{
+			bShopOpen = false;
 			bBagOpen = !bBagOpen;
 			bBagRefresh = bBagOpen;
 			ClearBag();
 			BagPage = BagCursor = 0;
 		}
-		if (bBagOpen && !BagRows.IsEmpty() && !bGearPending && GearIntent.IsEmpty() && FoodIntent.IsEmpty())
+		if (bBagOpen && !BagRows.IsEmpty() && ShopAction.IsEmpty() && !bGearPending && GearIntent.IsEmpty() && FoodIntent.IsEmpty())
 		{
 			int32 Step = 0;
 			if (PC->WasInputKeyJustPressed(EKeys::Up)) Step = -1;
@@ -594,7 +691,19 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			if (Step) GearResult.Reset();
 			BagCursor = FMath::Clamp(BagCursor + Step, 0, BagRows.Num() - 1);
 			BagPage = BagCursor / BagPageSize;
-			if (!IsFallen() && PC->WasInputKeyJustPressed(EKeys::Enter))
+			if (bShopOpen && PC->WasInputKeyJustPressed(EKeys::X))
+			{
+				ShopAction = TEXT("sell");
+				ShopSelector = BagIds[BagCursor];
+			}
+			else if (bShopOpen && (PC->WasInputKeyJustPressed(EKeys::Two) ||
+				PC->WasInputKeyJustPressed(EKeys::Three) || PC->WasInputKeyJustPressed(EKeys::Four)))
+			{
+				ShopAction = TEXT("buy");
+				ShopSelector = OfferIds[PC->WasInputKeyJustPressed(EKeys::Two) ? 0 :
+					PC->WasInputKeyJustPressed(EKeys::Three) ? 1 : 2];
+			}
+			else if (!IsFallen() && PC->WasInputKeyJustPressed(EKeys::Enter))
 			{
 				if (BagConsumable[BagCursor]) FoodIntent = BagIds[BagCursor];
 				else
@@ -629,6 +738,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
+	else if (!bPending && !ShopAction.IsEmpty()) RequestShop();
 	else if (!bPending && !FoodIntent.IsEmpty()) RequestFood();
 	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
@@ -652,7 +762,20 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			const bool bFrames = Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFrames"));
 			if (bFrames && bSawPeer && bOffered && Zone.PreviewStart == 0.) Zone.PreviewStart = Now;
 			const bool bHold = bFrames && bOffered && Now - Zone.PreviewStart < 14.;
-			if (!bPending && bSawPeer && bActive && Zone.bLoaded)
+			if (!bPending && bVisitShop)
+			{
+				bool bArrived = false;
+				if (!Zone.Next(Confirmed, X, Z, bArrived)) return Fail();
+				if (bArrived)
+				{
+					if (OfferIds.Num() != 3) return Fail();
+					bVisitShop = false;
+					bShopOpen = true;
+					ShopAction = TEXT("buy");
+					ShopSelector = OfferIds[1];
+				}
+			}
+			else if (!bPending && bSawPeer && bActive && Zone.bLoaded)
 			{
 				if (!bStopForHew && !Zone.Next(Confirmed, X, Z, bInteract)) return Fail();
 			}
@@ -694,6 +817,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (Zone.bLoaded)
 		for (int32 Index = 0; Index < 2; ++Index)
 			Zone.SyncContact(GetWorld(), Index, Contacts[Index].Actor, Contacts[Index].Feet);
+	Zone.SyncContact(GetWorld(), 2, Vendor.Actor, Vendor.Feet);
 	RenderPlayers();
 }
 

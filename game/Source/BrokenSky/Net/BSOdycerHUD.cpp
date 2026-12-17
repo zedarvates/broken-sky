@@ -88,6 +88,26 @@ void ABSOdycerHUD::DrawHUD()
 				Label(FString::Printf(TEXT("PgUp/Dn  %d/%d"), Mode->BagPage + 1, Pages), Left + 218 * U, Footer + 23 * U, .75f, Mist);
 		}
 	}
+	if (bReady && !Mode->IsFallen() && !Mode->Vendor.Actor.IsEmpty())
+	{
+		const double Range = FVector::Dist2D(Mode->Confirmed, Mode->Vendor.Feet) / 100.;
+		if (Range <= 4. || Mode->QuestPhase == TEXT("completed"))
+		{
+			const float L = Canvas->SizeX - 338 * U;
+			const float T = 152 * U;
+			DrawRect(Ink, L, T, 313 * U, (Mode->bShopOpen ? 194 : 43) * U);
+			DrawRect(Gold, L, T, 313 * U, 2 * U);
+			Label(FString::Printf(TEXT("%s%s    %.1f m"), Range <= 4. ? TEXT("[B]  ") : TEXT(""),
+				*Mode->Vendor.Name, Range), L + 15 * U, T + 11 * U, 1.05f, Gold);
+			if (Mode->bShopOpen)
+			{
+				for (int32 I = 0; I < Mode->ShopRows.Num(); ++I)
+					Label(Mode->ShopRows[I], L + 15 * U, T + (45 + I * 26) * U, .98f, White);
+				Label(TEXT("2 / 3 / 4   Buy one     [X] Sell selected"), L + 15 * U, T + 132 * U, .88f, Mist);
+				Label(Mode->ShopResult, L + 15 * U, T + 159 * U, .88f, Gold);
+			}
+		}
+	}
 	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
 	if (bReady && Mob)
 	{
@@ -145,7 +165,8 @@ void ABSOdycerHUD::DrawHUD()
 	const float Distance = Delta.Size() / 100.;
 	if (bComplete)
 	{
-		Label(Mode->RewardSummary, X + 16 * U, Y + 73 * U, .98f, Mist);
+		Label(Mode->ShopSequence > 1 ? FString(TEXT("Rewards collected")) : Mode->RewardSummary,
+			X + 16 * U, Y + 73 * U, .98f, Mist);
 	}
 	else
 	{

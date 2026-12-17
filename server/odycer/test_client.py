@@ -71,7 +71,23 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(client.main(), 0)
         command = launch.call_args.args[0]
         self.assertIn("-BSOdycerWestField", command)
+        self.assertNotIn("-BSOdycerShop", command)
         self.assertNotIn("-BSOdycerWelcome", command)
+
+    def test_shop_requires_west_field(self):
+        with patch("sys.argv", self.args + ["--zone", "--shop"]), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(SystemExit):
+            client.main()
+        self.api.assert_not_called()
+
+    def test_launch_market_without_quest(self):
+        self.api.side_effect = [{"session": "opaque-handle"},
+                                {"heroes": [{"name": "Lunoria", "id": "42"}]}, {}]
+        with patch("sys.argv", self.args + ["--zone", "--west-field", "--shop"]), \
+                patch.object(client, "compatible_zone", return_value=True), \
+                patch.object(client, "launch_zone", return_value=0) as launch:
+            self.assertEqual(client.main(), 0)
+        self.assertIn("-BSOdycerShop", launch.call_args.args[0])
 
     def test_local_map_digest(self):
         with tempfile.TemporaryDirectory() as root:

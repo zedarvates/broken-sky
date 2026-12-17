@@ -170,6 +170,37 @@ and equip it again. Verify one equipped badge after reconnecting.
 For the optional class kits, also
 remove a starting piece and check that its exact instance stays in the bag.
 
+## Alder in Unreal
+
+Install the [market export](ODYCER_CATALOG.md#alder-cobbs-stall) with
+the matching Zig server, accounts gateway and West Field map. Rebuild
+the Development Editor. For an existing Knight, run this from the
+repository root and substitute your character name.
+
+```powershell
+python -B -m server.odycer.client --engine "C:\Program Files\Epic Games\UE_5.9" --zone --west-field --welcome --shop --hero Lunoria
+```
+
+The shop is optional. Leave out `--shop` when using a server without
+the merchant protocol. With the shop enabled, finish the welcome quest
+to earn five silver. Look for Alder Cobb in Market Row, roughly 12 m
+east and 19 m south of Maera. The shop panel shows the distance after
+the quest. Approach the open side of the stall from the south. The
+counter can block a trade even when the characters are close.
+
+* Within four metres press **B** to open the stall and your bag.
+  Move within three metres for transactions.
+* Use **2**, **3** or **4** to buy one loaf, cider or biscuit respectively.
+  Use the numbers above the letters on the keyboard.
+* Select a stack with **Up** or **Down** and press **X** to sell one.
+  Alder only accepts the three foods on his menu. **Enter** uses the
+  selected bag item. **B** closes the stall and **I** closes both panels.
+
+Buy a cider, sell it, then buy a biscuit. Check that the balance goes
+from five silver to three, four and finally three. Reconnect after
+restarting the private server. You should still have the biscuit,
+three silver and no extra cider. A second account should be unaffected.
+
 ## Automated development probe
 
 For the injured Knight on the extended combat route, add
@@ -178,6 +209,14 @@ After the final equipment change the client requests one loaf and waits
 for server-confirmed full health before the final screenshot. Check
 `SkyClient food 1 ok` and the sequence of `SkyClient vitals` lines.
 After restart, verify one loaf, the equipped badge and full health.
+
+To extend that route to the market, add `-BSOdycerShopProbe` to the
+positive client. Append a literal `|` and the movement steps from the
+quest endpoint to the open side of Alder's stall to the route file.
+Use grid cell (330, -47) relative to Hegga, in 50 cm steps. The separator
+pauses the route for turn-in, equipment and healing. Check the client
+log for `SkyClient shop` decisions in order (browse, buy, sell, buy).
+Frame 4 now shows the market after the final purchase.
 
 An isolated harness may pass `BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO`
 directly to each game process. Supply a fresh handle from `/uo/login`
@@ -214,7 +253,7 @@ Zig confirms defeat, requests loot and continues to Maera. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
-The recorded run used two UE 5.9 game processes with scripted input.
+The recorded food run used two UE 5.9 game processes with scripted input.
 The Knight rendered offscreen with D3D12 and the Archer used NullRHI.
 Only the isolated test export guaranteed both drops. Frame 2 showed
 38/50 HP after a 12-point hit. Five hits defeated the Driftstone.
@@ -228,3 +267,12 @@ item IDs. The Knight retained 100 HP, 70 XP and five silver. Replaying the
 meal left the remaining loaf untouched. A second turn-in was refused.
 The Archer retained full health, zero XP and its original bag. This run
 did not exercise physical keys or a manual reconnect in Unreal.
+
+The subsequent two-client market run used the same rendering setup and
+guaranteed test drops. The Knight crossed 1,359 grid edges, recovered
+from 68 to 100 HP, bought and sold a cider, then bought a biscuit.
+The final bag held eleven stacks, including one loaf and one biscuit.
+After both clients exited, the harness restarted Zig and verified both
+positions and inventories through new gateway sessions. Replaying all
+three trades left the Knight at three silver and 70 XP with the same
+item IDs. The Archer retained its starting equipment and zero silver.

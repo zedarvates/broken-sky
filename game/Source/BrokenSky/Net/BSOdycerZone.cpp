@@ -51,6 +51,10 @@ bool FBSOdycerZone::Start(UWorld* World, int32 Direction, bool bWelcome)
 	{
 		switch (Step)
 		{
+		case '|':
+			if (QuestStop != INDEX_NONE || Route.IsEmpty()) return false;
+			QuestStop = Route.Num();
+			continue;
 		case 'E': ++Cell.X; break;
 		case 'W': --Cell.X; break;
 		case 'S': ++Cell.Y; break;
@@ -72,8 +76,9 @@ bool FBSOdycerZone::Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTa
 {
 	const FIntPoint Here(FMath::FloorToInt(Confirmed.Y / 50. + .5), FMath::FloorToInt(Confirmed.X / 50. + .5));
 	while (Route.IsValidIndex(Cursor) && Route[Cursor] == Here) ++Cursor;
-	if (Cursor == Route.Num())
+	if (Cursor == Route.Num() || Cursor == QuestStop)
 	{
+		QuestStop = INDEX_NONE;
 		bTalk = true;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient completed path steps=%d feet=%s"), Cursor, *Project(Confirmed).ToString());
 		return true;
@@ -145,10 +150,10 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 	return true;
 }
 
-// A complete server snapshot drives both views, including removal and respawn.
+// The quest snapshot and the optional stall response supply these views.
 void FBSOdycerZone::SyncContact(UWorld* World, int32 Index, const FString& ActorId, const FVector& Point)
 {
-	if (!bLoaded || !Idle.IsValid() || Index < 0 || Index >= 2) return;
+	if (!bLoaded || !Idle.IsValid() || Index < 0 || Index >= 3) return;
 	auto& Contact = Contacts[Index];
 	if (ContactIds[Index] != ActorId)
 	{
@@ -164,7 +169,9 @@ void FBSOdycerZone::SyncContact(UWorld* World, int32 Index, const FString& Actor
 		return;
 	}
 	const bool bGiver = Index == 0;
-	const TCHAR* Asset = bGiver
+	const TCHAR* Asset = Index == 2
+		? TEXT("/Game/BrokenSky/Characters/TownManHumanM/SK_TownManHumanM.SK_TownManHumanM")
+		: bGiver
 		? TEXT("/Game/BrokenSky/Characters/TownWardenOrcF/SK_TownWardenOrcF.SK_TownWardenOrcF")
 		: TEXT("/Game/BrokenSky/Characters/TownRobeOldHumanF/SK_TownRobeOldHumanF.SK_TownRobeOldHumanF");
 	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, Asset);
@@ -172,12 +179,13 @@ void FBSOdycerZone::SyncContact(UWorld* World, int32 Index, const FString& Actor
 	ASkeletalMeshActor* Actor = World->SpawnActor<ASkeletalMeshActor>(Feet, FRotator(0, 78, 0));
 	if (!Actor) return;
 	Contact = Actor;
+	if (Index == 2) Actor->SetActorScale3D(FVector(1.022));
 	Actor->SetActorEnableCollision(false);
 	USkeletalMeshComponent* Model = Actor->GetSkeletalMeshComponent();
 	Model->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Model->SetSkeletalMesh(Mesh);
 	Model->PlayAnimation(Idle.Get(), true);
-	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s actor=%s"), bGiver ? TEXT("Hegga") : TEXT("Maera"), *ActorId);
+	UE_LOG(LogTemp, Display, TEXT("SkyClient contact view %s actor=%s"), Index == 2 ? TEXT("Alder") : bGiver ? TEXT("Hegga") : TEXT("Maera"), *ActorId);
 }
 
 bool FBSOdycerZone::SyncCreatures(UWorld* World, TMap<FString, FCreature>&& Snapshot)
@@ -231,7 +239,7 @@ void FBSOdycerZone::ClearView()
 	Creatures.Reset();
 	StoneIdle.Reset();
 	StoneBody.Reset();
-	for (int32 Index = 0; Index < 2; ++Index)
+	for (int32 Index = 0; Index < 3; ++Index)
 	{
 		if (Contacts[Index].IsValid()) Contacts[Index]->Destroy();
 		Contacts[Index].Reset();

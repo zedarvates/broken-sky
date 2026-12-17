@@ -37,10 +37,11 @@ private:
 	TMap<FString, TWeakObjectPtr<class ASkeletalMeshActor>> CreatureModels;
 	TStrongObjectPtr<class USkeletalMesh> StoneBody;
 	TStrongObjectPtr<class UAnimSequence> StoneIdle;
-	TWeakObjectPtr<class ASkeletalMeshActor> Contacts[2];
-	FString ContactIds[2];
+	TWeakObjectPtr<class ASkeletalMeshActor> Contacts[3];
+	FString ContactIds[3];
 	TStrongObjectPtr<class UAnimSequence> Idle, Walk;
 	TStrongObjectPtr<class USkeletalMesh> Body;
 	TArray<FIntPoint> Route;
 	int32 Cursor = 0;
+	int32 QuestStop = INDEX_NONE;
 };
