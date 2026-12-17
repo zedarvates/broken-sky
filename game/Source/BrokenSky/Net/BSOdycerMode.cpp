@@ -168,6 +168,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		if (HP == 0 || IsFallen())
 		{
 			GearIntent.Reset();
+			FoodIntent.Reset();
 			HewIntent.Reset();
 			bPickup = bInteract = false;
 			if (bBagOpen && HP != PlayerHP)
@@ -178,6 +179,11 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		}
 		PlayerHP = HP;
 		PlayerMaxHP = Maximum;
+		if (bFoodProbeWaiting && HP == Maximum)
+		{
+			bFoodProbeWaiting = false;
+			BagProofUntil = FPlatformTime::Seconds() + 3.;
+		}
 	}
 	// Rebase every prediction, including a rejected or obstructed move.
 	Display = Confirmed = Position;
@@ -211,9 +217,54 @@ void ABSOdycerMode::ClearBag()
 	BagRows.Reset();
 	BagIds.Reset();
 	BagWorn.Reset();
+	BagConsumable.Reset();
+	if (FoodOperation.IsEmpty()) FoodIntent.Reset();
 	BagSilver.Reset();
 	GearIntent.Reset();
 	GearResult.Reset();
+}
+
+void ABSOdycerMode::RequestFood()
+{
+	bGearPending = bPending = true;
+	GearResult = TEXT("Waiting for server...");
+	FoodOperation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("item"), FoodIntent);
+	Request->SetStringField(TEXT("operation"), FoodOperation);
+	Request->SetNumberField(TEXT("sequence"), ++FoodSequence);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/consume"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveFood(Reply);
+		}, 20.f);
+}
+
+void ABSOdycerMode::ReceiveFood(const FBSNetAnswer& Reply)
+{
+	if (bDone) return;
+	if (!Reply.bOk || Reply.Int(TEXT("sequence")) != FoodSequence ||
+		Reply.Text(TEXT("item")) != FoodIntent || Reply.Text(TEXT("operation")) != FoodOperation) return Fail();
+	FoodIntent.Reset();
+	FoodOperation.Reset();
+	bGearPending = false;
+	const FString Result = Reply.Text(TEXT("result"));
+	if (Result == TEXT("ok")) GearResult = TEXT("Meal started");
+	else if (Result == TEXT("full")) GearResult = TEXT("Health is full");
+	else if (Result == TEXT("fighting")) GearResult = TEXT("Wait until out of combat");
+	else if (Result == TEXT("eating")) GearResult = TEXT("Already eating");
+	else if (Result == TEXT("replayed")) GearResult = TEXT("Already consumed");
+	else if (Result == TEXT("unavailable")) GearResult = TEXT("Cannot use this item");
+	else if (Result == TEXT("stale") || Result == TEXT("conflict")) GearResult = TEXT("Request rejected");
+	else return Fail();
+	if (TestDirection)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient food %d %s"), FoodSequence, *Result);
+		if (Result != TEXT("ok")) return Fail();
+		bFoodProbeWaiting = true;
+	}
+	ReceiveBag(Reply);
 }
 
 void ABSOdycerMode::RequestGear()
@@ -275,29 +326,32 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	const FString Silver = Reply.Text(TEXT("silver"));
 	if (Silver.IsEmpty() || !Silver.IsNumeric() || !Reply.Body->TryGetArrayField(TEXT("items"), Items)) return Fail();
 	TArray<FString> Rows, Ids;
-	TArray<bool> Worn;
+	TArray<bool> Worn, Consumable;
 	const FString PreviousId = BagIds.IsValidIndex(BagCursor) ? BagIds[BagCursor] : FString();
 	for (const auto& Item : *Items)
 	{
 		const TSharedPtr<FJsonObject>* Row = nullptr;
 		FString Name, Id;
-		uint32 Quantity = 0;
+		uint32 Quantity = 0, Kind = 0;
 		bool bEquipped = false;
 		if (!Item->TryGetObject(Row) || !Row->IsValid() ||
 			!(*Row)->TryGetStringField(TEXT("id"), Id) || Id.IsEmpty() || Ids.Contains(Id) ||
 			!(*Row)->TryGetStringField(TEXT("name"), Name) ||
 			!(*Row)->TryGetNumberField(TEXT("quantity"), Quantity) || !Quantity ||
+			!(*Row)->TryGetNumberField(TEXT("kind"), Kind) ||
 			!(*Row)->TryGetBoolField(TEXT("equipped"), bEquipped)) return Fail();
 		Name.ReplaceInline(TEXT("\n"), TEXT(" "));
 		Name.ReplaceInline(TEXT("\r"), TEXT(" "));
 		Ids.Add(Id);
 		Worn.Add(bEquipped);
+		Consumable.Add(Kind == 2 && PlayerMaxHP > 0);
 		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *Name));
 	}
 	BagRows = MoveTemp(Rows);
 	BagSilver = Silver;
 	BagIds = MoveTemp(Ids);
 	BagWorn = MoveTemp(Worn);
+	BagConsumable = MoveTemp(Consumable);
 	const int32 PreviousIndex = BagIds.IndexOfByKey(PreviousId);
 	BagCursor = PreviousIndex == INDEX_NONE ? FMath::Clamp(BagCursor, 0, FMath::Max(0, BagRows.Num() - 1)) : PreviousIndex;
 	BagPage = BagCursor / BagPageSize;
@@ -313,6 +367,16 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 				if (BagCursor == INDEX_NONE) return Fail();
 				GearIntent = BagIds[BagCursor];
 				bRemoveGear = BagWorn[BagCursor];
+				return;
+			}
+			if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFoodProbe")))
+			{
+				if (!FoodSequence)
+				{
+					BagCursor = BagConsumable.IndexOfByKey(true);
+					if (BagCursor == INDEX_NONE || PlayerHP >= PlayerMaxHP) return Fail();
+					FoodIntent = BagIds[BagCursor];
+				}
 				return;
 			}
 			BagProofUntil = FPlatformTime::Seconds() + 3.;
@@ -484,8 +548,8 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
 		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),
 		Reply.Int(TEXT("badges")), Reply.Int(TEXT("loaves")));
-	RewardSummary = FString::Printf(TEXT("%s XP    /    %s silver    /    %lld loaves"),
-		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")), Reply.Int(TEXT("loaves")));
+	RewardSummary = FString::Printf(TEXT("%s XP    /    %s silver"),
+		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")));
 	if (bBagOpen && Result == TEXT("ok"))
 	{
 		ClearBag();
@@ -520,7 +584,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			ClearBag();
 			BagPage = BagCursor = 0;
 		}
-		if (bBagOpen && !BagRows.IsEmpty() && !bGearPending && GearIntent.IsEmpty())
+		if (bBagOpen && !BagRows.IsEmpty() && !bGearPending && GearIntent.IsEmpty() && FoodIntent.IsEmpty())
 		{
 			int32 Step = 0;
 			if (PC->WasInputKeyJustPressed(EKeys::Up)) Step = -1;
@@ -532,8 +596,12 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			BagPage = BagCursor / BagPageSize;
 			if (!IsFallen() && PC->WasInputKeyJustPressed(EKeys::Enter))
 			{
-				GearIntent = BagIds[BagCursor];
-				bRemoveGear = BagWorn[BagCursor];
+				if (BagConsumable[BagCursor]) FoodIntent = BagIds[BagCursor];
+				else
+				{
+					GearIntent = BagIds[BagCursor];
+					bRemoveGear = BagWorn[BagCursor];
+				}
 			}
 		}
 	}
@@ -561,6 +629,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty()) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
+	else if (!bPending && !FoodIntent.IsEmpty()) RequestFood();
 	else if (!bPending && !GearIntent.IsEmpty()) RequestGear();
 	int32 X = TestDirection ? (bSawPeer ? TestDirection : 0) :
 		int32(PC->IsInputKeyDown(EKeys::D)) - int32(PC->IsInputKeyDown(EKeys::A));

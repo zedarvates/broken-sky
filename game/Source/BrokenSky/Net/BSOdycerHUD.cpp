@@ -80,7 +80,8 @@ void ABSOdycerHUD::DrawHUD()
 		}
 		if (Count)
 		{
-			const FString Action = Mode->BagWorn[Mode->BagCursor] ? TEXT("Unequip") : TEXT("Equip");
+			const FString Action = Mode->BagConsumable[Mode->BagCursor] ? TEXT("Use") :
+				Mode->BagWorn[Mode->BagCursor] ? TEXT("Unequip") : TEXT("Equip");
 			Label(TEXT("Up / Down     [Enter] ") + Action + TEXT("     [I] Close"), Left + 15 * U, Footer, .88f, Mist);
 			Label(Mode->GearResult.IsEmpty() ? TEXT("* Equipped") : Mode->GearResult, Left + 15 * U, Footer + 23 * U, .88f, Gold);
 			if (Pages > 1)

@@ -26,7 +26,12 @@ private:
 	void ReceiveBag(const FBSNetAnswer& Reply);
 	static constexpr int32 BagPageSize = 12;
 	TArray<FString> BagRows, BagIds;
-	TArray<bool> BagWorn;
+	TArray<bool> BagWorn, BagConsumable;
+	FString FoodIntent, FoodOperation;
+	int32 FoodSequence = 0;
+	bool bFoodProbeWaiting = false;
+	void RequestFood();
+	void ReceiveFood(const FBSNetAnswer& Reply);
 	int32 BagCursor = 0, GearSequence = 0;
 	FString GearResult, GearIntent;
 	bool bRemoveGear = false, bGearPending = false;

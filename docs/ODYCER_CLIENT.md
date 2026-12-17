@@ -147,7 +147,9 @@ open or close the inventory. Each line shows the stack quantity and name.
 An asterisk marks equipped gear. Use **Page Up** and **Page Down** when
 there are more than twelve stacks. With a private server supporting
 [equipment intents](ODYCER_AUTHORITY.md#equipment-intents), select a row
-with **Up** or **Down** and press **Enter** to equip or remove that item.
+with **Up** or **Down**. Press **Enter** for the action shown in the
+footer. Gear offers **Equip** or **Unequip**. Consumables in West Field
+offer **Use**. Zig checks the selected instance against your current bag.
 The highlight follows the selected instance. The asterisk changes only
 after a fresh server snapshot arrives. This changes equipped slots in
 the inventory. Character meshes still use the development appearance.
@@ -159,12 +161,23 @@ five more silver. Reopen the other bag and verify it is unchanged. Repeat
 after a private server restart. Reopening always requests a fresh view.
 An incompatible server may time out and close the session.
 
-Select the loaves and press **Enter**. They must stay in the bag without
-an asterisk. Equip the badge, remove it and equip it again. Verify one
-equipped badge after reconnecting. For the optional class kits, also
+In West Field, select the loaves and press **Enter** to
+[eat one](ODYCER_AUTHORITY.md#eating-a-millwheel-loaf). The footer shows
+the server decision. You need missing health and six seconds out of combat.
+Watch the health bar rise and check that the stack decreases by one.
+At full health the food stays in your bag. Equip the badge, remove it
+and equip it again. Verify one equipped badge after reconnecting.
+For the optional class kits, also
 remove a starting piece and check that its exact instance stays in the bag.
 
 ## Automated development probe
+
+For the injured Knight on the extended combat route, add
+`-BSOdycerFoodProbe` to the positive client's bag, gear and Hew probes.
+After the final equipment change the client requests one loaf and waits
+for server-confirmed full health before the final screenshot. Check
+`SkyClient food 1 ok` and the sequence of `SkyClient vitals` lines.
+After restart, verify one loaf, the equipped badge and full health.
 
 An isolated harness may pass `BS_UO_TEST_SESSION` and `BS_UO_TEST_HERO`
 directly to each game process. Supply a fresh handle from `/uo/login`
@@ -201,11 +214,17 @@ Zig confirms defeat, requests loot and continues to Maera. Check frame 2 for the
 damaged target and frame 4 for the final reward. Confirm the peer keeps
 its independent journal and inventory after restart.
 
-In the recorded two-client pickup test, an isolated export guaranteed
-both drops. Frame 2 showed the gold marker and 41/50 HP after a 9-point
-hit. Five hits removed the creature. The Knight's bag grew from six
-stacks to eight after pickup and ten after the quest. After restarting
-Zig the Knight retained 68/100 HP, both item IDs, 70 XP, five silver,
-the equipped badge and two loaves. The peer retained full health,
-zero XP and its original bag. The gateway refused a second turn-in.
-The run used scripted input and did not verify physical key presses.
+The recorded run used two UE 5.9 game processes with scripted input.
+The Knight rendered offscreen with D3D12 and the Archer used NullRHI.
+Only the isolated test export guaranteed both drops. Frame 2 showed
+38/50 HP after a 12-point hit. Five hits defeated the Driftstone.
+The Knight's bag grew from six stacks to eight after pickup and ten
+after the quest. One loaf restored health progressively from 71 to 100.
+Frame 4 showed one remaining loaf and the equipped badge.
+
+After both clients exited, the harness restarted Zig and signed in again
+through the gateway. Both positions and inventories matched, including
+item IDs. The Knight retained 100 HP, 70 XP and five silver. Replaying the
+meal left the remaining loaf untouched. A second turn-in was refused.
+The Archer retained full health, zero XP and its original bag. This run
+did not exercise physical keys or a manual reconnect in Unreal.
