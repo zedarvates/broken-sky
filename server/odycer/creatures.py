@@ -37,6 +37,28 @@ def dawn_spark(catalog, classes_path=DATA / "classes.json"):
     return _primary(catalog, classes_path, "cl_mender", "sk_dawn_spark", "light", 2500)
 
 
+def progression(classes_path=DATA / "classes.json"):
+    levels = json.loads(classes_path.read_text(encoding="utf-8-sig"))["levels"]
+    costs = levels["xp_to_next"]
+    cap = integer(levels["max_level"], 1)
+    if cap != 25 or not isinstance(costs, list) or len(costs) != cap - 1:
+        raise ValueError("Invalid level ladder")
+    if any(integer(cost, 1) > 0x7fffffff for cost in costs):
+        raise ValueError("Level cost exceeds runtime limits")
+    health = integer(levels["health_at_level_1"], 1)
+    growth = integer(levels["health_per_level"], 1)
+    power = number(levels["power_per_level"])
+    kill = levels["kill_xp"]
+    bonus = number(kill["above_per_level"])
+    limit = integer(kill["above_most_levels"])
+    falloff = number(kill["below_zero_at"])
+    if (health != 100 or growth > 10000 or not 0 <= power <= 1 or not 0 <= bonus <= 1
+            or limit > cap or not 0 < falloff <= 100):
+        raise ValueError("Unsupported level scaling")
+    return dict(max_level=cap, xp_to_next=costs, health_at_level_1=health, health_per_level=growth,
+                power_per_level=power, above_per_level=bonus, above_most_levels=limit, below_zero_at=falloff)
+
+
 def rune_bolt(catalog, classes_path=DATA / "classes.json"):
     profile = _primary(catalog, classes_path, "cl_mage", "sk_rune_bolt", "rune", 3000, cast=1.5)
     skill, = [s for s in catalog["classes"]["cl_mage"]["skills"] if s["id"] == "sk_rune_bolt"]
@@ -173,5 +195,6 @@ def monster_templates(catalog):
                                              sk_quick_shot=quick_shot(catalog),
                                              sk_dawn_spark=dawn_spark(catalog),
                                              sk_twin_cut=twin_cut(catalog),
-                                             sk_rune_bolt=rune_bolt(catalog))
+                                             sk_rune_bolt=rune_bolt(catalog),
+                                             progression=progression())
     return docs

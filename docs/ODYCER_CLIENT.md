@@ -113,8 +113,10 @@ The weapon model and animation have no collision or hit detection.
 
 Repeat after the one-second cooldown. Zig checks the target and path, resolves the hit
 and sends the damage result. The health bar follows the next authoritative
-snapshot. A defeated Driftstone grants 15 XP. Expect 70 total XP after
-one victory and the welcome quest on any fresh class. The creatures
+snapshot. With [level progression](ODYCER_AUTHORITY.md#level-progression)
+enabled, a fresh hero earns 17 XP from a level 2 Driftstone. One victory
+and the welcome quest give 72 XP. Older runs below used 15 XP per kill
+and 70 XP after turn-in. The creatures
 can attack within [their territory](ODYCER_AUTHORITY.md#territorial-attacks-and-recovery).
 Each defeated Driftstone returns after 45 seconds
 as a new target. Collect any drops before the replacement appears.
@@ -165,6 +167,23 @@ actor. Relaunch the same character and check its saved position against the
 server. Use the [authority map](ODYCER_AUTHORITY.md) to track the gameplay
 systems still missing. Keep the ordinary title path for local and Unreal
 realm games.
+
+## Verify progression after a restart
+
+Use two new accounts on a disposable West Field instance. Accept the
+welcome quest, defeat three different Driftstones as a level 1 Mage
+and return to Maera. The journal should report 51 XP before the reward.
+After turn-in expect level 2, 6 XP, 120/120 HP, five silver, one badge
+and two loaves. Reconnect after a server restart and compare the item IDs
+and position as well as the journal. A second turn-in should return
+`wrong_stage`. The other character should remain at level 1 with 0 XP.
+
+This sequence passed with two TLS sessions and an abrupt stop of the
+isolated game server after the reward and inventory read. The Mage had
+84/100 HP before turn-in. The prior automated UE run used the older
+catalogue. Its one-kill `-BSOdycerHewProbe` still checks for 70 XP, so
+it will reject the new 72 XP result until its assertion is updated.
+For now, use the journal to inspect the new level and remaining XP.
 
 ## Try the optional opening quest
 

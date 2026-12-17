@@ -1,9 +1,11 @@
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
 from .catalog import read_catalog
 from .combat import REPLY, REQUEST, hew
-from .creatures import dawn_spark, knight_hew, monster_templates, quick_shot
+from .creatures import dawn_spark, knight_hew, monster_templates, progression, quick_shot
 from .gateway import Link
 from .world import ProtocolError, WEST_FIELD
 
@@ -21,6 +23,29 @@ class CombatTests(unittest.TestCase):
         source["classes"]["cl_knight"]["skills"][0]["power"]["damage"] = [12, 9]
         with self.assertRaises(ValueError):
             knight_hew(source)
+
+    def test_level_profile(self):
+        curve = monster_templates(read_catalog())["broken_sky_creatures.json"]["progression"]
+        self.assertEqual(curve["max_level"], 25)
+        self.assertEqual(curve["xp_to_next"][:2], [100, 150])
+        self.assertEqual(sum(curve["xp_to_next"]), 38250)
+        self.assertEqual((curve["health_at_level_1"], curve["health_per_level"]), (100, 20))
+        self.assertEqual((curve["above_per_level"], curve["above_most_levels"],
+                          curve["below_zero_at"], curve["power_per_level"]), (0.1, 5, 5.5, 0.08))
+
+    def test_invalid_level_profile(self):
+        source = json.loads((Path(__file__).resolve().parents[2] /
+                             "game/Content/BrokenSky/Data/classes.json").read_text(encoding="utf-8-sig"))
+        levels = source["levels"]
+        for field, value in (("xp_to_next", [1]), ("xp_to_next", [True] * 24),
+                             ("xp_to_next", [0] * 24), ("health_per_level", -1),
+                             ("power_per_level", float("nan")), ("max_level", 26)):
+            with self.subTest(field=field), patch.dict(levels, {field: value}):
+                with patch.object(Path, "read_text", return_value=json.dumps(source)), self.assertRaises(ValueError):
+                    progression()
+        with patch.dict(levels["kill_xp"], below_zero_at=0):
+            with patch.object(Path, "read_text", return_value=json.dumps(source)), self.assertRaises(ValueError):
+                progression()
 
     def test_rune_profile(self):
         catalog = read_catalog()

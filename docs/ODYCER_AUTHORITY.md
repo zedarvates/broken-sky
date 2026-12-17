@@ -17,7 +17,7 @@ server build supplied separately. The public fork alone cannot run that server.
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
 | Combat | Knight Hew, Archer Quick Shot, Mender Dawn Spark, Skirmisher Twin Cut and Mage Rune Bolt, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
 | Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
-| Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
+| Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points and [server level progression](#level-progression) | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
 Keep the original single-player and realm paths available. Within a Zig session,
@@ -192,7 +192,7 @@ immunity and initial attack delay apply. The terrain check follows
 walkable edges on the exported layer. It cannot resolve shots above
 low cover. Test a blocked edge, the wrong class, a removed bow, a shot
 beyond 30 m and an immediate repeat. Verify that neither client sees
-extra damage and only the killer receives the 15 XP.
+extra damage and only the killer receives XP. The base award is 15 before level scaling.
 
 ### Mender Dawn Spark
 
@@ -284,6 +284,45 @@ session should see unchanged HP after 1.6 seconds and a hit after about
 movement during casting and with the staff removed before launch.
 Neither attempt should reduce HP. Test a blocked line and a target beyond
 30 m separately. Close the session to discard its pending work.
+
+### Level progression
+
+Export a fresh West Field catalogue with the matching private Zig build.
+The optional `progression` record in the creature index comes from
+`classes.json`. Older strict readers may reject the additional field.
+An older index without this record still uses base XP and fixed health.
+The game client supplies neither level nor XP.
+
+The server rounds solo kill XP after applying the level gap. Each level
+above the hero adds 10% up to five levels. For lower enemies it uses
+`t²(3 − 2t)` where `t` is one minus the level difference divided by 5.5,
+clamped to the unit interval. A level 2 Driftstone gives 17 XP to a
+level 1 hero, 15 to a level 2 hero and zero to a level 8 hero.
+
+The journal returns `level` and `xp` within the current level. The first
+two thresholds are 100 and 150. Extra XP carries over until level 25,
+where earning stops. Each promotion adds 20 base HP and restores living
+heroes to full health. Primary attack power scales by 8% of base per
+level above the first. The welcome reward uses the native quest checkpoint
+to save level, remaining XP, HP, position, silver, bag and journal together.
+The server applies the promotion after the checkpoint accepts the update.
+
+The current kits have no kill XP bonus. Equipment modifiers, shared
+party awards and class trainer unlocks remain outside this integration.
+The badge's quest bonus is relevant to future quests. It cannot be worn
+before it is earned in the welcome quest.
+
+#### Integration prompt for party experience
+
+~~~text
+Extend Broken Sky's dedicated Ultimate Odycer profile to share XP through
+the native party roster. Read BSCombatSubsystem.cpp and classes.json for
+eligibility, level gaps, splitting and rounding. Resolve participants and
+worn bonuses on Zig. Keep non-party and other server modes unchanged.
+Use two disposable accounts to check a nearby member, a distant member,
+departure before death, replay and restart. Compare both journals and
+bags after reconnect. Document remaining gaps. Never touch production.
+~~~
 
 ### Timed replacement
 
