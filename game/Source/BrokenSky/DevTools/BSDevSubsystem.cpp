@@ -3111,7 +3111,7 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 			Button(TEXT("Refresh addon status"), TEXT("BSDev addons status")),
 		}, 2);
 		Grid(TEXT("Caldeira dungeon"), TEXT("Host addon (BS_CALDEIRA_ADDON). Use for dungeon test runs."), {
-			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev visit dungeon_test")),
+			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev record visit dungeon_test")),
 			Button(TEXT("Plugin inspection (F10)"), TEXT("BSDev addons inspect")),
 		}, 2);
 		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json."), {
