@@ -121,7 +121,7 @@ namespace
 
 namespace BSDev
 {
-	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story"), TEXT("Addons") };
+	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story"), TEXT("Addons"), TEXT("Dashboard"), TEXT("Database"), TEXT("Support") };
 	constexpr int32 PageCount = UE_ARRAY_COUNT(PageNames);
 
 	struct FRace { const TCHAR* Id; const TCHAR* Name; };
@@ -1497,6 +1497,68 @@ bool UBSDevSubsystem::Run(const FString& Line)
 		Console(FString::Printf(TEXT("BSSlomo %.2f"), Rate));
 		Say(FString::Printf(TEXT("The game runs at %.0f percent"), FMath::Clamp(Rate, 0.02f, 4.f) * 100.f));
 		return true;
+	}
+	if (Verb == TEXT("dashboard"))
+	{
+		UWorld* Wld = GetWorld();
+		const int32 Fps = FMath::RoundToInt(1.f / FMath::Max(FApp::GetDeltaTime(), 0.0001f));
+		const FString Net = Wld ? LexToString(Wld->GetNetMode()) : TEXT("NoWorld");
+		int32 Creatures = 0;
+		if (Wld) { for (TActorIterator<ABSCreature> It(Wld); It; ++It) { ++Creatures; } }
+		const int32 Players = Wld ? Wld->GetNumPlayerControllers() : 0;
+		Say(FString::Printf(TEXT("Dashboard | Net: %s | FPS~%d | Player controllers: %d | Creatures spawned: %d | Time: %s | Addons: %s | Server config: Data/servers.json"),
+			*Net, Fps, Players, Creatures, TimeId.IsNone() ? TEXT("level") : *TimeId.ToString(), *BSAddonsConfigPath()));
+		return true;
+	}
+	if (Verb == TEXT("tickets"))
+	{
+		const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Logs/bs_tickets.json"));
+		const FString Sub = Arg(1).ToLower();
+		if (Sub == TEXT("add"))
+		{
+			FString Msg; for (int32 I = 2; I < W.Num(); ++I) { if (I > 2) Msg += TEXT(" "); Msg += W[I]; }
+			if (Msg.IsEmpty()) { Say(TEXT("BSDev tickets add <message>"), true); return false; }
+			TArray<TSharedPtr<FJsonValue>> Arr;
+			FString Text; TSharedPtr<FJsonValue> RootVal;
+			if (FFileHelper::LoadFileToString(Text, *Path)) { const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text); FJsonSerializer::Deserialize(R, RootVal); }
+			if (RootVal.IsValid() && RootVal->Type == EJson::Array) Arr = RootVal->AsArray();
+			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+			O->SetStringField(TEXT("time"), FDateTime::UtcNow().ToIso8601());
+			O->SetStringField(TEXT("msg"), Msg);
+			Arr.Add(MakeShared<FJsonValueObject>(O));
+			FString Out; const TSharedRef<TJsonWriter<>> Wr = TJsonWriterFactory<>::Create(&Out); FJsonSerializer::Serialize(Arr, Wr);
+			FFileHelper::SaveStringToFile(Out, *Path);
+			Say(FString::Printf(TEXT("Ticket saved (%d total): %s"), Arr.Num(), *Msg));
+			return true;
+		}
+		// list
+		FString Text; TSharedPtr<FJsonValue> RootVal;
+		if (FFileHelper::LoadFileToString(Text, *Path)) { const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text); FJsonSerializer::Deserialize(R, RootVal); }
+		int32 Count = (RootVal.IsValid() && RootVal->Type == EJson::Array) ? RootVal->AsArray().Num() : 0;
+		Say(FString::Printf(TEXT("Tickets: %d. File: %s. Use 'BSDev tickets add <message>'."), Count, *Path));
+		return true;
+	}
+	if (Verb == TEXT("db"))
+	{
+		const FString Sub = Arg(1).ToLower();
+		const UBSGameSettings* GS = UBSGameSettings::Get();
+		if (Sub == TEXT("items"))
+		{
+			Say(FString::Printf(TEXT("Items DB: %d items defined (see Data/items). Use F10/plugin/admin tools for live inspection."), GS ? GS->Items.Num() : 0));
+			return true;
+		}
+		if (Sub == TEXT("monsters") || Sub == TEXT("creatures"))
+		{
+			Say(FString::Printf(TEXT("Creatures DB: %d kinds (Data/creatures)."), GS ? GS->Creatures.Num() : 0));
+			return true;
+		}
+		if (Sub == TEXT("quests"))
+		{
+			Say(FString::Printf(TEXT("Quests DB: %d quests (Data/quests)."), GS ? GS->Quests.Num() : 0));
+			return true;
+		}
+		Say(TEXT("BSDev db wants: items, monsters, quests"), true);
+		return false;
 	}
 	if (Verb == TEXT("addons"))
 	{
@@ -3203,6 +3265,59 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
 			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev record visit dungeon_test")),
 		}, 2);
+		break;
+	}
+	case 9:
+	{
+		UWorld* Wld = GetWorld();
+		const int32 Fps = FMath::RoundToInt(1.f / FMath::Max(FApp::GetDeltaTime(), 0.0001f));
+		const FString Net = Wld ? LexToString(Wld->GetNetMode()) : TEXT("NoWorld");
+		int32 Creatures = 0; if (Wld) { for (TActorIterator<ABSCreature> It(Wld); It; ++It) { ++Creatures; } }
+		const int32 Players = Wld ? Wld->GetNumPlayerControllers() : 0;
+		const UBSGameSettings* GS = UBSGameSettings::Get();
+		Grid(TEXT("Server dashboard"), TEXT("Live in-game dashboard (ServUO/web-admin inspired, lightweight)."), {
+			Button(TEXT("Refresh dashboard"), TEXT("BSDev dashboard")),
+			Button(TEXT("Server config"), TEXT("BSDev addons servers")),
+			Button(TEXT("Addon status"), TEXT("BSDev addons status")),
+		}, 3);
+		Grid(TEXT("Runtime"), FString::Printf(TEXT("Net: %s | FPS~%d | Player controllers: %d | Creatures spawned: %d | Time: %s"), *Net, Fps, Players, Creatures, TimeId.IsNone() ? TEXT("level") : *TimeId.ToString()), {}, 1);
+		Grid(TEXT("Metrics"), FString::Printf(TEXT("Items: %d | Creatures defs: %d | Quests: %d | Places: %d"), GS?GS->Items.Num():0, GS?GS->Creatures.Num():0, GS?GS->Quests.Num():0, Places.Num()), {
+			Button(TEXT("Items DB"), TEXT("BSDev db items")),
+			Button(TEXT("Monsters DB"), TEXT("BSDev db monsters")),
+			Button(TEXT("Quests DB"), TEXT("BSDev db quests")),
+		}, 3);
+		Grid(TEXT("Security / firewall"), TEXT("Read-only here. Use host firewall/VPS panel for real rules. Server ports are in Data/servers.json. Accounts/realm auth stays server-side."), {
+			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
+			Button(TEXT("Plugin inspection"), TEXT("BSDev addons inspect")),
+		}, 2);
+		break;
+	}
+	case 10:
+	{
+		const UBSGameSettings* GS = UBSGameSettings::Get();
+		Grid(TEXT("Database"), TEXT("Quick database view (items, monsters, quests). Full web admin stays for heavy management."), {
+			Button(TEXT("Items"), TEXT("BSDev db items")),
+			Button(TEXT("Monsters"), TEXT("BSDev db monsters")),
+			Button(TEXT("Quests"), TEXT("BSDev db quests")),
+		}, 3);
+		Grid(TEXT("Items"), FString::Printf(TEXT("%d item definitions loaded."), GS?GS->Items.Num():0), { Button(TEXT("Refresh items count"), TEXT("BSDev db items")) }, 1);
+		Grid(TEXT("Monsters / creatures"), FString::Printf(TEXT("%d creature definitions loaded."), GS?GS->Creatures.Num():0), { Button(TEXT("Refresh monsters count"), TEXT("BSDev db monsters")) }, 1);
+		Grid(TEXT("Quests"), FString::Printf(TEXT("%d quest definitions loaded. Places: %d. Tour stops: %d."), GS?GS->Quests.Num():0, Places.Num(), Tour.Num()), { Button(TEXT("Refresh quests count"), TEXT("BSDev db quests")) }, 1);
+		break;
+	}
+	case 11:
+	{
+		const FString TicketsPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Logs/bs_tickets.json"));
+		Grid(TEXT("Support / tickets"), TEXT("Lightweight in-game support tools. Full ticket workflow can stay in web admin/Discord."), {
+			Button(TEXT("List tickets"), TEXT("BSDev tickets list")),
+			Button(TEXT("New test ticket"), TEXT("BSDev tickets add Player report: test ticket")),
+			Button(TEXT("Dashboard"), TEXT("BSDev dashboard")),
+		}, 3);
+		Grid(TEXT("Players / survey"), TEXT("Use this for quick reports. For real player surveys, connect web admin or external form."), {
+			Button(TEXT("Survey note"), TEXT("BSDev tickets add Survey: gameplay feedback")),
+			Button(TEXT("Bug note"), TEXT("BSDev tickets add Bug: needs repro")),
+		}, 2);
+		Grid(TEXT("Storage"), FString::Printf(TEXT("Tickets file: %s"), *TicketsPath), { Button(TEXT("Refresh"), TEXT("BSDev tickets list")) }, 1);
 		break;
 	}
 	}
