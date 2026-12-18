@@ -1538,6 +1538,13 @@ bool UBSDevSubsystem::Run(const FString& Line)
 		Say(FString::Printf(TEXT("Tickets: %d. File: %s. Use 'BSDev tickets add <message>'."), Count, *Path));
 		return true;
 	}
+	if (Verb == TEXT("server"))
+	{
+		const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/servers.json"));
+		FString Text; FFileHelper::LoadFileToString(Text, *Path);
+		Say(FString::Printf(TEXT("Server config (%s): %s"), *Path, Text.IsEmpty() ? TEXT("missing") : *Text.Left(600)));
+		return true;
+	}
 	if (Verb == TEXT("db"))
 	{
 		const FString Sub = Arg(1).ToLower();
@@ -1598,7 +1605,42 @@ bool UBSDevSubsystem::Run(const FString& Line)
 			Say(TEXT("Server config: game/Content/BrokenSky/Data/servers.json (edit host + game_port + login_port + query_port)."));
 			return true;
 		}
-		Say(TEXT("BSDev addons wants: inspect, status, list, enable <id>, disable <id>, servers"), true);
+		if (Sub == TEXT("dungeonhere"))
+		{
+			if (ACharacter* H = GetHero())
+			{
+				const FVector L = H->GetActorLocation();
+				// Update dev_panel.json dungeon_test entry in-place (simple text-safe replace).
+				const FString PanelPath = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/dev_panel.json"));
+				FString Text;
+				if (FFileHelper::LoadFileToString(Text, *PanelPath))
+				{
+					// Replace the dungeon_test at coords block (best effort).
+					const FString NewAt = FString::Printf(TEXT("\"id\": \"dungeon_test\",\n      \"name\": \"Dungeon (test)\",\n      \"group\": \"Test\",\n      \"at\": [\n        %.0f,\n        %.0f\n      ],"), L.X, L.Y);
+					const int32 Idx = Text.Find(TEXT("\"id\": \"dungeon_test\""));
+					if (Idx != INDEX_NONE)
+					{
+						const int32 AtIdx = Text.Find(TEXT("\"at\": ["), Idx);
+						const int32 EndIdx = Text.Find(TEXT("],"), AtIdx);
+						if (AtIdx != INDEX_NONE && EndIdx != INDEX_NONE && EndIdx > AtIdx)
+						{
+							const FString Before = Text.Mid(0, AtIdx);
+							const FString After = Text.Mid(EndIdx + 2);
+							Text = Before + FString::Printf(TEXT("\"at\": [\n        %.0f,\n        %.0f\n      ]"), L.X, L.Y) + After;
+							FFileHelper::SaveStringToFile(Text, *PanelPath);
+							LoadAll();
+							Say(FString::Printf(TEXT("Dungeon test teleport set to current position: %.0f %.0f (dev_panel.json updated)."), L.X, L.Y));
+							return true;
+						}
+					}
+				}
+				Say(FString::Printf(TEXT("Could not update dev_panel.json. Current position: %.0f %.0f %.0f"), L.X, L.Y, L.Z), true);
+				return false;
+			}
+			Say(TEXT("No hero."), true);
+			return false;
+		}
+		Say(TEXT("BSDev addons wants: inspect, status, list, enable <id>, disable <id>, servers, dungeonhere"), true);
 		return false;
 	}
 	if (Verb == TEXT("tour"))
@@ -3264,7 +3306,8 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json. Login also has a Server/Realm picker."), {
 			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
 			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev record visit dungeon_test")),
-		}, 2);
+			Button(TEXT("Set dungeon here"), TEXT("BSDev addons dungeonhere")),
+		}, 3);
 		break;
 	}
 	case 9:
@@ -3277,7 +3320,7 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 		const UBSGameSettings* GS = UBSGameSettings::Get();
 		Grid(TEXT("Server dashboard"), TEXT("Live in-game dashboard (ServUO/web-admin inspired, lightweight)."), {
 			Button(TEXT("Refresh dashboard"), TEXT("BSDev dashboard")),
-			Button(TEXT("Server config"), TEXT("BSDev addons servers")),
+			Button(TEXT("Server info"), TEXT("BSDev server")),
 			Button(TEXT("Addon status"), TEXT("BSDev addons status")),
 		}, 3);
 		Grid(TEXT("Runtime"), FString::Printf(TEXT("Net: %s | FPS~%d | Player controllers: %d | Creatures spawned: %d | Time: %s"), *Net, Fps, Players, Creatures, TimeId.IsNone() ? TEXT("level") : *TimeId.ToString()), {}, 1);
