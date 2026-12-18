@@ -1,0 +1,14 @@
+{
+  "title": "News",
+  "items": [
+    {
+      "date": "2026-04",
+      "title": "Broken Sky alpha",
+      "lines": [
+        "Welcome to Broken Sky (Ultimate Odyssey).",
+        "Server selection and manual host/ports are available at login.",
+        "Admin tools, quests and combat are still in active development."
+      ]
+    }
+  ]
+}

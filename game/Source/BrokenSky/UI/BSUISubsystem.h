@@ -402,6 +402,11 @@ struct FBSUIModel
 	bool bSettingsOpen = false;
 	/** The settings' open tab: 0 General (the interface, the sound, the game), 1 Graphics. It stays when the window closes and opens. */
 	int32 SettingsTab = 0;
+	/** Title/login news & patch notes (data-driven). */
+	bool bTitleNewsOpen = false;
+	FString TitleNewsHeading;
+	TArray<FString> TitleNewsLines;
+	double TitleNewsChanged = -1000.0;
 	double BagChanged = -1000.0;
 	double MapChanged = -1000.0;
 	double CharacterChanged = -1000.0;
@@ -855,6 +860,7 @@ public:
 
 	/** Leave the game (the menu's last button). */
 	void QuitGame();
+	void ToggleTitleNews() { Model.bTitleNewsOpen = !Model.bTitleNewsOpen; }
 
 	void ToggleBag() { SetWindowOpen(TEXT("bag"), !Model.bBagOpen); }
 	void ToggleMap() { SetWindowOpen(TEXT("map"), !Model.bMapOpen); }

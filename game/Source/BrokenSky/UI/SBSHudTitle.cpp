@@ -13,6 +13,11 @@
 #include "BrokenSky.h"
 #include "BSText.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 namespace
 {
@@ -353,6 +358,69 @@ namespace
 		}
 	}
 
+	struct FBSTitleNewsCache { bool bLoaded=false; FString Heading; TArray<FString> Lines; };
+	static FBSTitleNewsCache& GetTitleNewsCache()
+	{
+		static FBSTitleNewsCache C;
+		if (C.bLoaded) return C;
+		C.bLoaded = true;
+		C.Heading = BSLOC(""News & Patch Notes"");
+		FString Text;
+		FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT(""BrokenSky/Data/news.json"")));
+		TSharedPtr<FJsonObject> Root; const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text);
+		if (FJsonSerializer::Deserialize(R, Root) && Root.IsValid())
+		{
+			FString H; if (Root->TryGetStringField(TEXT(""title""), H) && !H.IsEmpty()) C.Heading = H;
+			const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
+			if (Root->TryGetArrayField(TEXT(""items""), Items))
+			{
+				for (const TSharedPtr<FJsonValue>& V : *Items)
+				{
+					const TSharedPtr<FJsonObject>* O = nullptr; if (!V.IsValid() || !V->TryGetObject(O) || !O->IsValid()) continue;
+					FString Date, Title; (*O)->TryGetStringField(TEXT(""date""), Date); (*O)->TryGetStringField(TEXT(""title""), Title);
+					FString Head = Date.IsEmpty() ? Title : (Date + TEXT("" - "") + Title);
+					if (!Head.IsEmpty()) C.Lines.Add(Head);
+					const TArray<TSharedPtr<FJsonValue>>* Lines = nullptr;
+					if ((*O)->TryGetArrayField(TEXT(""lines""), Lines))
+					{
+						for (const TSharedPtr<FJsonValue>& L : *Lines) { FString S; if (L.IsValid() && L->TryGetString(S) && !S.IsEmpty()) C.Lines.Add(FString(TEXT(""  - "")) + S); }
+					}
+					C.Lines.Add(TEXT(""""));
+				}
+			}
+		}
+		if (C.Lines.IsEmpty()) C.Lines.Add(BSLOC(""No news yet.""));
+		return C;
+	}
+
+	static FBox2f TitleNewsRect(const FBSUIStyle& Style, const FVector2f& Screen)
+	{
+		const FVector2f S = Style.Layout(TEXT(""scale.reference""), FVector2f(1920.f, 1080.f));
+		const float W = 420.f; const float H = 420.f;
+		const float X = Screen.X - W - 40.f;
+		const float Y = FMath::Clamp(Screen.Y * 0.18f, 40.f, Screen.Y - H - 40.f);
+		return FBox2f(FVector2f(X, Y), FVector2f(X + W, Y + H));
+	}
+
+	static void DrawTitleNews(FBSUIPaint& Paint, const FBSUIModel& M, const FVector2f& Screen)
+	{
+		if (!M.bTitleNewsOpen) return;
+		const FBSTitleNewsCache& News = GetTitleNewsCache();
+		const FBox2f Box = TitleNewsRect(Paint.Style, Screen);
+		Paint.WindowPanel(Box);
+		Paint.WindowHeader(Box, *News.Heading);
+		FBSUIStyle& Style = Paint.Style;
+		float Y = Box.Min.Y + 56.f;
+		const float MaxY = Box.Max.Y - 18.f;
+		for (const FString& Line : News.Lines)
+		{
+			if (Y > MaxY) break;
+			const bool bHead = !Line.StartsWith(TEXT(""  - ""));
+			const FBSUITypeStyle& Type = Style.Type(bHead ? TEXT(""body.bold"") : TEXT(""small""));
+			Paint.Text(FBSText::Raw(Line), Type, FBox2f(FVector2f(Box.Min.X + 18.f, Y), FVector2f(Box.Max.X - 18.f, Y + (bHead ? 24.f : 20.f))), Style.Color(bHead ? TEXT(""ivory"") : TEXT(""thread.300"")), EBSUIAlign::Left);
+			Y += bHead ? 26.f : 20.f;
+		}
+	}
 	void DrawAccount(FBSUIPaint& Paint, const FBSUIModel& M, const FAccountPanel& P, const FVector2f& Pointer)
 	{
 		using Page = EBSAccountPage;
@@ -770,6 +838,8 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	{
 		if (Model.Account.Active())
 		{
+			const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
+			if (TitleInBox(NewsBtn, Local)) { Subsystem->PlaySound(TEXT("click")); Subsystem->ToggleTitleNews(); return Focused; }
 			ClickAccount(*Subsystem, FAccountPanel(Model.Account, Style, Settings, Screen), Local);
 			return Focused;
 		}
@@ -862,6 +932,11 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		else if (TitleInBox(FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), Local))
 		{
 			Subsystem->AccountAction(EBSAccountAction::Servers);
+		}
+		else if (TitleInBox(FBox2f(FVector2f(Back.Min.X - 360.f, Back.Min.Y), FVector2f(Back.Min.X - 196.f, Back.Max.Y)), Local))
+		{
+			Subsystem->PlaySound(TEXT("click"));
+			Subsystem->ToggleTitleNews();
 		}
 		else if (!TitleInBox(Panel, Local))
 		{
@@ -1024,12 +1099,16 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			Paint.Piece(LogoPiece, Logo);
 		}
 
+		const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
 		if (Model.Account.Active())
 		{
 			DrawAccount(Paint, Model, FAccountPanel(Model.Account, Style, Settings, Screen), Pointer);
+			BSUIPaintButton(Paint, NewsBtn, BSLOC("News"), Pointer, true, false);
+			DrawTitleNews(Paint, Model, Screen);
 		}
 		else
 		{
+			const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
 			// The login: any name and password will do (there is no server: the realm is the player's alone).
 			const FBox2f Panel = LoginPanelRect(Style, Settings, Screen);
 			Paint.WindowPanel(Panel);
@@ -1137,6 +1216,8 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		BSUIPaintButton(Paint, Back, BSLOC("Back"), Pointer, true, false);
 		BSUIPaintButton(Paint, SettingsBesideBack(Back), BSLOC("Settings"), Pointer, true, false);
 		BSUIPaintButton(Paint, FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), BSLOC("Server"), Pointer, true, false);
+		BSUIPaintButton(Paint, FBox2f(FVector2f(Back.Min.X - 360.f, Back.Min.Y), FVector2f(Back.Min.X - 196.f, Back.Max.Y)), BSLOC("News"), Pointer, true, false);
+		DrawTitleNews(Paint, Model, Screen);
 		return Paint.GetLayer();
 	}
 
@@ -1406,3 +1487,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	}
 	return Paint.GetLayer();
 }
+
+
+
+
