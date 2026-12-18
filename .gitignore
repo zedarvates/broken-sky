@@ -13,6 +13,7 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+*.local.json
 
 # Unreal output, local play and the separately supplied level
 /game/Binaries/
