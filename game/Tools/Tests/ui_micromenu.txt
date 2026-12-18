@@ -1,0 +1,39 @@
+# The micromenu's round buttons (ui-wow-001): the data-driven list of ui_menu.json kept against the corner as in WoW,
+# its admin button opening the panel (F1), and a player's own Saved/UI/ui_menu.json replacing the game's. Every picture
+# is Saved/Tests/ui_micromenu_*.png. About 25 seconds of game time.
+# Run: pwsh -File Tools/run_game.ps1 -Test Tools/Tests/ui_micromenu.txt -Width 1920 -Height 1080
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+2.0 BSUIState
+# The seven built-in buttons sit against the corner: character, skills, quests, map, bag, admin and menu. The pointer
+# on each from its left to its right shows its tooltip; the last one is the settings' button at the very corner.
+3.0 BSUIHover menu 0.181 0.5
+4.0 shot ui_micromenu_01_character
+5.0 BSUIHover menu 0.309 0.5
+6.0 shot ui_micromenu_02_skills
+7.0 BSUIHover menu 0.436 0.5
+8.0 shot ui_micromenu_03_quests
+9.0 BSUIHover menu 0.564 0.5
+10.0 shot ui_micromenu_04_map
+11.0 BSUIHover menu 0.691 0.5
+12.0 shot ui_micromenu_05_bag
+13.0 BSUIHover menu 0.819 0.5
+# The admin's button: its tooltip says the panel and its key, and pressing it opens the panel (the same F1 does).
+14.0 shot ui_micromenu_06_admin_tooltip
+14.3 BSUIClick menu 0.819 0.5
+# The settings' button at the corner closes what a window had opened... here nothing was, so it opens and closes.
+15.0 BSUIState
+15.2 shot ui_micromenu_07_admin_panel
+16.0 BSUIClick menu 0.946 0.5
+# Escape leaves the panel; then the map by its round button, for a window from the micromenu rather than F1.
+18.0 BSUIKey F1
+19.0 BSUIState
+20.0 shot ui_micromenu_08_panel_closed
+20.5 BSUIClick menu 0.564 0.5
+21.5 BSUIState
+22.0 shot ui_micromenu_09_map_by_button
+# Escape closes the map without touching anything else, and the pointer leaves.
+23.0 BSUIHover off 0 0
+23.5 BSUIKey Escape
+24.5 BSUIState
+25.0 quit

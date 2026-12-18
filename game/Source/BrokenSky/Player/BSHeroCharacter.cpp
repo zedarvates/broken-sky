@@ -85,6 +85,7 @@ ABSHeroCharacter::ABSHeroCharacter(const FObjectInitializer& ObjectInitializer)
 	Move->BrakingDecelerationWalking = 2400.f;
 	Move->GroundFriction = 8.f;
 	Move->JumpZVelocity = 520.f;
+	JumpMaxCount = 2;
 	Move->AirControl = 0.35f;
 	Move->GravityScale = 1.35f;
 	Move->SetWalkableFloorAngle(50.f);
@@ -1772,13 +1773,44 @@ void ABSHeroCharacter::Tick(float DeltaSeconds)
 	{
 		FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, WantedFieldOfView, DeltaSeconds, 3.f));
 	}
+
+	// WoW-style first person: when the boom is fully zoomed in, hide the hero's body from its own camera.
+	const bool bFirstPerson = CameraBoom->TargetArmLength <= 30.f;
+	if (USkeletalMeshComponent* BodyMesh = GetMesh())
+	{
+		BodyMesh->SetOwnerNoSee(bFirstPerson);
+		BodyMesh->bCastHiddenShadow = bFirstPerson; // keep shadow in first person
+	}
+	auto SetPieceFirstPerson = [bFirstPerson](UStaticMeshComponent* Piece)
+	{
+		if (Piece)
+		{
+			Piece->SetOwnerNoSee(bFirstPerson);
+			Piece->bCastHiddenShadow = bFirstPerson;
+		}
+	};
+	SetPieceFirstPerson(GearMainHand);
+	SetPieceFirstPerson(GearOffHand);
+	SetPieceFirstPerson(GearWorn);
+	SetPieceFirstPerson(StandInBody);
 }
 
 float ABSHeroCharacter::GetTopSpeed() const
 {
 	// On a mount its own top speed, times the gallop's while Shift has it galloping (BSMountComponent), times what an
 	// accessory adds to a mount's speed (acc-001).
-	return MountComponent->HasMount() ? MountComponent->GetSpec().GallopSpeed * MountComponent->GetGallopSpeedScale() * GearMountSpeedScale : RunSpeed * GearSpeedScale;
+	if (MountComponent->HasMount())
+	{
+		return MountComponent->GetSpec().GallopSpeed * MountComponent->GetGallopSpeedScale() * GearMountSpeedScale;
+	}
+	float Speed = RunSpeed * GearSpeedScale;
+	// Shift = fast run (WoW-style sprint feel).
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)))
+	{
+		Speed *= SprintSpeedScale;
+	}
+	return Speed;
 }
 
 void ABSHeroCharacter::SetCameraStretch(float DistanceScale, float PivotRise, float FieldOfView)
@@ -1877,6 +1909,7 @@ void ABSHeroCharacter::OnMountChanged()
 		Move->MaxAcceleration = Spec.Acceleration;
 		Move->BrakingDecelerationWalking = Spec.BrakingDeceleration;
 		Move->JumpZVelocity = Spec.JumpZVelocity;
+		JumpMaxCount = 1;
 		CameraDistanceScale = Spec.CameraDistanceScale;
 		WantedPivotHeight = CameraPivotHeight + Spec.CameraRise;
 	}
@@ -1885,6 +1918,7 @@ void ABSHeroCharacter::OnMountChanged()
 		Move->MaxAcceleration = 2600.f;
 		Move->BrakingDecelerationWalking = 2400.f;
 		Move->JumpZVelocity = 520.f;
+		JumpMaxCount = 2;
 		CameraDistanceScale = 1.f;
 		WantedPivotHeight = CameraPivotHeight;
 	}

@@ -1,0 +1,26 @@
+{
+  "about": "Realm/server choices. Edit addresses here. 'local' uses this machine. 'remote' is a hosted server (Hostinger VPS). You can set IP/host and ports manually.",
+  "default": "local",
+  "servers": [
+    {
+      "id": "local",
+      "name": "Local",
+      "host": "127.0.0.1",
+      "game_port": 7777,
+      "login_port": 8080,
+      "query_port": 27015,
+      "type": "local",
+      "note": "This computer (standalone / local listen server)."
+    },
+    {
+      "id": "hostinger_vps",
+      "name": "Ultimate Odyssey (Hostinger VPS)",
+      "host": "REPLACE_WITH_YOUR_VPS_HOST_OR_IP",
+      "game_port": 7777,
+      "login_port": 8080,
+      "query_port": 27015,
+      "type": "remote",
+      "note": "Your Hostinger VPS. Replace host with the VPS IP or domain. Set ports to match the server."
+    }
+  ]
+}

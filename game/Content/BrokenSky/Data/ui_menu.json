@@ -1,0 +1,12 @@
+{
+   "about": "The round micromenu at the bottom right (ui-wow-001, 18 Dec 2026). The list is data: a player's own Saved/UI/ui_menu.json replaces this file when he has one, so anyone can reorder, drop or add buttons without code. A bare id in \"buttons\" is a built-in button as it ships (character, skills, log, map, bag, admin, menu); an object carries icon, label, window (the window it opens), line (a console line instead of a window), key (an id of the Controls tab, e.g. \"Bag\", for its tooltip), admin (shown only where the admin panel may open) and hidden. Order here is left to right; the buttons keep against the group's right end as in WoW.",
+   "buttons": [
+      "character",
+      "skills",
+      "log",
+      "map",
+      "bag",
+      "admin",
+      "menu"
+   ]
+}

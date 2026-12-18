@@ -7,6 +7,14 @@
 #include "BSText.h"
 #include "Framework/Application/SlateApplication.h"
 #include "BSKeyMap.h"
+#include "DevTools/BSDevSubsystem.h"
+#include "DevTools/BSDevSettings.h"
+#include "BSNetTools.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 namespace
 {
@@ -102,37 +110,199 @@ namespace
 		Paint.CloseCross(Close, InBox(Close, Pointer));
 	}
 
+	/**
+	 * One round button of the micro menu (ui-wow-001, 18 Dec 2026). The list is data: Content/BrokenSky/Data/ui_menu.json,
+	 * replaced by the player's own Saved/UI/ui_menu.json when he has one, so anyone can reorder, drop or add buttons
+	 * without code. A built-in id (character, skills, log, map, bag, admin, menu) brings its icon, words and key; a
+	 * button of a mod names them itself (icon, label, window, key as the Controls tab's id, or line: a console line).
+	 */
 	struct FMenuButton
 	{
-		const TCHAR* Icon;
-		const TCHAR* Name;
-		/** The window it opens; none for one that is not built yet. */
-		const TCHAR* Window;
-		/** The player's key that opens it (controls-001); Count for Escape, which stays as it is. */
-		EBSKey Key;
+		FString Id;
+		FString Icon;
+		FString Name;
+		/** The window it opens ("admin" is the admin panel); empty for one that is not built yet unless Line is set. */
+		FString Window;
+		/** A console line it sends instead of opening a window. */
+		FString Line;
+		/** The player's key that opens it (controls-001); Count for none or a fixed one (Escape, the panel's F1). */
+		EBSKey Key = EBSKey::Count;
+		/** Shown only where the admin panel may open (UBSDevSubsystem::IsPanelAllowed, standalone or a test server). */
+		bool bAdmin = false;
 	};
-	const FMenuButton MenuButtons[5] = {
-		{ TEXT("icon_ui_character"), BSLOC("Character ({Key})"), TEXT("character"), EBSKey::Character },
-		{ TEXT("icon_ui_quests"), BSLOC("Quests ({Key})"), TEXT("log"), EBSKey::QuestLog },
-		{ TEXT("icon_ui_map"), BSLOC("Map ({Key})"), TEXT("map"), EBSKey::Map },
-		{ TEXT("icon_ui_bag"), BSLOC("Bag ({Key})"), TEXT("bag"), EBSKey::Bag },
-		{ TEXT("icon_ui_settings"), BSLOC("Menu (Esc)"), TEXT("menu"), EBSKey::Count } };
+
+	bool BuiltInButton(const FString& Id, FMenuButton& Out)
+	{
+		struct FBuiltIn { const TCHAR* Id; const TCHAR* Icon; const TCHAR* Name; const TCHAR* Window; EBSKey Key; bool bAdmin; };
+		static const FBuiltIn Table[] = {
+			{ TEXT("character"), TEXT("icon_ui_character"), BSLOC("Character ({Key})"), TEXT("character"), EBSKey::Character, false },
+			{ TEXT("skills"), TEXT("icon_ui_book"), BSLOC("Skills and talents ({Key})"), TEXT("skills"), EBSKey::Skills, false },
+			{ TEXT("log"), TEXT("icon_ui_quests"), BSLOC("Quests ({Key})"), TEXT("log"), EBSKey::QuestLog, false },
+			{ TEXT("map"), TEXT("icon_ui_map"), BSLOC("Map ({Key})"), TEXT("map"), EBSKey::Map, false },
+			{ TEXT("bag"), TEXT("icon_ui_bag"), BSLOC("Bag ({Key})"), TEXT("bag"), EBSKey::Bag, false },
+			{ TEXT("admin"), TEXT("icon_ui_trainer"), BSLOC("Admin panel"), TEXT("admin"), EBSKey::Count, true },
+			{ TEXT("menu"), TEXT("icon_ui_settings"), BSLOC("Menu (Esc)"), TEXT("menu"), EBSKey::Count, false } };
+		for (const FBuiltIn& Entry : Table)
+		{
+			if (Id.Equals(Entry.Id, ESearchCase::IgnoreCase))
+			{
+				Out.Id = Entry.Id;
+				Out.Icon = Entry.Icon;
+				Out.Name = Entry.Name;
+				Out.Window = Entry.Window;
+				Out.Key = Entry.Key;
+				Out.bAdmin = Entry.bAdmin;
+				return true;
+			}
+		}
+		return false;
+	}
+
+	EBSKey KeyById(const FString& Id)
+	{
+		for (const FBSKeyInfo& Info : UBSKeyMap::Infos())
+		{
+			if (Id.Equals(Info.Id, ESearchCase::IgnoreCase))
+			{
+				return Info.Key;
+			}
+		}
+		return EBSKey::Count;
+	}
+
+	TArray<FMenuButton> ReadMenuFile(const FString& Path)
+	{
+		TArray<FMenuButton> Out;
+		FString Text;
+		TSharedPtr<FJsonObject> Root;
+		if (!FFileHelper::LoadFileToString(Text, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+		{
+			return Out;
+		}
+		const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+		if (!Root->TryGetArrayField(TEXT("buttons"), List) || !List)
+		{
+			return Out;
+		}
+		for (const TSharedPtr<FJsonValue>& Value : *List)
+		{
+			FMenuButton Button;
+			FString Word;
+			const TSharedPtr<FJsonObject>* Object = nullptr;
+			if (Value.IsValid() && Value->TryGetString(Word))
+			{
+				// A bare id: a built-in button as it ships.
+				if (BuiltInButton(Word, Button))
+				{
+					Out.Add(MoveTemp(Button));
+				}
+				continue;
+			}
+			if (!Value.IsValid() || !Value->TryGetObject(Object) || !Object)
+			{
+				continue;
+			}
+			if ((*Object)->TryGetStringField(TEXT("id"), Word))
+			{
+				BuiltInButton(Word, Button);
+				Button.Id = Word;
+			}
+			(*Object)->TryGetStringField(TEXT("icon"), Button.Icon);
+			(*Object)->TryGetStringField(TEXT("label"), Button.Name);
+			(*Object)->TryGetStringField(TEXT("window"), Button.Window);
+			(*Object)->TryGetStringField(TEXT("line"), Button.Line);
+			if ((*Object)->TryGetStringField(TEXT("key"), Word))
+			{
+				Button.Key = KeyById(Word);
+			}
+			(*Object)->TryGetBoolField(TEXT("admin"), Button.bAdmin);
+			bool bHidden = false;
+			if ((*Object)->TryGetBoolField(TEXT("hidden"), bHidden) && bHidden)
+			{
+				continue;
+			}
+			if (!Button.Icon.IsEmpty() && !Button.Name.IsEmpty())
+			{
+				Out.Add(MoveTemp(Button));
+			}
+		}
+		return Out;
+	}
+
+	/** Every button of the micro menu, read once: the player's file, else the game's, else the built-in order. */
+	const TArray<FMenuButton>& AllMenuButtons()
+	{
+		static TArray<FMenuButton> Buttons;
+		static bool bRead = false;
+		if (!bRead)
+		{
+			bRead = true;
+			const FString UserFile = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("UI"), TEXT("ui_menu.json"));
+			Buttons = ReadMenuFile(UserFile);
+			if (Buttons.IsEmpty())
+			{
+				Buttons = ReadMenuFile(FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data"), TEXT("ui_menu.json")));
+			}
+			else
+			{
+				UE_LOG(LogBrokenSky, Display, TEXT("Interface: the micro menu comes from the player's %s"), *UserFile);
+			}
+			if (Buttons.IsEmpty())
+			{
+				for (const TCHAR* Id : { TEXT("character"), TEXT("skills"), TEXT("log"), TEXT("map"), TEXT("bag"), TEXT("admin"), TEXT("menu") })
+				{
+					BuiltInButton(Id, Buttons.AddDefaulted_GetRef());
+				}
+			}
+		}
+		return Buttons;
+	}
+
+	bool AdminPanelReachable(const UObject* WorldContext)
+	{
+		const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+		if (!World || !UBSDevSubsystem::IsPanelAllowed())
+		{
+			return false;
+		}
+		return World->GetNetMode() == NM_Standalone
+#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+			|| FBSNetTools::TestsAllowed()
+#endif
+			;
+	}
+
+	/** The buttons shown now: an admin's button only where the panel can open. Never more than the sheet's group holds. */
+	void ShownMenuButtons(const UObject* WorldContext, int32 Most, TArray<const FMenuButton*>& Out)
+	{
+		Out.Reset();
+		const bool bAdmin = AdminPanelReachable(WorldContext);
+		for (const FMenuButton& Button : AllMenuButtons())
+		{
+			if ((!Button.bAdmin || bAdmin) && Out.Num() < Most)
+			{
+				Out.Add(&Button);
+			}
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------------------------- the round buttons
 
-FBox2f SBSMenuBar::ButtonRect(const FBSUIGroup& Group, int32 Index)
+FBox2f SBSMenuBar::ButtonRect(const FBSUIGroup& Group, int32 Index, int32 Count)
 {
+	// Fewer buttons than the group holds keep to its right end, as WoW's micro menu does.
 	const FBox2f First = Group.Part(TEXT("button"));
-	const FVector2f Shift = Group.RepeatPitch * static_cast<float>(Index);
+	const int32 Slots = FMath::Max(Group.RepeatCount, Count);
+	const FVector2f Shift = Group.RepeatPitch * static_cast<float>(Index + Slots - Count);
 	return FBox2f(First.Min + Shift, First.Max + Shift);
 }
 
-int32 SBSMenuBar::ButtonAt(const FBSUIGroup& Group, const FVector2f& Local)
+int32 SBSMenuBar::ButtonAt(const FBSUIGroup& Group, const FVector2f& Local, int32 Count)
 {
-	for (int32 Index = 0; Index < 5; ++Index)
+	for (int32 Index = 0; Index < Count; ++Index)
 	{
-		const FBox2f Rect = ButtonRect(Group, Index);
+		const FBox2f Rect = ButtonRect(Group, Index, Count);
 		const float Radius = Rect.GetSize().X * 0.5f;
 		if (FVector2f::DistSquared(Local, Rect.GetCenter()) <= Radius * Radius)
 		{
@@ -144,21 +314,41 @@ int32 SBSMenuBar::ButtonAt(const FBSUIGroup& Group, const FVector2f& Local)
 
 bool SBSMenuBar::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const
 {
-	return ButtonAt(Group, Local) != INDEX_NONE;
+	TArray<const FMenuButton*> Shown;
+	ShownMenuButtons(Owner.Get(), FMath::Max(Group.RepeatCount, 1), Shown);
+	return ButtonAt(Group, Local, Shown.Num()) != INDEX_NONE;
 }
 
 void SBSMenuBar::OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent)
 {
 	UBSUISubsystem* Subsystem = Owner.Get();
-	const int32 Index = ButtonAt(Group, Local);
+	TArray<const FMenuButton*> Shown;
+	ShownMenuButtons(Subsystem, FMath::Max(Group.RepeatCount, 1), Shown);
+	const int32 Index = ButtonAt(Group, Local, Shown.Num());
 	if (!Subsystem || Index == INDEX_NONE)
 	{
 		return;
 	}
+	const FMenuButton& Button = *Shown[Index];
 	Subsystem->PlaySound(TEXT("click"));
-	if (const TCHAR* Window = MenuButtons[Index].Window)
+	if (Button.Window == TEXT("admin"))
 	{
+		if (UBSDevSubsystem* Dev = UBSDevSubsystem::Get(Subsystem))
+		{
+			Dev->SetPanelOpen(!Dev->IsPanelOpen(), TEXT("the micro menu's admin button"));
+		}
+	}
+	else if (!Button.Window.IsEmpty())
+	{
+		const FName Window(*Button.Window);
 		Subsystem->SetWindowOpen(Window, !Subsystem->IsWindowOpen(Window));
+	}
+	else if (!Button.Line.IsEmpty())
+	{
+		if (APlayerController* Controller = Subsystem->GetWorld() ? Subsystem->GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			Controller->ConsoleCommand(Button.Line, true);
+		}
 	}
 	else
 	{
@@ -174,23 +364,31 @@ void SBSMenuBar::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBS
 		return;
 	}
 	FBSUIStyle& Style = Paint.Style;
-	const int32 Hovered = ButtonAt(Group, Pointer);
-	for (int32 Index = 0; Index < 5; ++Index)
+	TArray<const FMenuButton*> Shown;
+	ShownMenuButtons(Subsystem, FMath::Max(Group.RepeatCount, 1), Shown);
+	const int32 Hovered = ButtonAt(Group, Pointer, Shown.Num());
+	const UBSDevSubsystem* Dev = UBSDevSubsystem::Get(Subsystem);
+	for (int32 Index = 0; Index < Shown.Num(); ++Index)
 	{
-		const FMenuButton& Button = MenuButtons[Index];
-		const FBox2f Rect = ButtonRect(Group, Index);
+		const FMenuButton& Button = *Shown[Index];
+		const FBox2f Rect = ButtonRect(Group, Index, Shown.Num());
 		const FVector2f Centre = Rect.GetCenter();
-		const bool bBuilt = Button.Window != nullptr;
-		const bool bOpen = bBuilt && Subsystem->IsWindowOpen(Button.Window);
+		const bool bAdminButton = Button.Window == TEXT("admin");
+		const bool bBuilt = !Button.Window.IsEmpty() || !Button.Line.IsEmpty();
+		const bool bOpen = bAdminButton ? (Dev && Dev->IsPanelOpen()) : (!Button.Window.IsEmpty() && Subsystem->IsWindowOpen(FName(*Button.Window)));
 		// The icon through a disc of 38 pixels, the gold ring over it; a window that is open lights its ring amber.
 		Paint.DiscFill(Centre, 19.f, Style.Color(TEXT("cloak.900")));
-		Paint.DiscPiece(Button.Icon, Centre, 19.f, bBuilt ? FLinearColor::White : FLinearColor(0.32f, 0.33f, 0.38f, 1.f));
+		Paint.DiscPiece(FName(*Button.Icon), Centre, 19.f, bBuilt ? FLinearColor::White : FLinearColor(0.32f, 0.33f, 0.38f, 1.f));
 		Paint.Piece(TEXT("ring_button_44"), Rect, bOpen ? Style.Color(TEXT("rune.amber")) : (bBuilt ? FLinearColor::White : FLinearColor(0.6f, 0.6f, 0.65f, 1.f)));
 		if (Index == Hovered)
 		{
 			FBSUITooltip Tip;
-			Tip.Key = FName(Button.Icon);
-			Tip.Title = Button.Key == EBSKey::Count ? FString(Button.Name) : FBSText::Fmt(Button.Name, { UBSKeyMap::Arg(Subsystem, TEXT("Key"), Button.Key) });
+			Tip.Key = FName(*Button.Icon);
+			Tip.Title = Button.Key == EBSKey::Count ? Button.Name : FBSText::Fmt(*Button.Name, { UBSKeyMap::Arg(Subsystem, TEXT("Key"), Button.Key) });
+			if (bAdminButton)
+			{
+				Tip.Title += FString::Printf(TEXT(" (%s)"), *UBSDevSettings::Get()->OpenKey.GetDisplayName().ToString());
+			}
 			if (!bBuilt)
 			{
 				Tip.Add(BSLOC("Not in the game yet."), TEXT("ivory.faint"), true);

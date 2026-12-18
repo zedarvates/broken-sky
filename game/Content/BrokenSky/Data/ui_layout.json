@@ -583,10 +583,10 @@
     -24
    ],
    "size": [
-    252,
+    408,
     44
    ],
-   "what": "The round menu buttons: character, quests, map, bag, settings.",
+   "what": "The round micromenu, from ui_menu.json (the player's Saved/UI/ui_menu.json replaces it): up to eight buttons kept against the corner as in WoW.",
    "parts": {
     "button": [
      0,
@@ -597,7 +597,7 @@
    },
    "repeat": {
     "part": "button",
-    "count": 5,
+    "count": 8,
     "pitch": [
      52,
      0

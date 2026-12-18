@@ -7,7 +7,8 @@
 #     ("Press any key"); Escape: nothing changes and the window stays. M for Bag: refused, the line names Map, nothing
 #     changes, the map stays shut. A click while waiting and F1 (an engine test key in this build): refused as kept.
 #     The game losing the focus while it waits: the wait ends.
-#  3. Bag to I, slot 1 to F6, talk to R, the mount to J, jump to G; Gallop's second key emptied by a right click.
+#  3. Bag to I (the place it swaps with is cleared), slot 1 to F6, talk to R, the mount to K, jump to G;
+#     Gallop's second key emptied by a right click.
 #  4. Out of the window every place names the new keys, R talks to Ossenka and I opens the bag; F and B do nothing.
 #  5. Reset to defaults: the first click asks, another click between takes it back (a right click empties Move forward's
 #     first place, Up stays in the second), the second click resets, every place names the shipped keys again.
@@ -37,7 +38,7 @@
 5.4 BSUIExpect help bag
 5.5 BSKeysExpectShown help B
 5.6 shot controls_tab_01_shipped_keys
-5.8 BSUIHover menu 0.706 0.5
+5.8 BSUIHover menu 0.691 0.5
 6.6 BSUIExpect tooltip Bag_(B)
 6.8 shot controls_tab_02_bag_button_shipped
 7.0 BSUIHover mountbar 0.723 0.5
@@ -86,6 +87,8 @@
 # --- 3. New keys.
 18.4 BSKeysClick Bag 1
 18.7 BSUIKey I
+# Pressing I swaps with the place holding it (B) as the game does; clearing that other place leaves I alone, so B does nothing.
+18.9 BSKeysClick Bag 2 1
 19.0 BSKeysExpect Bag I 1
 19.1 BSKeysExpectRefused none
 19.4 shot controls_tab_07_bag_on_i
@@ -96,8 +99,8 @@
 21.1 BSUIKey R
 21.4 BSKeysExpect Interact R 1
 21.8 BSKeysClick Mount 1
-22.1 BSUIKey J
-22.4 BSKeysExpect Mount J 1
+22.1 BSUIKey K
+22.4 BSKeysExpect Mount K 1
 22.8 BSKeysClick Jump 1
 23.1 BSUIKey G
 23.4 BSKeysExpect Jump G 1
@@ -114,7 +117,7 @@
 26.6 BSNpcGoto ossenka 250
 28.0 BSUIState
 28.1 BSKeysExpectShown bar.1 F6
-28.2 BSKeysExpectShown mount J
+28.2 BSKeysExpectShown mount K
 28.3 BSKeysExpectShown glider G
 28.4 BSKeysExpectShown prompt R
 28.5 BSUIExpect promptkey R
@@ -125,7 +128,7 @@
 30.1 BSUIExpect help bag
 30.2 BSKeysExpectShown help I
 30.4 shot controls_tab_09_bar_prompt_help_new_keys
-30.6 BSUIHover menu 0.706 0.5
+30.6 BSUIHover menu 0.691 0.5
 31.4 BSUIExpect tooltip Bag_(I)
 31.6 shot controls_tab_10_bag_button_new_key
 31.8 BSUIHover mountbar 0.277 0.5

@@ -45,6 +45,11 @@ struct FBSAccountTitle
 	int32 Selected = INDEX_NONE;
 	int32 Most = 0;
 
+	// Manual server connect (local / Hostinger VPS / custom).
+	FString ServerHost = TEXT("127.0.0.1");
+	int32 ServerPort = 7777;
+	int32 ServerLoginPort = 8080;
+
 	bool Active() const { return Page != EBSAccountPage::Local; }
 	bool HasCode() const { return Page == EBSAccountPage::Confirm || Page == EBSAccountPage::Reset; }
 	bool TwoFields() const { return Page == EBSAccountPage::Login || Page == EBSAccountPage::Register || Page == EBSAccountPage::Reset; }

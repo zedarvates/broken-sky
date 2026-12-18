@@ -637,6 +637,8 @@
  "Map ({Key})": "地图（{Key}）",
  "Bag ({Key})": "背包（{Key}）",
  "Menu (Esc)": "菜单（Esc）",
+"Admin panel": "管理面板",
+ "Skills and talents ({Key})": "技能与天赋（{Key}）",
  "That window is not built yet": "该窗口尚未实现",
  "{Used} of {Slots}, {Waiting} more wait": "{Used}/{Slots}，另有{Waiting}件等待放入",
  "{Used} of {Slots}": "{Used}/{Slots}",

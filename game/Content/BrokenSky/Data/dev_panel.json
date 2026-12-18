@@ -35,6 +35,17 @@
       "group": "Dawnglade"
     },
     {
+      "id": "dungeon_test",
+      "name": "Dungeon (test)",
+      "group": "Test",
+      "at": [
+        -137600,
+        52900
+      ],
+      "ground": "land",
+      "pitch": -10
+    },
+    {
       "id": "stream_bridge",
       "place": "pl_stream_bridge",
       "group": "Dawnglade",

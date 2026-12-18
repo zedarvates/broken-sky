@@ -77,7 +77,7 @@
 34.7 BSUIState
 34.9 shot ui_quests_12_bag_after
 35.8 BSUIKey B
-36.0 BSUIClick menu 0.294 0.5
+36.0 BSUIClick menu 0.436 0.5
 36.9 BSUIState
 37.1 shot ui_quests_13_log_by_button
 38.0 BSUIKey Escape

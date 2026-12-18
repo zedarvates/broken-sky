@@ -335,6 +335,8 @@
  "Map ({Key})": "Карта ({Key})",
  "Bag ({Key})": "Сумка ({Key})",
  "Menu (Esc)": "Меню (Esc)",
+"Admin panel": "Панель администрирования",
+ "Skills and talents ({Key})": "Умения и таланты ({Key})",
  "That window is not built yet": "Это окно ещё не готово",
  "{Used} of {Slots}, {Waiting} more wait": "{Used} из {Slots}, ещё ждут: {Waiting}",
  "{Used} of {Slots}": "{Used} из {Slots}",

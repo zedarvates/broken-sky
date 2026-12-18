@@ -637,6 +637,8 @@
  "Map ({Key})": "Mapa ({Key})",
  "Bag ({Key})": "Bolsa ({Key})",
  "Menu (Esc)": "Menú (Esc)",
+"Admin panel": "Panel de administración",
+ "Skills and talents ({Key})": "Habilidades y talentos ({Key})",
  "That window is not built yet": "Esa ventana aún no está hecha",
  "{Used} of {Slots}, {Waiting} more wait": "{Used} de {Slots}, {Waiting} más en espera",
  "{Used} of {Slots}": "{Used} de {Slots}",

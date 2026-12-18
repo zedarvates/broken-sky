@@ -611,6 +611,8 @@ private:
 	FVector2D RightAt = FVector2D::ZeroVector;
 	bool bLeftHasAt = false;
 	bool bRightHasAt = false;
+	double LastLeftClickTime = -100.0;
+	FVector2D LastLeftClickAt = FVector2D::ZeroVector;
 
 	// Speech.
 	TSet<FName> WorldStates;

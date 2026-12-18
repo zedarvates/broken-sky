@@ -1,5 +1,6 @@
 #include "BSDevSubsystem.h"
 #include "Net/BSOdycerIsolation.h"
+#include "Net/BSPluginAdmin.h"
 #include "BSDevCheats.h"
 #include "BSDevSettings.h"
 #include "SBSDevPanel.h"
@@ -23,6 +24,7 @@
 #include "BSPhotoSubsystem.h"
 #include "BSQuestSubsystem.h"
 #include "BSSun.h"
+#include "BSNetTools.h"
 #include "BSSaveSubsystem.h"
 #include "BSSwimComponent.h"
 #include "BSUISubsystem.h"
@@ -65,7 +67,7 @@ namespace
 
 namespace BSDev
 {
-	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story") };
+	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story"), TEXT("Addons") };
 	constexpr int32 PageCount = UE_ARRAY_COUNT(PageNames);
 
 	struct FRace { const TCHAR* Id; const TCHAR* Name; };
@@ -582,7 +584,12 @@ void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 	if (bOpen)
 	{
 		const UBSUISubsystem* UI = UBSUISubsystem::Get(this);
-		if (GetWorld()->GetNetMode() != NM_Standalone || (UI && UI->GetModel().bTitle) || UBSLoadingSubsystem::IsShowing(this)) return;
+		const bool bNetAllowed = GetWorld()->GetNetMode() == NM_Standalone
+#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+			|| FBSNetTools::TestsAllowed()
+#endif
+			;
+		if (!bNetAllowed || (UI && UI->GetModel().bTitle) || UBSLoadingSubsystem::IsShowing(this)) return;
 	}
 	if (bOpen && !IsPanelAllowed())
 	{
@@ -1436,6 +1443,33 @@ bool UBSDevSubsystem::Run(const FString& Line)
 		Console(FString::Printf(TEXT("BSSlomo %.2f"), Rate));
 		Say(FString::Printf(TEXT("The game runs at %.0f percent"), FMath::Clamp(Rate, 0.02f, 4.f) * 100.f));
 		return true;
+	}
+	if (Verb == TEXT("addons"))
+	{
+		const FString Sub = Arg(1).ToLower();
+		if (Sub == TEXT("inspect"))
+		{
+			if (UBSPluginAdmin* Admin = GetWorld() ? GetWorld()->GetSubsystem<UBSPluginAdmin>() : nullptr)
+			{
+				Admin->Toggle(false);
+				Say(TEXT("Plugin inspection toggled (F10)."));
+				return true;
+			}
+			Say(TEXT("Plugin inspection is not available here."), true);
+			return false;
+		}
+		if (Sub == TEXT("status"))
+		{
+			Say(TEXT("Add-ons: see F10 plugin inspection. Config: game/Content/BrokenSky/Data/servers.json (realms/servers) and env vars BS_CALDEIRA_ADDON / BS_P2P_TRADE_ADDON / BS_UO_RESPAWN_OVERRIDE / BS_LLM_BOTS_ADDON."));
+			return true;
+		}
+		if (Sub == TEXT("servers"))
+		{
+			Say(TEXT("Server config: game/Content/BrokenSky/Data/servers.json (edit host + game_port + login_port + query_port)."));
+			return true;
+		}
+		Say(TEXT("BSDev addons wants: inspect, status, servers"), true);
+		return false;
 	}
 	if (Verb == TEXT("tour"))
 	{
@@ -2808,7 +2842,7 @@ bool UBSDevSubsystem::RecordingAction(const TArray<FString>& Words)
 		Enqueue({ TEXT("wait 0.25"), FString::Printf(TEXT("BSDev record faceboss %d"), Attempt + 1) });
 		return true;
 	}
-	if (Action == TEXT("visit") && FeaturedPlaces.Contains(FName(*Value)) && !IsBusy())
+	if (Action == TEXT("visit") && FindPlace(FName(*Value)) && !IsBusy())
 	{
 		if (InsertAt == INDEX_NONE) bStoryScene = false;
 		SetPanelOpen(false, TEXT("visit"));
@@ -3068,6 +3102,21 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 			Scenes.Add(Button(FString::Printf(TEXT("%02d   %s"), Index + 1, *Tour[Index].Title), FString::Printf(TEXT("BSDev tour %d"), Index + 1)));
 		}
 		Grid(TEXT("Ten stories"), TourIntro, Scenes, 2);
+		break;
+	}
+	case 8:
+	{
+		Grid(TEXT("Add-ons / plugins"), TEXT("Active add-ons are read from server env (Caldeira, P2P trade, UO respawn, LLM bots). F10 opens plugin inspection. Edit Data/servers.json for realm/server addresses."), {
+			Button(TEXT("Open plugin inspection"), TEXT("BSDev addons inspect")),
+			Button(TEXT("Refresh addon status"), TEXT("BSDev addons status")),
+		}, 2);
+		Grid(TEXT("Caldeira dungeon"), TEXT("Host addon (BS_CALDEIRA_ADDON). Use for dungeon test runs."), {
+			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev visit dungeon_test")),
+			Button(TEXT("Plugin inspection (F10)"), TEXT("BSDev addons inspect")),
+		}, 2);
+		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json."), {
+			Button(TEXT("Show server config path"), TEXT("BSDev addons servers")),
+		}, 2);
 		break;
 	}
 	}

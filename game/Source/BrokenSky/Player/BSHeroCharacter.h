@@ -260,6 +260,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hero|Movement", meta = (ClampMin = "0", Units = "cm/s"))
 	float RunSpeed = 600.f;
 
+	/** Run speed times this while Shift is held (fast run / sprint). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hero|Movement", meta = (ClampMin = "1"))
+	float SprintSpeedScale = 1.55f;
+
 	/** What he wears makes his run on foot this many times as fast (a worn thing's speed_pct; UBSInventoryComponent::Refit sets it). */
 	float GearSpeedScale = 1.f;
 
@@ -275,7 +279,7 @@ public:
 	float TurnSmoothing = 900.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hero|Camera", meta = (ClampMin = "0", Units = "cm"))
-	float MinCameraDistance = 120.f;
+	float MinCameraDistance = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hero|Camera", meta = (ClampMin = "0", Units = "cm"))
 	float MaxCameraDistance = 1600.f;

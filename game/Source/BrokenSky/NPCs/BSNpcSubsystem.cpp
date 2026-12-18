@@ -1971,7 +1971,8 @@ void UBSNpcSubsystem::OnLeftReleased()
 		return;
 	}
 	bLeftHeld = false;
-	const double Held = (GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0) - LeftTime;
+	const double ClickNow = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+	const double Held = ClickNow - LeftTime;
 	if (bRunning && bLeftHasAt && Held <= Settings->ClickSeconds && LeftMoved <= Settings->ClickPixels)
 	{
 		UBSUISubsystem* Interface = UBSUISubsystem::Get(this);
@@ -1980,6 +1981,16 @@ void UBSNpcSubsystem::OnLeftReleased()
 		{
 			return;
 		}
+		const bool bDoubleClick = (ClickNow - LastLeftClickTime) <= 0.45 && FVector2D::Distance(LeftAt, LastLeftClickAt) <= Settings->ClickPixels + 4.f;
+		LastLeftClickTime = ClickNow;
+		LastLeftClickAt = LeftAt;
+
+		// WoW-style: left double-click on an NPC interacts (same as F / right-click talk).
+		if (bDoubleClick && InteractAtScreen(static_cast<float>(LeftAt.X), static_cast<float>(LeftAt.Y)))
+		{
+			return;
+		}
+
 		const bool bPerson = SelectAtScreen(static_cast<float>(LeftAt.X), static_cast<float>(LeftAt.Y));
 		// The rest of a click is the interface's: a thing under it becomes what F uses; nothing under it (no person,
 		// no creature, no name plate, no thing) clears the target and the choice.

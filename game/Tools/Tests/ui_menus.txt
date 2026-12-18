@@ -56,9 +56,9 @@
 20.7 BSAudioVolume music 1
 20.8 BSAudioSave
 # The menu by its round button; the character window's round button too. Then out by "Quit the game" and Yes.
-21.0 BSUIClick menu 0.103 0.5
+21.0 BSUIClick menu 0.181 0.5
 21.6 BSUIClick character 0.941 0.042
-21.9 BSUIClick menu 0.897 0.5
+21.9 BSUIClick menu 0.946 0.5
 22.8 BSUIState
 23.0 BSUIClick pause 0.5 0.663
 23.8 shot ui_menus_07_quit_asked

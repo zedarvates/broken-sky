@@ -575,6 +575,8 @@
  "Map ({Key})": "マップ（{Key}）",
  "Bag ({Key})": "バッグ（{Key}）",
  "Menu (Esc)": "メニュー（Esc）",
+"Admin panel": "管理パネル",
+ "Skills and talents ({Key})": "スキルとタレント（{Key}）",
  "That window is not built yet": "そのウィンドウは未実装です",
  "{Used} of {Slots}, {Waiting} more wait": "{Used}/{Slots}、ほか{Waiting}個が待機中",
  "{Used} of {Slots}": "{Used}/{Slots}",

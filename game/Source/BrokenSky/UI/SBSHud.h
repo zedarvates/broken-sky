@@ -242,7 +242,12 @@ protected:
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override { return false; }
 };
 
-/** The five round buttons at the bottom right: character, quests, map, bag, settings. Bag and map open their windows. */
+/**
+ * The round micromenu at the bottom right (WoW's): character, skills, quests, map, bag, admin and settings. Which
+ * buttons there are, in which order, comes from data: Content/BrokenSky/Data/ui_menu.json, replaced by the player's
+ * own Saved/UI/ui_menu.json when he has one; see FMenuButton in SBSHudWindows.cpp. The buttons keep to the group's
+ * right end so they sit against the corner however many there are.
+ */
 class SBSMenuBar : public SBSHudPart
 {
 	BS_HUD_PART(SBSMenuBar)
@@ -251,8 +256,9 @@ protected:
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
 	virtual void OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent) override;
 private:
-	static FBox2f ButtonRect(const FBSUIGroup& Group, int32 Index);
-	static int32 ButtonAt(const FBSUIGroup& Group, const FVector2f& Local);
+	/** Count is how many buttons are shown now: they fill the group's slots from its right end. */
+	static FBox2f ButtonRect(const FBSUIGroup& Group, int32 Index, int32 Count);
+	static int32 ButtonAt(const FBSUIGroup& Group, const FVector2f& Local, int32 Count);
 };
 
 /** The bag: five by four slots and the purse. A slot's tooltip says what it holds; a drag moves or stacks. */
