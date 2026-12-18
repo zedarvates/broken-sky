@@ -33,6 +33,8 @@ ABSFarTrees::ABSFarTrees()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	PrimaryActorTick.bTickEvenWhenPaused = true;
+	// Throttle cull-distance polling to 5 Hz instead of every frame (Mission M10 CPU budget).
+	PrimaryActorTick.TickInterval = 0.2f;
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Root->SetMobility(EComponentMobility::Static);
 	SetRootComponent(Root);
