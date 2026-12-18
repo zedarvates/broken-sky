@@ -1,26 +1,37 @@
 // The meadow's grass where the Landscape's own grass is held down (world-grass-001): see BSMeadowGrass.h.
-#include "BSMeadowGrass.h"
+#include "AIPlayers/BSAIPlayerController.h"
 #include "BrokenSky.h"
+#include "BSGameState.h"
+#include "BSMeadowGrass.h"
 #include "Camera/PlayerCameraManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
-#include "Engine/CollisionProfile.h"
 #include "Dom/JsonObject.h"
+#include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "LandscapeProxy.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Compression.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
-#include "Misc/ScopeExit.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "Mounts/BSMountComponent.h"
+#include "Movement/BSGlideComponent.h"
+#include "Player/BSHeroCharacter.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "TimerManager.h"
@@ -28,6 +39,10 @@
 namespace
 {
 	constexpr float TickSeconds = 0.1f;          // how often the camera is looked at
+	constexpr float WakeTickSeconds = 0.04f;     // 25 Hz interactive grass wake (Warion RE GrassWake)
+	constexpr float WakeRangeCm = 2400.f;        // tiles within 24 m of camera react to movement
+	constexpr float WakeMoverRangeCm = 2600.f;   // characters/mounts/creatures within 26 m leave trails
+	constexpr int32 WakeMaxMarks = 48;
 	constexpr double BudgetSeconds = 0.004;      // work per look (traces and parts), so a frame never waits long
 	constexpr double JumpBudgetSeconds = 0.030;  // the same just after the camera jumped (a teleport, a test's camera)
 	constexpr float JumpCm = 20000.f;            // a jump: this far between two looks
@@ -41,6 +56,26 @@ namespace
 	TAutoConsoleVariable<int32> CVarMeadowGrass(
 		TEXT("BS.MeadowGrass"), 1,
 		TEXT("1: the meadow's grass where the Landscape's own is held down (world-grass-001) stands near the camera; 0: none (taken away at once)."));
+
+	TAutoConsoleVariable<int32> CVarMeadowGrassWake(
+		TEXT("BS.MeadowGrass.Wake"), 1,
+		TEXT("1: interactive grass parting and elastic wake recovery under heroes, mounts and creatures (Warion RE GrassWake); 0: off."));
+
+	TAutoConsoleVariable<int32> CVarMeadowGrassWind(
+		TEXT("BS.MeadowGrass.Wind"), 1,
+		TEXT("1: live multi-octave wind gusts in MPC_Flora coupled with world weather; 0: restore authored static wind."));
+
+	TAutoConsoleVariable<int32> CVarMeadowGrassFlowers(
+		TEXT("BS.MeadowGrass.Flowers"), 1,
+		TEXT("1: seed wildflowers (white/yellow/pink/blue) inside lush meadow grass patches (Warion RE MeadowFlowers); 0: off."));
+
+	/** Low-frequency organic meadow swell in [0, 1] at world XY (cm), breaking uniform grass height (Warion RE GrassField). */
+	float MeadowSwell(double WorldXCm, double WorldYCm)
+	{
+		const double A = FMath::Sin(WorldXCm * 0.00115 + WorldYCm * 0.00047) * FMath::Cos(WorldYCm * 0.00127 - WorldXCm * 0.00039);
+		const double B = FMath::Sin(WorldXCm * 0.0029 + 1.3) * FMath::Sin(WorldYCm * 0.0024 + 0.7);
+		return static_cast<float>(FMath::Clamp(0.5 + 0.36 * A + 0.14 * B, 0.0, 1.0));
+	}
 
 	UBSMeadowGrassSubsystem* GrassOf(UWorld* World)
 	{
@@ -152,7 +187,10 @@ void UBSMeadowGrassSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	}
 	WorkSeconds += FPlatformTime::Seconds() - Began;
 	bActive = true;
+	FloraMPC = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/BrokenSky/Environment/Flora/Materials/MPC_Flora.MPC_Flora"));
+	LastWakeTime = FPlatformTime::Seconds();
 	InWorld.GetTimerManager().SetTimer(Timer, FTimerDelegate::CreateUObject(this, &UBSMeadowGrassSubsystem::Tick), TickSeconds, true, TickSeconds);
+	InWorld.GetTimerManager().SetTimer(WakeTimer, FTimerDelegate::CreateUObject(this, &UBSMeadowGrassSubsystem::TickWake), WakeTickSeconds, true, WakeTickSeconds);
 	UE_LOG(LogBrokenSky, Display, TEXT("Meadow grass: %s"), *Describe());
 }
 
@@ -160,9 +198,14 @@ void UBSMeadowGrassSubsystem::Deinitialize()
 {
 	if (UWorld* World = GetWorld())
 	{
+		RestoreAuthoredWind(*World);
 		World->GetTimerManager().ClearTimer(Timer);     // a world's timers outlive it in a travel (its game instance's)
+		World->GetTimerManager().ClearTimer(WakeTimer);
 	}
 	Holder = nullptr;                                   // the world takes its actor and parts with it
+	FloraMPC = nullptr;
+	WakeMarks.Reset();
+	TrackedMovers.Reset();
 	Tiles.Reset();
 	Kinds.Reset();
 	Meshes.Reset();
@@ -227,6 +270,37 @@ bool UBSMeadowGrassSubsystem::LoadFile(UWorld& World)
 			bool bAlign = true;
 			Kind.bAlign = Object->TryGetBoolField(TEXT("align"), bAlign) ? bAlign : true;
 			Kind.WindCm = GrassNumber(Object, TEXT("wind_cm"), Kind.CullEnd);
+			Kind.bWakeInteractive = Kind.CullEnd <= 6000.f;
+		}
+	}
+	// Seed scattered wildflowers inside lush meadows (Warion RE MeadowFlowers).
+	if (CVarMeadowGrassFlowers.GetValueOnGameThread() != 0)
+	{
+		struct FFlowerSpec { const TCHAR* Name; const TCHAR* Path; float Density; FVector2f Band; };
+		static const FFlowerSpec Flowers[] = {
+			{ TEXT("FlowerWhite"),  TEXT("/Game/BrokenSky/Environment/Flora/Meadow/SM_Flower_White_01.SM_Flower_White_01"),   7.5f, FVector2f(0.75f, 1.0f) },
+			{ TEXT("FlowerYellow"), TEXT("/Game/BrokenSky/Environment/Flora/Meadow/SM_Flower_Yellow_01.SM_Flower_Yellow_01"), 6.0f, FVector2f(0.78f, 1.0f) },
+			{ TEXT("FlowerPink"),   TEXT("/Game/BrokenSky/Environment/Flora/Meadow/SM_Flower_Pink_01.SM_Flower_Pink_01"),     4.0f, FVector2f(0.82f, 1.0f) },
+			{ TEXT("FlowerBlue"),   TEXT("/Game/BrokenSky/Environment/Flora/Meadow/SM_Flower_Blue_01.SM_Flower_Blue_01"),     4.0f, FVector2f(0.80f, 1.0f) },
+		};
+		for (const FFlowerSpec& Spec : Flowers)
+		{
+			if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, Spec.Path))
+			{
+				FKind& Kind = Kinds.AddDefaulted_GetRef();
+				Kind.Name = Spec.Name;
+				Kind.Mesh = Meshes.Add(Mesh);
+				Kind.Density = Spec.Density;
+				Kind.CullStart = 2800.f;
+				Kind.CullEnd = 4200.f;
+				Kind.Scale = FVector2f(0.75f, 1.15f);
+				Kind.ScaleZ = FVector2f(0.75f, 1.25f);
+				Kind.Band = Spec.Band;
+				Kind.Attenuate = Spec.Band.X;
+				Kind.bAlign = true;
+				Kind.WindCm = 4200.f;
+				Kind.bWakeInteractive = true;
+			}
 		}
 	}
 	if (Kinds.Num() == 0)
@@ -262,6 +336,8 @@ bool UBSMeadowGrassSubsystem::LoadFile(UWorld& World)
 			Tile.Parts.SetNum(Kinds.Num());
 			Tile.PartCount.SetNumZeroed(Kinds.Num());
 			Tile.Made.SetNumZeroed(Kinds.Num());
+			Tile.RestTransforms.SetNum(Kinds.Num());
+			Tile.BentIndices.SetNum(Kinds.Num());
 			Tile.Missed = 0;
 		}
 	}
@@ -343,6 +419,7 @@ void UBSMeadowGrassSubsystem::Tick()
 		Waiting = 0;
 		return;
 	}
+	UpdateLiveWind(*World);
 	const APlayerController* Controller = World->GetFirstPlayerController();
 	if (!Controller || !Controller->PlayerCameraManager)
 	{
@@ -556,21 +633,28 @@ void UBSMeadowGrassSubsystem::MakePart(FTile& Tile, int32 KindIndex)
 			const float ZA = FX >= FY ? H00 + (H10 - H00) * FX + (H11 - H10) * FY : H00 + (H01 - H00) * FY + (H11 - H01) * FX;
 			const float ZB = FX + FY <= 1.f ? H00 + (H10 - H00) * FX + (H01 - H00) * FY : H11 + (H01 - H11) * (1.f - FX) + (H10 - H11) * (1.f - FY);
 			const float Z = FMath::Min(ZA, ZB);
-			// a thin tuft is a short one: from the smallest size at the band's weight to the whole range at weight 1
+			// a thin tuft is a short one: from the smallest size at the band's weight to the whole range at weight 1,
+			// modulated by a low-frequency organic meadow swell and subtle blade habit lean (Warion RE GrassField)
 			float Grow = 1.f;
 			if (Kind.Attenuate >= 0.f)
 			{
 				Grow = FMath::Clamp((Weight - Kind.Attenuate) / FMath::Max(1.f - Kind.Attenuate, 0.01f), 0.f, 1.f);
 			}
+			const double WorldX = MinX + LX;
+			const double WorldY = MinY + LY;
+			const float Swell = MeadowSwell(WorldX, WorldY);
+			const float SwellHeight = 0.84f + 0.34f * Swell;
 			const float Scale = FMath::Lerp(Kind.Scale.X, Kind.Scale.Y, ScaleRandom * Grow);
-			const float ScaleZ = Kind.ScaleZ.X < 0.f ? Scale : FMath::Lerp(Kind.ScaleZ.X, Kind.ScaleZ.Y, ScaleZRandom * Grow);
+			const float ScaleZ = (Kind.ScaleZ.X < 0.f ? Scale : FMath::Lerp(Kind.ScaleZ.X, Kind.ScaleZ.Y, ScaleZRandom * Grow)) * SwellHeight;
+			const float LeanDeg = (Swell - 0.5f) * 10.f + (ScaleRandom - 0.5f) * 6.f;
 			FQuat Turn(FVector::UpVector, FMath::DegreesToRadians(Yaw));
+			Turn = FQuat(FVector::RightVector, FMath::DegreesToRadians(LeanDeg)) * Turn;
 			if (Kind.bAlign)
 			{
 				const FVector Normal = FVector(-SlopeX, -SlopeY, 1.f).GetSafeNormal();
 				Turn = FQuat::FindBetweenNormals(FVector::UpVector, Normal) * Turn;
 			}
-			Transforms.Add(FTransform(Turn, FVector(MinX + LX, MinY + LY, Z), FVector(Scale, Scale, ScaleZ)));
+			Transforms.Add(FTransform(Turn, FVector(WorldX, WorldY, Z), FVector(Scale, Scale, ScaleZ)));
 		}
 	}
 
@@ -599,6 +683,11 @@ void UBSMeadowGrassSubsystem::MakePart(FTile& Tile, int32 KindIndex)
 	Part->AddInstances(Transforms, false, true);
 	Tile.Parts[KindIndex] = Part;
 	Tile.PartCount[KindIndex] = Part->GetInstanceCount();
+	if (Kind.bWakeInteractive)
+	{
+		Tile.RestTransforms[KindIndex] = MoveTemp(Transforms);
+		Tile.BentIndices[KindIndex].Reset();
+	}
 	++PartsMade;
 }
 
@@ -612,7 +701,544 @@ void UBSMeadowGrassSubsystem::FreePart(FTile& Tile, int32 KindIndex)
 	Tile.Parts[KindIndex] = nullptr;
 	Tile.PartCount[KindIndex] = 0;
 	Tile.Made[KindIndex] = false;
+	if (Tile.RestTransforms.IsValidIndex(KindIndex))
+	{
+		Tile.RestTransforms[KindIndex].Reset();
+		Tile.BentIndices[KindIndex].Reset();
+	}
 	// the tile's ground stays traced while it is in the file: it is a few kilobytes, and the camera often comes back
+}
+
+void UBSMeadowGrassSubsystem::UpdateLiveWind(UWorld& World)
+{
+	if (!FloraMPC)
+	{
+		return;
+	}
+	UMaterialParameterCollectionInstance* Inst = World.GetParameterCollectionInstance(FloraMPC);
+	if (!Inst)
+	{
+		return;
+	}
+	if (!bFloraWindCaptured)
+	{
+		Inst->GetScalarParameterValue(TEXT("WindStrength"), BaseWindStrength);
+		Inst->GetScalarParameterValue(TEXT("WindDirectionDegrees"), BaseWindDirectionDeg);
+		Inst->GetScalarParameterValue(TEXT("GustSpeed"), BaseGustSpeed);
+		Inst->GetScalarParameterValue(TEXT("CalmBetweenGusts"), BaseCalmBetweenGusts);
+		bFloraWindCaptured = true;
+	}
+	if (CVarMeadowGrassWind.GetValueOnGameThread() == 0)
+	{
+		RestoreAuthoredWind(World);
+		return;
+	}
+
+	float WeatherStrength = 1.0f;
+	float WeatherGust = 1.0f;
+	float WeatherCalm = 1.0f;
+	float DirDriftAmp = 9.0f;
+	if (const ABSGameState* GS = World.GetGameState<ABSGameState>(); GS && GS->IsWorldCycleEnabled())
+	{
+		switch (GS->GetWorldWeather())
+		{
+		case EBSWeatherKind::Overcast:
+			WeatherStrength = 1.35f;
+			WeatherGust = 1.30f;
+			WeatherCalm = 0.78f;
+			DirDriftAmp = 14.0f;
+			break;
+		case EBSWeatherKind::Mist:
+			WeatherStrength = 0.65f;
+			WeatherGust = 0.70f;
+			WeatherCalm = 1.25f;
+			DirDriftAmp = 6.0f;
+			break;
+		case EBSWeatherKind::Storm:
+			WeatherStrength = 2.15f;
+			WeatherGust = 1.85f;
+			WeatherCalm = 0.35f;
+			DirDriftAmp = 22.0f;
+			break;
+		default:
+			break;
+		}
+	}
+
+	const double T = World.GetTimeSeconds();
+	const float WaveSlow = 0.5f + 0.5f * FMath::Sin(static_cast<float>(T * 0.27));
+	const float WaveMid = 0.5f + 0.5f * FMath::Sin(static_cast<float>(T * 0.73 + 1.4));
+	const float Surge = 0.85f + 0.38f * WaveSlow + 0.20f * WaveMid;
+	const float DirShift = DirDriftAmp * FMath::Sin(static_cast<float>(T * 0.14));
+
+	Inst->SetScalarParameterValue(TEXT("WindStrength"), BaseWindStrength * WeatherStrength * Surge);
+	Inst->SetScalarParameterValue(TEXT("WindDirectionDegrees"), BaseWindDirectionDeg + DirShift);
+	Inst->SetScalarParameterValue(TEXT("GustSpeed"), BaseGustSpeed * WeatherGust);
+	Inst->SetScalarParameterValue(TEXT("CalmBetweenGusts"), BaseCalmBetweenGusts * WeatherCalm);
+	bFloraWindModified = true;
+}
+
+void UBSMeadowGrassSubsystem::RestoreAuthoredWind(UWorld& World)
+{
+	if (!bFloraWindCaptured || !bFloraWindModified || !FloraMPC)
+	{
+		return;
+	}
+	if (UMaterialParameterCollectionInstance* Inst = World.GetParameterCollectionInstance(FloraMPC))
+	{
+		Inst->SetScalarParameterValue(TEXT("WindStrength"), BaseWindStrength);
+		Inst->SetScalarParameterValue(TEXT("WindDirectionDegrees"), BaseWindDirectionDeg);
+		Inst->SetScalarParameterValue(TEXT("GustSpeed"), BaseGustSpeed);
+		Inst->SetScalarParameterValue(TEXT("CalmBetweenGusts"), BaseCalmBetweenGusts);
+	}
+	bFloraWindModified = false;
+}
+
+void UBSMeadowGrassSubsystem::TickWake()
+{
+	UWorld* World = GetWorld();
+	if (!bActive || !bOn || !World || !Holder)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	const float Dt = FMath::Clamp(static_cast<float>(Now - LastWakeTime), 0.005f, 0.2f);
+	LastWakeTime = Now;
+
+	const bool bWakeEnabled = CVarMeadowGrassWake.GetValueOnGameThread() != 0;
+	if (!bWakeEnabled)
+	{
+		if (WakeMarks.Num() > 0)
+		{
+			WakeMarks.Reset();
+		}
+		// Restore any still-bent instances back to rest.
+		for (FTile& Tile : Tiles)
+		{
+			for (int32 K = 0; K < Kinds.Num(); ++K)
+			{
+				if (Tile.BentIndices[K].Num() == 0)
+				{
+					continue;
+				}
+				if (UHierarchicalInstancedStaticMeshComponent* Part = Tile.Parts[K].Get())
+				{
+					const TArray<FTransform>& Rest = Tile.RestTransforms[K];
+					for (const int32 Idx : Tile.BentIndices[K])
+					{
+						if (Rest.IsValidIndex(Idx))
+						{
+							Part->UpdateInstanceTransform(Idx, Rest[Idx], true, false, true);
+						}
+					}
+					Part->MarkRenderStateDirty();
+				}
+				Tile.BentIndices[K].Reset();
+			}
+		}
+		return;
+	}
+
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const APawn* LocalPawn = PC ? PC->GetPawn() : nullptr;
+	const FVector Focus = LocalPawn ? LocalPawn->GetActorLocation()
+		: (PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : LastCamera);
+
+	// Age and prune wake marks.
+	for (int32 I = WakeMarks.Num() - 1; I >= 0; --I)
+	{
+		WakeMarks[I].Age += Dt;
+		// Trail-head progress in cm, approximated from the mark's own speed (Warion RE).
+		WakeMarks[I].Advance = WakeMarks[I].Speed * 100.f * WakeMarks[I].Age;
+		if (WakeMarks[I].Age >= WakeMarks[I].Life)
+		{
+			WakeMarks.RemoveAtSwap(I);
+		}
+	}
+
+	// Refresh nearby tracked characters (heroes, AI players, creatures) every 0.5 s.
+	if (Now - LastMoverScanTime >= 0.5 || TrackedMovers.Num() == 0)
+	{
+		LastMoverScanTime = Now;
+		TSet<AActor*> Seen;
+		for (int32 I = TrackedMovers.Num() - 1; I >= 0; --I)
+		{
+			AActor* A = TrackedMovers[I].Actor.Get();
+			if (!A || FVector::Dist2D(A->GetActorLocation(), Focus) > WakeMoverRangeCm)
+			{
+				TrackedMovers.RemoveAtSwap(I);
+			}
+			else
+			{
+				Seen.Add(A);
+			}
+		}
+		for (TActorIterator<ACharacter> It(World); It; ++It)
+		{
+			ACharacter* Ch = *It;
+			if (Ch && !Seen.Contains(Ch) && FVector::Dist2D(Ch->GetActorLocation(), Focus) <= WakeMoverRangeCm)
+			{
+				FTrackedMover& M = TrackedMovers.AddDefaulted_GetRef();
+				M.Actor = Ch;
+				M.LastPos = Ch->GetActorLocation();
+				M.bHasLast = true;
+				Seen.Add(Ch);
+				if (TrackedMovers.Num() >= 16)
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	// Deposit persistent footprint/hoof wake marks from movers (Warion RE GrassWake).
+	for (FTrackedMover& M : TrackedMovers)
+	{
+		const AActor* Actor = M.Actor.Get();
+		if (!Actor)
+		{
+			continue;
+		}
+		const FVector Pos = Actor->GetActorLocation();
+		const FVector2D XY(Pos.X, Pos.Y);
+		const FVector2D Delta = M.bHasLast ? (XY - FVector2D(M.LastPos.X, M.LastPos.Y)) : FVector2D::ZeroVector;
+		const float DistMoved = Delta.Size();
+		const float SpeedCmS = DistMoved / Dt;
+
+		// Flying, gliding or airborne movers leave no trail (Warion RE breaks the track).
+		bool bGrounded = true;
+		if (const ACharacter* Character = Cast<ACharacter>(Actor))
+		{
+			if (const UCharacterMovementComponent* Move = Character->GetCharacterMovement())
+			{
+				bGrounded = Move->IsMovingOnGround() && !Move->IsFalling();
+			}
+			if (const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(Actor))
+			{
+				if (Hero->GetGlideComponent() && Hero->GetGlideComponent()->IsGliding())
+				{
+					bGrounded = false;
+				}
+			}
+			if (const ABSAIPlayerController* AIController = Cast<ABSAIPlayerController>(Character->GetController()))
+			{
+				if (AIController->IsFlying())
+				{
+					bGrounded = false;
+				}
+			}
+		}
+		else if (const APawn* Pawn = Cast<APawn>(Actor))
+		{
+			// Non-character pawns: keep grounded by default.
+			(void)Pawn;
+		}
+		if (!bGrounded)
+		{
+			M.bHasLast = false;
+			M.StepDistance = 0.f;
+			M.Idle = 0.f;
+			continue;
+		}
+
+		// A teleport must not draw a line between the two positions (Warion RE).
+		if (DistMoved > 2.f && DistMoved > FMath::Max(200.f, Dt * 3200.f))
+		{
+			M.bHasLast = false;
+			M.StepDistance = 0.f;
+			M.Idle = 0.f;
+			M.LastPos = Pos;
+			continue;
+		}
+
+		// Footprint shape: an ellipse from the actor's facing, wider than long when mounted (Warion RE).
+		const ACharacter* Char = Cast<ACharacter>(Actor);
+		if (Char)
+		{
+			const FVector Facing = Char->GetActorForwardVector();
+			M.Heading = FVector2D(Facing.X, Facing.Y).GetSafeNormal();
+			float WidthCm = 90.f;
+			float LengthCm = 90.f;
+			if (const ABSHeroCharacter* Hero = Cast<ABSHeroCharacter>(Actor))
+			{
+				if (Hero->GetMountComponent() && Hero->GetMountComponent()->IsMounted())
+				{
+					WidthCm *= 1.5f;
+					LengthCm *= 2.1f;
+				}
+			}
+			M.WidthRadiusCm = FMath::Clamp(WidthCm, 20.f, 1200.f);
+			M.LengthRadiusCm = FMath::Clamp(LengthCm, 20.f, 1200.f);
+		}
+
+		if (DistMoved > 2.f)
+		{
+			M.LastDir = Delta / DistMoved;
+			M.Idle = 0.f;
+		}
+		else
+		{
+			M.Idle += Dt;
+		}
+		M.LastPos = Pos;
+		M.bHasLast = true;
+
+		const float SpeedM = DistMoved / 100.f;
+		const bool bFast = SpeedCmS > 520.f;
+
+		// Trail marks interpolated along the movement segment (Warion RE).
+		if (DistMoved > 1.2f)
+		{
+			const FVector2D Side = FVector2D(-Delta.Y, Delta.X) / DistMoved;
+			const float Across = FMath::Abs(Side | M.Heading);
+			const float TrailRadiusCm = FMath::Sqrt(FMath::Lerp(M.WidthRadiusCm * M.WidthRadiusCm,
+				M.LengthRadiusCm * M.LengthRadiusCm, Across * Across));
+			const int32 Count = FMath::Max(1, FMath::CeilToInt(DistMoved / FMath::Max(12.f, TrailRadiusCm * 0.32f)));
+			for (int32 I = 0; I < Count; ++I)
+			{
+				if (WakeMarks.Num() >= WakeMaxMarks)
+				{
+					WakeMarks.RemoveAt(0);
+				}
+				FGrassWakeMark& Mark = WakeMarks.AddDefaulted_GetRef();
+				Mark.Center = XY - Delta * (static_cast<float>(Count - I) / Count);
+				Mark.Side = Side;
+				Mark.Dir = M.LastDir;
+				Mark.RadiusCm = TrailRadiusCm;
+				Mark.Strength = bFast ? 1.0f : 0.92f;
+				Mark.Age = 0.f;
+				Mark.Life = bFast ? 2.4f : 1.85f;
+				Mark.Lag = 0.45f;
+				Mark.Speed = SpeedM;
+				Mark.Advance = 0.f;
+			}
+
+			// Alternating side spray every 0.68 m of travel (Warion RE's V cadence).
+			M.StepDistance += SpeedM;
+			if (M.StepDistance >= 0.68f)
+			{
+				M.StepDistance = FMath::Fmod(M.StepDistance, 0.68f);
+				M.bRight = !M.bRight;
+				if (WakeMarks.Num() < WakeMaxMarks)
+				{
+					FGrassWakeMark& Spray = WakeMarks.AddDefaulted_GetRef();
+					Spray.Center = XY + Side * (M.bRight ? 1.f : -1.f) * TrailRadiusCm * 0.44f;
+					Spray.Side = Side * (M.bRight ? 1.f : -1.f);
+					Spray.Dir = M.LastDir;
+					Spray.RadiusCm = TrailRadiusCm * 0.63f;
+					Spray.Strength = 0.85f;
+					Spray.Age = 0.f;
+					Spray.Life = 1.5f;
+					Spray.Lag = 0.45f;
+					Spray.Speed = SpeedM;
+					Spray.Advance = 0.f;
+				}
+			}
+		}
+		else if (Actor == LocalPawn && M.Idle < 0.2f)
+		{
+			// Keep a live parting circle right around the standing hero's feet.
+			bool bRefreshed = false;
+			for (FGrassWakeMark& Existing : WakeMarks)
+			{
+				if (FVector2D::DistSquared(Existing.Center, XY) < 900.f)
+				{
+					Existing.Center = XY;
+					Existing.Age = 0.f;
+					Existing.Life = FMath::Max(Existing.Life, 0.45f);
+					bRefreshed = true;
+					break;
+				}
+			}
+			if (!bRefreshed && WakeMarks.Num() < WakeMaxMarks)
+			{
+				FGrassWakeMark& Mark = WakeMarks.AddDefaulted_GetRef();
+				Mark.Center = XY;
+				Mark.Dir = M.LastDir;
+				Mark.RadiusCm = 105.f;
+				Mark.Strength = 0.80f;
+				Mark.Age = 0.f;
+				Mark.Life = 0.45f;
+				Mark.Lag = 0.45f;
+				Mark.Speed = 0.f;
+				Mark.Advance = 0.f;
+			}
+		}
+	}
+
+	if (WakeMarks.Num() == 0)
+	{
+		// Still check if any tile has residual bent indices to finish springing back.
+		bool bAnyBent = false;
+		for (const FTile& Tile : Tiles)
+		{
+			for (int32 K = 0; K < Kinds.Num(); ++K)
+			{
+				if (Tile.BentIndices[K].Num() > 0)
+				{
+					bAnyBent = true;
+					break;
+				}
+			}
+			if (bAnyBent) break;
+		}
+		if (!bAnyBent)
+		{
+			return;
+		}
+	}
+
+	// Compute tight 2D bounds of all active wake marks for fast tile/instance rejection.
+	FVector2D MarksMin(TNumericLimits<double>::Max(), TNumericLimits<double>::Max());
+	FVector2D MarksMax(TNumericLimits<double>::Lowest(), TNumericLimits<double>::Lowest());
+	for (const FGrassWakeMark& M : WakeMarks)
+	{
+		MarksMin.X = FMath::Min(MarksMin.X, M.Center.X - M.RadiusCm);
+		MarksMin.Y = FMath::Min(MarksMin.Y, M.Center.Y - M.RadiusCm);
+		MarksMax.X = FMath::Max(MarksMax.X, M.Center.X + M.RadiusCm);
+		MarksMax.Y = FMath::Max(MarksMax.Y, M.Center.Y + M.RadiusCm);
+	}
+
+	const double TileSize = Cells * CellCm;
+	for (FTile& Tile : Tiles)
+	{
+		const double TMinX = OriginCm.X + Tile.At.X * TileSize;
+		const double TMinY = OriginCm.Y + Tile.At.Y * TileSize;
+		const bool bOverlapsMarks = WakeMarks.Num() > 0
+			&& TMinX <= MarksMax.X && (TMinX + TileSize) >= MarksMin.X
+			&& TMinY <= MarksMax.Y && (TMinY + TileSize) >= MarksMin.Y;
+
+		const bool bNear = TileDistanceCm(Tile, Focus) <= WakeRangeCm;
+		for (int32 K = 0; K < Kinds.Num(); ++K)
+		{
+			if (!Kinds[K].bWakeInteractive)
+			{
+				continue;
+			}
+			UHierarchicalInstancedStaticMeshComponent* Part = Tile.Parts[K].Get();
+			const TArray<FTransform>& Rest = Tile.RestTransforms[K];
+			TSet<int32>& Bent = Tile.BentIndices[K];
+			if (!Part || Rest.Num() == 0)
+			{
+				Bent.Reset();
+				continue;
+			}
+			if ((!bNear || !bOverlapsMarks) && Bent.Num() == 0)
+			{
+				continue;
+			}
+
+			bool bDirtyPart = false;
+			if (!bNear || !bOverlapsMarks)
+			{
+				for (const int32 Idx : Bent)
+				{
+					if (Rest.IsValidIndex(Idx))
+					{
+						Part->UpdateInstanceTransform(Idx, Rest[Idx], true, false, true);
+						bDirtyPart = true;
+					}
+				}
+				Bent.Reset();
+				if (bDirtyPart)
+				{
+					Part->MarkRenderStateDirty();
+				}
+				continue;
+			}
+
+			const int32 NumInst = Rest.Num();
+			for (int32 Idx = 0; Idx < NumInst; ++Idx)
+			{
+				const FTransform& Base = Rest[Idx];
+				const FVector Loc = Base.GetLocation();
+				const bool bWasBent = Bent.Contains(Idx);
+				if (!bWasBent && (Loc.X < MarksMin.X || Loc.X > MarksMax.X || Loc.Y < MarksMin.Y || Loc.Y > MarksMax.Y))
+				{
+					continue;
+				}
+
+				FVector2D PushVec = FVector2D::ZeroVector;
+				float MaxPush = 0.f;
+				for (const FGrassWakeMark& M : WakeMarks)
+				{
+					const double DX = Loc.X - M.Center.X;
+					const double DY = Loc.Y - M.Center.Y;
+					const double R = static_cast<double>(M.RadiusCm);
+					if (FMath::Abs(DX) > R || FMath::Abs(DY) > R)
+					{
+						continue;
+					}
+					const double DistSq = DX * DX + DY * DY;
+					if (DistSq >= R * R)
+					{
+						continue;
+					}
+					const float Dist = static_cast<float>(FMath::Sqrt(DistSq));
+					const float T = FMath::Clamp(M.Age / FMath::Max(M.Life, 0.01f), 0.f, 1.f);
+					// Smoothstep recovery, no sudden change at the end of the V (Warion RE).
+					const float Force = M.Strength * (1.f - T * T * (3.f - 2.f * T));
+					// Only forward progress opens this part of the V (Warion RE).
+					const float Spread = FMath::Min(M.RadiusCm * 1.9f, M.Advance * 0.44f);
+					const float Width = M.RadiusCm * 0.44f + Spread;
+					const float Push = Force * FMath::Clamp(M.Speed * 0.45f, 0.2f, 1.f);
+					// Prolong the compression in the direction of travel (Warion RE).
+					const float Pressure = Force * FMath::Exp(-M.Age / FMath::Max(M.Lag, 0.05f));
+					float Amount = Pressure;
+					FVector2D OutDir = Dist > 1.f ? FVector2D(DX / Dist, DY / Dist) : (M.Dir.IsNearlyZero() ? FVector2D(1.f, 0.f) : M.Dir);
+					if (!M.Side.IsNearlyZero())
+					{
+						// Side stamps push outward along the V's wings (Warion RE).
+						const FVector2D ToPoint = FVector2D(DX, DY);
+						const float AlongSide = ToPoint | M.Side;
+						if (FMath::Abs(AlongSide) < Width && FMath::Abs(DY) < M.RadiusCm)
+						{
+							Amount = FMath::Max(Amount, Push * 0.60f * (1.f - FMath::Abs(AlongSide) / Width));
+							OutDir = M.Side * (AlongSide >= 0.f ? 1.f : -1.f);
+						}
+					}
+					else if (!M.Dir.IsNearlyZero())
+					{
+						// Blend radial parting with forward wake lean.
+						OutDir = (OutDir * 0.72f + M.Dir * 0.28f).GetSafeNormal();
+					}
+					if (Amount <= 0.01f)
+					{
+						continue;
+					}
+					const float Falloff = FMath::Square(1.f - Dist / M.RadiusCm);
+					PushVec += OutDir * Amount * Falloff;
+					MaxPush = FMath::Max(MaxPush, Amount * Falloff);
+				}
+
+				if (MaxPush > 0.015f)
+				{
+					const float Clamped = FMath::Clamp(MaxPush, 0.f, 1.f);
+					const FVector2D Dir2D = PushVec.GetSafeNormal();
+					const FVector BendAxis(-Dir2D.Y, Dir2D.X, 0.f);
+					const float BendRad = FMath::DegreesToRadians(66.f * Clamped);
+					const FQuat BendRot(BendAxis, BendRad);
+					FVector Scale = Base.GetScale3D();
+					Scale.Z *= (1.f - 0.30f * Clamped);
+					const FTransform BentTx(BendRot * Base.GetRotation(), Loc, Scale);
+					Part->UpdateInstanceTransform(Idx, BentTx, true, false, true);
+					Bent.Add(Idx);
+					bDirtyPart = true;
+				}
+				else if (bWasBent)
+				{
+					Part->UpdateInstanceTransform(Idx, Base, true, false, true);
+					Bent.Remove(Idx);
+					bDirtyPart = true;
+				}
+			}
+
+			if (bDirtyPart)
+			{
+				Part->MarkRenderStateDirty();
+			}
+		}
+	}
 }
 
 int32 UBSMeadowGrassSubsystem::StandingCount() const

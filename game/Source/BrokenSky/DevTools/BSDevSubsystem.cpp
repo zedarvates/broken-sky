@@ -1502,7 +1502,7 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	{
 		UWorld* Wld = GetWorld();
 		const int32 Fps = FMath::RoundToInt(1.f / FMath::Max(FApp::GetDeltaTime(), 0.0001f));
-		const FString Net = Wld ? LexToString(Wld->GetNetMode()) : TEXT("NoWorld");
+		const FString Net = Wld ? (Wld->GetNetMode()==NM_Standalone?TEXT("Standalone"):Wld->GetNetMode()==NM_DedicatedServer?TEXT("DedicatedServer"):Wld->GetNetMode()==NM_ListenServer?TEXT("ListenServer"):Wld->GetNetMode()==NM_Client?TEXT("Client"):TEXT("Other")) : TEXT("NoWorld");
 		int32 Creatures = 0;
 		if (Wld) { for (TActorIterator<ABSCreature> It(Wld); It; ++It) { ++Creatures; } }
 		const int32 Players = Wld ? Wld->GetNumPlayerControllers() : 0;
@@ -1548,20 +1548,19 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	if (Verb == TEXT("db"))
 	{
 		const FString Sub = Arg(1).ToLower();
-		const UBSGameSettings* GS = UBSGameSettings::Get();
 		if (Sub == TEXT("items"))
 		{
-			Say(FString::Printf(TEXT("Items DB: %d items defined (see Data/items). Use F10/plugin/admin tools for live inspection."), GS ? GS->Items.Num() : 0));
+			Say(TEXT("Items DB: see game/Content/BrokenSky/Data/items (definitions). Use admin/web tools for live inspection."));
 			return true;
 		}
 		if (Sub == TEXT("monsters") || Sub == TEXT("creatures"))
 		{
-			Say(FString::Printf(TEXT("Creatures DB: %d kinds (Data/creatures)."), GS ? GS->Creatures.Num() : 0));
+			Say(TEXT("Creatures DB: see game/Content/BrokenSky/Data/creatures."));
 			return true;
 		}
 		if (Sub == TEXT("quests"))
 		{
-			Say(FString::Printf(TEXT("Quests DB: %d quests (Data/quests)."), GS ? GS->Quests.Num() : 0));
+			Say(FString::Printf(TEXT("Quests DB: %d quest entries loaded in dev panel. Data: game/Content/BrokenSky/Data/quests."), Quests.Num()));
 			return true;
 		}
 		Say(TEXT("BSDev db wants: items, monsters, quests"), true);
@@ -1594,9 +1593,9 @@ bool UBSDevSubsystem::Run(const FString& Line)
 			if (!Def) { Say(TEXT("BSDev addons enable/disable wants: caldeira | p2p_trade | uo_respawn | llm_bots"), true); return false; }
 			const FString Env = FPlatformMisc::GetEnvironmentVariable(*Def->Env);
 			if (!Env.IsEmpty()) { Say(FString::Printf(TEXT("%s is controlled by env %s=%s (env overrides local config)."), *Def->Name, *Def->Env, *Env), true); return false; }
-			TSharedPtr<FJsonObject> Root = LoadAddonsConfig();
-			Root->SetBoolField(Def->Id, Sub == TEXT("enable"));
-			SaveAddonsConfig(Root);
+			TSharedPtr<FJsonObject> Cfg = LoadAddonsConfig();
+			Cfg->SetBoolField(Def->Id, Sub == TEXT("enable"));
+			SaveAddonsConfig(Cfg);
 			Say(FString::Printf(TEXT("%s: %s (local config). Restart server if the addon is server-start only."), *Def->Name, Sub == TEXT("enable") ? TEXT("enabled") : TEXT("disabled")));
 			return true;
 		}
@@ -1628,7 +1627,7 @@ bool UBSDevSubsystem::Run(const FString& Line)
 							const FString After = Text.Mid(EndIdx + 2);
 							Text = Before + FString::Printf(TEXT("\"at\": [\n        %.0f,\n        %.0f\n      ]"), L.X, L.Y) + After;
 							FFileHelper::SaveStringToFile(Text, *PanelPath);
-							LoadAll();
+							LoadData();
 							Say(FString::Printf(TEXT("Dungeon test teleport set to current position: %.0f %.0f (dev_panel.json updated)."), L.X, L.Y));
 							return true;
 						}
@@ -3314,17 +3313,16 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	{
 		UWorld* Wld = GetWorld();
 		const int32 Fps = FMath::RoundToInt(1.f / FMath::Max(FApp::GetDeltaTime(), 0.0001f));
-		const FString Net = Wld ? LexToString(Wld->GetNetMode()) : TEXT("NoWorld");
+		const FString Net = Wld ? (Wld->GetNetMode()==NM_Standalone?TEXT("Standalone"):Wld->GetNetMode()==NM_DedicatedServer?TEXT("DedicatedServer"):Wld->GetNetMode()==NM_ListenServer?TEXT("ListenServer"):Wld->GetNetMode()==NM_Client?TEXT("Client"):TEXT("Other")) : TEXT("NoWorld");
 		int32 Creatures = 0; if (Wld) { for (TActorIterator<ABSCreature> It(Wld); It; ++It) { ++Creatures; } }
 		const int32 Players = Wld ? Wld->GetNumPlayerControllers() : 0;
-		const UBSGameSettings* GS = UBSGameSettings::Get();
 		Grid(TEXT("Server dashboard"), TEXT("Live in-game dashboard (ServUO/web-admin inspired, lightweight)."), {
 			Button(TEXT("Refresh dashboard"), TEXT("BSDev dashboard")),
 			Button(TEXT("Server info"), TEXT("BSDev server")),
 			Button(TEXT("Addon status"), TEXT("BSDev addons status")),
 		}, 3);
 		Grid(TEXT("Runtime"), FString::Printf(TEXT("Net: %s | FPS~%d | Player controllers: %d | Creatures spawned: %d | Time: %s"), *Net, Fps, Players, Creatures, TimeId.IsNone() ? TEXT("level") : *TimeId.ToString()), {}, 1);
-		Grid(TEXT("Metrics"), FString::Printf(TEXT("Items: %d | Creatures defs: %d | Quests: %d | Places: %d"), GS?GS->Items.Num():0, GS?GS->Creatures.Num():0, GS?GS->Quests.Num():0, Places.Num()), {
+		Grid(TEXT("Metrics"), FString::Printf(TEXT("Places: %d | Quests loaded: %d | Tour stops: %d"), Places.Num(), Quests.Num(), Tour.Num()), {
 			Button(TEXT("Items DB"), TEXT("BSDev db items")),
 			Button(TEXT("Monsters DB"), TEXT("BSDev db monsters")),
 			Button(TEXT("Quests DB"), TEXT("BSDev db quests")),
@@ -3337,15 +3335,14 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	}
 	case 10:
 	{
-		const UBSGameSettings* GS = UBSGameSettings::Get();
 		Grid(TEXT("Database"), TEXT("Quick database view (items, monsters, quests). Full web admin stays for heavy management."), {
 			Button(TEXT("Items"), TEXT("BSDev db items")),
 			Button(TEXT("Monsters"), TEXT("BSDev db monsters")),
 			Button(TEXT("Quests"), TEXT("BSDev db quests")),
 		}, 3);
-		Grid(TEXT("Items"), FString::Printf(TEXT("%d item definitions loaded."), GS?GS->Items.Num():0), { Button(TEXT("Refresh items count"), TEXT("BSDev db items")) }, 1);
-		Grid(TEXT("Monsters / creatures"), FString::Printf(TEXT("%d creature definitions loaded."), GS?GS->Creatures.Num():0), { Button(TEXT("Refresh monsters count"), TEXT("BSDev db monsters")) }, 1);
-		Grid(TEXT("Quests"), FString::Printf(TEXT("%d quest definitions loaded. Places: %d. Tour stops: %d."), GS?GS->Quests.Num():0, Places.Num(), Tour.Num()), { Button(TEXT("Refresh quests count"), TEXT("BSDev db quests")) }, 1);
+		Grid(TEXT("Items"), TEXT("Item definitions: see Data/items."), { Button(TEXT("Items info"), TEXT("BSDev db items")) }, 1);
+		Grid(TEXT("Monsters / creatures"), TEXT("Creature definitions: see Data/creatures."), { Button(TEXT("Monsters info"), TEXT("BSDev db monsters")) }, 1);
+		Grid(TEXT("Quests"), FString::Printf(TEXT("%d quest entries loaded. Places: %d. Tour stops: %d."), Quests.Num(), Places.Num(), Tour.Num()), { Button(TEXT("Quests info"), TEXT("BSDev db quests")) }, 1);
 		break;
 	}
 	case 11:

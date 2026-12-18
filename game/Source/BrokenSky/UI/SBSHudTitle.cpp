@@ -364,38 +364,38 @@ namespace
 		static FBSTitleNewsCache C;
 		if (C.bLoaded) return C;
 		C.bLoaded = true;
-		C.Heading = BSLOC(""News & Patch Notes"");
+		C.Heading = TEXT("News & Patch Notes");
 		FString Text;
-		FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT(""BrokenSky/Data/news.json"")));
+		FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/news.json")));
 		TSharedPtr<FJsonObject> Root; const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text);
 		if (FJsonSerializer::Deserialize(R, Root) && Root.IsValid())
 		{
-			FString H; if (Root->TryGetStringField(TEXT(""title""), H) && !H.IsEmpty()) C.Heading = H;
+			FString H; if (Root->TryGetStringField(TEXT("title"), H) && !H.IsEmpty()) C.Heading = H;
 			const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
-			if (Root->TryGetArrayField(TEXT(""items""), Items))
+			if (Root->TryGetArrayField(TEXT("items"), Items))
 			{
 				for (const TSharedPtr<FJsonValue>& V : *Items)
 				{
 					const TSharedPtr<FJsonObject>* O = nullptr; if (!V.IsValid() || !V->TryGetObject(O) || !O->IsValid()) continue;
-					FString Date, Title; (*O)->TryGetStringField(TEXT(""date""), Date); (*O)->TryGetStringField(TEXT(""title""), Title);
-					FString Head = Date.IsEmpty() ? Title : (Date + TEXT("" - "") + Title);
+					FString Date, Title; (*O)->TryGetStringField(TEXT("date"), Date); (*O)->TryGetStringField(TEXT("title"), Title);
+					FString Head = Date.IsEmpty() ? Title : (Date + TEXT(" - ") + Title);
 					if (!Head.IsEmpty()) C.Lines.Add(Head);
 					const TArray<TSharedPtr<FJsonValue>>* Lines = nullptr;
-					if ((*O)->TryGetArrayField(TEXT(""lines""), Lines))
+					if ((*O)->TryGetArrayField(TEXT("lines"), Lines))
 					{
-						for (const TSharedPtr<FJsonValue>& L : *Lines) { FString S; if (L.IsValid() && L->TryGetString(S) && !S.IsEmpty()) C.Lines.Add(FString(TEXT(""  - "")) + S); }
+						for (const TSharedPtr<FJsonValue>& L : *Lines) { FString S; if (L.IsValid() && L->TryGetString(S) && !S.IsEmpty()) C.Lines.Add(FString(TEXT("  - ")) + S); }
 					}
-					C.Lines.Add(TEXT(""""));
+					C.Lines.Add(TEXT(""));
 				}
 			}
 		}
-		if (C.Lines.IsEmpty()) C.Lines.Add(BSLOC(""No news yet.""));
+		if (C.Lines.IsEmpty()) C.Lines.Add(TEXT("No news yet."));
 		return C;
 	}
 
 	static FBox2f TitleNewsRect(const FBSUIStyle& Style, const FVector2f& Screen)
 	{
-		const FVector2f S = Style.Layout(TEXT(""scale.reference""), FVector2f(1920.f, 1080.f));
+		
 		const float W = 420.f; const float H = 420.f;
 		const float X = Screen.X - W - 40.f;
 		const float Y = FMath::Clamp(Screen.Y * 0.18f, 40.f, Screen.Y - H - 40.f);
@@ -415,9 +415,9 @@ namespace
 		for (const FString& Line : News.Lines)
 		{
 			if (Y > MaxY) break;
-			const bool bHead = !Line.StartsWith(TEXT(""  - ""));
-			const FBSUITypeStyle& Type = Style.Type(bHead ? TEXT(""body.bold"") : TEXT(""small""));
-			Paint.Text(FBSText::Raw(Line), Type, FBox2f(FVector2f(Box.Min.X + 18.f, Y), FVector2f(Box.Max.X - 18.f, Y + (bHead ? 24.f : 20.f))), Style.Color(bHead ? TEXT(""ivory"") : TEXT(""thread.300"")), EBSUIAlign::Left);
+			const bool bHead = !Line.StartsWith(TEXT("  - "));
+			const FBSUITypeStyle& Type = Style.Type(bHead ? TEXT("body.bold") : TEXT("small"));
+			Paint.Text(FBSText::Raw(Line), Type, FBox2f(FVector2f(Box.Min.X + 18.f, Y), FVector2f(Box.Max.X - 18.f, Y + (bHead ? 24.f : 20.f))), Style.Color(bHead ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Left);
 			Y += bHead ? 26.f : 20.f;
 		}
 	}
@@ -1108,7 +1108,6 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		}
 		else
 		{
-			const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
 			// The login: any name and password will do (there is no server: the realm is the player's alone).
 			const FBox2f Panel = LoginPanelRect(Style, Settings, Screen);
 			Paint.WindowPanel(Panel);
