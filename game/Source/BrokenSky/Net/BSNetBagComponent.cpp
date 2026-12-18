@@ -77,8 +77,8 @@ namespace
 		return !Ar.IsError();
 	}
 
-	/** Sparse serialization for fixed-size bag slots: sends total slot count + only non-empty (index, item, count) entries. */
-	bool SerializeSparseSlots(FArchive& Ar, TArray<FBSBagSlot>& List, const TCHAR* What)
+	/** Sparse serialization for fixed-size FName arrays (e.g. worn equipment): sends total length + only non-empty (index, name) pairs. */
+	bool SerializeSparseNames(FArchive& Ar, TArray<FName>& List, const TCHAR* What)
 	{
 		uint32 Total = 0;
 		if (!ListLength(Ar, List, Total, What))
@@ -90,7 +90,7 @@ namespace
 			uint32 Occupied = 0;
 			for (uint32 Index = 0; Index < Total; ++Index)
 			{
-				if (!List[Index].ItemId.IsNone() && List[Index].Count > 0)
+				if (!List[Index].IsNone())
 				{
 					++Occupied;
 				}
@@ -98,20 +98,18 @@ namespace
 			Ar.SerializeIntPacked(Occupied);
 			for (uint32 Index = 0; Index < Total; ++Index)
 			{
-				if (!List[Index].ItemId.IsNone() && List[Index].Count > 0)
+				if (!List[Index].IsNone())
 				{
 					uint32 SlotIndex = Index;
 					Ar.SerializeIntPacked(SlotIndex);
-					Ar << List[Index].ItemId;
-					Ar << List[Index].Count;
+					Ar << List[Index];
 				}
 			}
 			return !Ar.IsError();
 		}
-		// Loading: clear all slots first, then populate occupied indices.
 		for (uint32 Index = 0; Index < Total; ++Index)
 		{
-			List[Index] = FBSBagSlot();
+			List[Index] = NAME_None;
 		}
 		uint32 Occupied = 0;
 		Ar.SerializeIntPacked(Occupied);
@@ -129,8 +127,7 @@ namespace
 				Ar.SetError();
 				return false;
 			}
-			Ar << List[SlotIndex].ItemId;
-			Ar << List[SlotIndex].Count;
+			Ar << List[SlotIndex];
 		}
 		return !Ar.IsError();
 	}
@@ -243,11 +240,105 @@ void FBSNetShownGearList::ToArray(TArray<FName>& Out) const
 	}
 }
 
+void FBSNetBagSlotItem::PreReplicatedRemove(const FBSNetBagSlotList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyBagSlotsChanged();
+	}
+}
+
+void FBSNetBagSlotItem::PostReplicatedAdd(const FBSNetBagSlotList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyBagSlotsChanged();
+	}
+}
+
+void FBSNetBagSlotItem::PostReplicatedChange(const FBSNetBagSlotList& InArraySerializer)
+{
+	if (UBSNetBagComponent* Comp = InArraySerializer.Owner.Get())
+	{
+		Comp->NotifyBagSlotsChanged();
+	}
+}
+
+bool FBSNetBagSlotList::SetFromArray(const TArray<FBSBagSlot>& List)
+{
+	bool bChanged = false;
+	bool bRemoved = false;
+	const int32 Limit = FMath::Min(List.Num(), static_cast<int32>(StateListMost));
+
+	for (int32 Index = Items.Num() - 1; Index >= 0; --Index)
+	{
+		const int32 Slot = static_cast<int32>(Items[Index].Slot);
+		const bool bValid = Slot < Limit && !List[Slot].ItemId.IsNone() && List[Slot].Count > 0;
+		if (!bValid)
+		{
+			Items.RemoveAtSwap(Index);
+			bChanged = true;
+			bRemoved = true;
+		}
+		else if (Items[Index].ItemId != List[Slot].ItemId || Items[Index].Count != List[Slot].Count)
+		{
+			Items[Index].ItemId = List[Slot].ItemId;
+			Items[Index].Count = List[Slot].Count;
+			MarkItemDirty(Items[Index]);
+			bChanged = true;
+		}
+	}
+
+	for (int32 Slot = 0; Slot < Limit; ++Slot)
+	{
+		if (List[Slot].ItemId.IsNone() || List[Slot].Count <= 0)
+		{
+			continue;
+		}
+		const bool bExists = Items.ContainsByPredicate([Slot](const FBSNetBagSlotItem& Entry)
+		{
+			return static_cast<int32>(Entry.Slot) == Slot;
+		});
+		if (!bExists)
+		{
+			FBSNetBagSlotItem& Added = Items.AddDefaulted_GetRef();
+			Added.Slot = static_cast<uint16>(Slot);
+			Added.ItemId = List[Slot].ItemId;
+			Added.Count = List[Slot].Count;
+			MarkItemDirty(Added);
+			bChanged = true;
+		}
+	}
+
+	if (bRemoved)
+	{
+		MarkArrayDirty();
+	}
+	return bChanged;
+}
+
+void FBSNetBagSlotList::ToArray(int32 TotalSlots, TArray<FBSBagSlot>& Out) const
+{
+	const int32 Clamped = FMath::Clamp(TotalSlots, 0, static_cast<int32>(StateListMost));
+	Out.Reset();
+	Out.SetNum(Clamped);
+	for (const FBSNetBagSlotItem& Entry : Items)
+	{
+		const int32 Slot = static_cast<int32>(Entry.Slot);
+		if (Out.IsValidIndex(Slot))
+		{
+			Out[Slot].ItemId = Entry.ItemId;
+			Out[Slot].Count = Entry.Count;
+		}
+	}
+}
+
 UBSNetBagComponent::UBSNetBagComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.bStartWithTickEnabled = true;
 	SetIsReplicatedByDefault(true);
+	BagSlots.Owner = this;
 	Shown.Owner = this;
 }
 
@@ -255,6 +346,7 @@ void UBSNetBagComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(UBSNetBagComponent, Bag, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UBSNetBagComponent, BagSlots, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UBSNetBagComponent, Shown, COND_SkipOwner);
 }
 
@@ -266,6 +358,7 @@ UBSNetBagComponent* UBSNetBagComponent::Of(const AActor* Hero)
 void UBSNetBagComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	BagSlots.Owner = this;
 	Shown.Owner = this;
 	if (FBSNet::IsSinglePlayer(GetWorld()))
 	{
@@ -391,13 +484,20 @@ bool FBSNetBagState::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSucc
 	Ar << Version;
 	Ar << Done;
 	Ar << Money;
-	bOutSuccess = SerializeSparseSlots(Ar, Slots, TEXT("slots")) && SerializeSlots(Ar, Waiting, TEXT("waiting list"));
-	uint32 Num = 0;
-	bOutSuccess = bOutSuccess && ListLength(Ar, Worn, Num, TEXT("worn list"));
-	for (uint32 Index = 0; bOutSuccess && Index < Num; ++Index)
+	uint32 PackedSlots = static_cast<uint32>(FMath::Clamp(SlotCount, 0, static_cast<int32>(StateListMost)));
+	Ar.SerializeIntPacked(PackedSlots);
+	if (Ar.IsLoading())
 	{
-		Ar << Worn[Index];
+		if (PackedSlots > StateListMost)
+		{
+			Ar.SetError();
+			bOutSuccess = false;
+			return true;
+		}
+		SlotCount = static_cast<int32>(PackedSlots);
 	}
+	bOutSuccess = SerializeSlots(Ar, Waiting, TEXT("waiting list")) && SerializeSparseNames(Ar, Worn, TEXT("worn list"));
+	uint32 Num = 0;
 	bOutSuccess = bOutSuccess && ListLength(Ar, Cooldowns, Num, TEXT("waits"));
 	for (uint32 Index = 0; bOutSuccess && Index < Num; ++Index)
 	{
@@ -454,7 +554,9 @@ void UBSNetBagComponent::ReadBag()
 		return;
 	}
 	bDirty = false;
-	Bag.Slots = Inventory->ReadSlots();
+	const TArray<FBSBagSlot>& ReadSlots = Inventory->ReadSlots();
+	Bag.SlotCount = ReadSlots.Num();
+	BagSlots.SetFromArray(ReadSlots);
 	Inventory->GetWaiting(Bag.Waiting);
 	Bag.Money = Inventory->GetMoney();
 	Bag.Worn.SetNum(static_cast<int32>(EBSEquipSlot::Count));
@@ -721,6 +823,24 @@ void UBSNetBagComponent::OnRep_Bag()
 	ShowBag();
 }
 
+void UBSNetBagComponent::OnRep_BagSlots()
+{
+	if (Bag.Version > 0)
+	{
+		ShowBag();
+	}
+	else
+	{
+		bBagDue = true;
+	}
+}
+
+void UBSNetBagComponent::NotifyBagSlotsChanged()
+{
+	// Defer to OnRep_BagSlots / next Tick so PreReplicatedRemove does not read the array before removal completes.
+	bBagDue = true;
+}
+
 void UBSNetBagComponent::ShowBag()
 {
 	UBSInventoryComponent* Inventory = GetInventory();
@@ -742,7 +862,9 @@ void UBSNetBagComponent::ShowBag()
 			Waits.Add(Each.Key, FVector2D(Left, Each.Total));
 		}
 	}
-	Inventory->ShowServerBag(Bag.Slots, Bag.Waiting, Bag.Money, Bag.Worn, Waits);
+	TArray<FBSBagSlot> ReconstructedSlots;
+	BagSlots.ToArray(Bag.SlotCount, ReconstructedSlots);
+	Inventory->ShowServerBag(ReconstructedSlots, Bag.Waiting, Bag.Money, Bag.Worn, Waits);
 	ShownVersion = Bag.Version;
 	GiveWords();
 }
@@ -1174,11 +1296,13 @@ FString UBSNetBagComponent::DescribeState() const
 			Skills.Sort();
 			TaughtWord = TEXT("leaked:") + (Skills.Num() > 0 ? FString::Join(Skills, TEXT("+")) : FString(TEXT("none")));
 		}
-		if (Bag.Version == 0 && Bag.Slots.Num() == 0 && Bag.Money == 0 && Bag.Done == 0)
+		if (Bag.Version == 0 && Bag.SlotCount == 0 && BagSlots.Items.Num() == 0 && Bag.Money == 0 && Bag.Done == 0)
 		{
 			return Out + FString::Printf(TEXT(" silver=na slots=na bag=na waiting=na worn=na bagdone=na taught=%s"), *TaughtWord);
 		}
-		return Out + FString::Printf(TEXT(" silver=%d slots=%d bag=%s waiting=%s worn=leaked bagdone=%d taught=%s"), Bag.Money, Bag.Slots.Num(), *SlotsWord(Bag.Slots, true),
+		TArray<FBSBagSlot> LeakedSlots;
+		BagSlots.ToArray(Bag.SlotCount, LeakedSlots);
+		return Out + FString::Printf(TEXT(" silver=%d slots=%d bag=%s waiting=%s worn=leaked bagdone=%d taught=%s"), Bag.Money, Bag.SlotCount, *SlotsWord(LeakedSlots, true),
 			*SlotsWord(Bag.Waiting, false), Bag.Done, *TaughtWord);
 	}
 	if (!Inventory)

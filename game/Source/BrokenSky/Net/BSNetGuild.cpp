@@ -15,20 +15,20 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 
-namespace
+namespace BSNetGuildInternal
 {
-	const FName KindFound(TEXT("guild.found"));
-	const FName KindInvite(TEXT("guild.invite"));
-	const FName KindAccept(TEXT("guild.accept"));
-	const FName KindDecline(TEXT("guild.decline"));
-	const FName KindLeave(TEXT("guild.leave"));
-	const FName KindKick(TEXT("guild.kick"));
-	const FName KindRank(TEXT("guild.rank"));
+	const FName KindGuildFound(TEXT("guild.found"));
+	const FName KindGuildInvite(TEXT("guild.invite"));
+	const FName KindGuildAccept(TEXT("guild.accept"));
+	const FName KindGuildDecline(TEXT("guild.decline"));
+	const FName KindGuildLeave(TEXT("guild.leave"));
+	const FName KindGuildKick(TEXT("guild.kick"));
+	const FName KindGuildRank(TEXT("guild.rank"));
 
-	const FName NoticeInvited(TEXT("guild.invited"));
-	const FName NoticeRoster(TEXT("guild.roster"));
-	const FName NoticeLeft(TEXT("guild.left"));
-	const FName NoticeRefused(TEXT("guild.refused"));
+	const FName NoticeGuildInvited(TEXT("guild.invited"));
+	const FName NoticeGuildRoster(TEXT("guild.roster"));
+	const FName NoticeGuildLeft(TEXT("guild.left"));
+	const FName NoticeGuildRefused(TEXT("guild.refused"));
 
 	const FName RankLeader(TEXT("leader"));
 	const FName RankOfficer(TEXT("officer"));
@@ -220,48 +220,48 @@ void UBSGuildSubsystem::RegisterOnce()
 	}
 	bRegistered = true;
 
-	FBSNetRequests::Handle(KindFound, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildFound, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleFound(From, Hero, Args); }
 	});
-	FBSNetRequests::Handle(KindInvite, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildInvite, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleInvite(From, Hero, Args); }
 	});
-	FBSNetRequests::Handle(KindAccept, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildAccept, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleAccept(From, Hero); }
 	});
-	FBSNetRequests::Handle(KindDecline, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildDecline, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleDecline(From, Hero); }
 	});
-	FBSNetRequests::Handle(KindLeave, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildLeave, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleLeave(From, Hero); }
 	});
-	FBSNetRequests::Handle(KindKick, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildKick, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleKick(From, Hero, Args); }
 	});
-	FBSNetRequests::Handle(KindRank, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildRank, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleRank(From, Hero, Args); }
 	});
 
-	FBSNetRequests::HandleNotice(NoticeInvited, [](UWorld* World, const FBSNetArgs& Args)
+	FBSNetRequests::HandleNotice(BSNetGuildInternal::NoticeGuildInvited, [](UWorld* World, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(World)) { Sub->OnClientInvited(Args); }
 	});
-	FBSNetRequests::HandleNotice(NoticeRoster, [](UWorld* World, const FBSNetArgs& Args)
+	FBSNetRequests::HandleNotice(BSNetGuildInternal::NoticeGuildRoster, [](UWorld* World, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(World)) { Sub->OnClientRoster(Args); }
 	});
-	FBSNetRequests::HandleNotice(NoticeLeft, [](UWorld* World, const FBSNetArgs& Args)
+	FBSNetRequests::HandleNotice(BSNetGuildInternal::NoticeGuildLeft, [](UWorld* World, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(World)) { Sub->OnClientLeft(Args); }
 	});
-	FBSNetRequests::HandleNotice(NoticeRefused, [](UWorld* World, const FBSNetArgs& Args)
+	FBSNetRequests::HandleNotice(BSNetGuildInternal::NoticeGuildRefused, [](UWorld* World, const FBSNetArgs& Args)
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(World)) { Sub->OnClientRefused(Args); }
 	});
@@ -413,7 +413,7 @@ void UBSGuildSubsystem::NotifyRefused(APlayerController* PC, const TCHAR* Code) 
 {
 	if (PC)
 	{
-		FBSNetRequests::Notify(PC, NoticeRefused, FBSNetArgs().SetText(Code));
+		FBSNetRequests::Notify(PC, BSNetGuildInternal::NoticeGuildRefused, FBSNetArgs().SetText(Code));
 	}
 }
 
@@ -439,7 +439,7 @@ void UBSGuildSubsystem::BroadcastRoster(const FGuildRecord& Guild) const
 			Args.AddInt(Guild.Id)
 				.AddInt(Guild.Members.Num())
 				.SetText(FString::Printf(TEXT("%s\t%s\t%s"), *Guild.Name, *M.Rank, *Rows));
-			FBSNetRequests::Notify(PC, NoticeRoster, Args);
+			FBSNetRequests::Notify(PC, BSNetGuildInternal::NoticeGuildRoster, Args);
 		}
 	}
 }
@@ -530,7 +530,7 @@ void UBSGuildSubsystem::HandleInvite(APlayerController* From, APawn* Hero, const
 
 	FBSNetArgs Notice;
 	Notice.AddInt(Guild->Id).SetText(FString::Printf(TEXT("%s\t%s"), *InviterName, *Guild->Name));
-	FBSNetRequests::Notify(Target, NoticeInvited, Notice);
+	FBSNetRequests::Notify(Target, BSNetGuildInternal::NoticeGuildInvited, Notice);
 	UE_LOG(LogBrokenSky, Display, TEXT("BSGuild: %s invited %s to <%s>"), *InviterName, *TargetName, *Guild->Name);
 }
 
@@ -590,7 +590,7 @@ void UBSGuildSubsystem::HandleDecline(APlayerController* From, APawn* Hero)
 	{
 		NotifyRefused(Inviter, TEXT("declined"));
 	}
-	FBSNetRequests::Notify(From, NoticeLeft, FBSNetArgs().SetText(TEXT("declined")));
+	FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().SetText(TEXT("declined")));
 }
 
 void UBSGuildSubsystem::HandleLeave(APlayerController* From, APawn* Hero)
@@ -616,7 +616,7 @@ void UBSGuildSubsystem::HandleLeave(APlayerController* From, APawn* Hero)
 		Guild->Members.RemoveAt(MemberIdx);
 	}
 	ApplyGuildToHero(From, FString(), TEXT("guild left"));
-	FBSNetRequests::Notify(From, NoticeLeft, FBSNetArgs().SetText(TEXT("left")));
+	FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().SetText(TEXT("left")));
 
 	if (Guild->Members.IsEmpty())
 	{
@@ -630,7 +630,7 @@ void UBSGuildSubsystem::HandleLeave(APlayerController* From, APawn* Hero)
 		int32 BestIdx = 0;
 		for (int32 I = 1; I < Guild->Members.Num(); ++I)
 		{
-			if (RankOrder(Guild->Members[I].Rank) < RankOrder(Guild->Members[BestIdx].Rank))
+			if (BSNetGuildInternal::RankOrder(Guild->Members[I].Rank) < BSNetGuildInternal::RankOrder(Guild->Members[BestIdx].Rank))
 			{
 				BestIdx = I;
 			}
@@ -679,7 +679,7 @@ void UBSGuildSubsystem::HandleKick(APlayerController* From, APawn* Hero, const F
 	if (APlayerController* TargetPC = Target.Controller.Get())
 	{
 		ApplyGuildToHero(TargetPC, FString(), TEXT("guild kicked"));
-		FBSNetRequests::Notify(TargetPC, NoticeLeft, FBSNetArgs().SetText(TEXT("kicked")));
+		FBSNetRequests::Notify(TargetPC, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().SetText(TEXT("kicked")));
 	}
 	BroadcastRoster(*Guild);
 }
@@ -704,7 +704,7 @@ void UBSGuildSubsystem::HandleRank(APlayerController* From, APawn* Hero, const F
 		return;
 	}
 	const FName NewRank = Args.Name(0);
-	if (NewRank != RankLeader && NewRank != RankOfficer && NewRank != RankMember)
+	if (NewRank != BSNetGuildInternal::RankLeader && NewRank != BSNetGuildInternal::RankOfficer && NewRank != BSNetGuildInternal::RankMember)
 	{
 		NotifyRefused(From, TEXT("bad_rank"));
 		return;
@@ -715,7 +715,7 @@ void UBSGuildSubsystem::HandleRank(APlayerController* From, APawn* Hero, const F
 		NotifyRefused(From, TEXT("not_found"));
 		return;
 	}
-	if (NewRank == RankLeader)
+	if (NewRank == BSNetGuildInternal::RankLeader)
 	{
 		Actor->Rank = TEXT("officer");
 		Target->Rank = TEXT("leader");
@@ -731,37 +731,37 @@ void UBSGuildSubsystem::HandleRank(APlayerController* From, APawn* Hero, const F
 
 void UBSGuildSubsystem::SendFound(const FString& GuildName)
 {
-	FBSNetRequests::Send(GetWorld(), KindFound, FBSNetArgs().SetText(GuildName));
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildFound, FBSNetArgs().SetText(GuildName));
 }
 
 void UBSGuildSubsystem::SendInvite(const FString& TargetName)
 {
-	FBSNetRequests::Send(GetWorld(), KindInvite, FBSNetArgs().SetText(TargetName));
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildInvite, FBSNetArgs().SetText(TargetName));
 }
 
 void UBSGuildSubsystem::SendAccept()
 {
-	FBSNetRequests::Send(GetWorld(), KindAccept, FBSNetArgs());
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildAccept, FBSNetArgs());
 }
 
 void UBSGuildSubsystem::SendDecline()
 {
-	FBSNetRequests::Send(GetWorld(), KindDecline, FBSNetArgs());
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildDecline, FBSNetArgs());
 }
 
 void UBSGuildSubsystem::SendLeave()
 {
-	FBSNetRequests::Send(GetWorld(), KindLeave, FBSNetArgs());
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildLeave, FBSNetArgs());
 }
 
 void UBSGuildSubsystem::SendKick(const FString& TargetName)
 {
-	FBSNetRequests::Send(GetWorld(), KindKick, FBSNetArgs().SetText(TargetName));
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildKick, FBSNetArgs().SetText(TargetName));
 }
 
 void UBSGuildSubsystem::SendRank(const FString& TargetName, FName Rank)
 {
-	FBSNetRequests::Send(GetWorld(), KindRank, FBSNetArgs().AddName(Rank).SetText(TargetName));
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildRank, FBSNetArgs().AddName(Rank).SetText(TargetName));
 }
 
 bool UBSGuildSubsystem::CanInviteFromClient() const

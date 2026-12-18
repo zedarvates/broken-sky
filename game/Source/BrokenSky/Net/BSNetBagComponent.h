@@ -54,6 +54,53 @@ struct TStructOpsTypeTraits<FBSNetShownGearList> : public TStructOpsTypeTraitsBa
 	enum { WithNetDeltaSerializer = true };
 };
 
+/** One occupied bag slot replicated to the hero's own client via FFastArraySerializer delta compression (Mission M8). */
+USTRUCT()
+struct FBSNetBagSlotItem : public FFastArraySerializerItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	uint16 Slot = 0;
+
+	UPROPERTY()
+	FName ItemId;
+
+	UPROPERTY()
+	int32 Count = 0;
+
+	void PreReplicatedRemove(const struct FBSNetBagSlotList& InArraySerializer);
+	void PostReplicatedAdd(const struct FBSNetBagSlotList& InArraySerializer);
+	void PostReplicatedChange(const struct FBSNetBagSlotList& InArraySerializer);
+};
+
+/** Delta-replicated bag contents sent only to the owning client (COND_OwnerOnly, Mission M8). */
+USTRUCT()
+struct FBSNetBagSlotList : public FFastArraySerializer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FBSNetBagSlotItem> Items;
+
+	UPROPERTY(NotReplicated)
+	TWeakObjectPtr<UBSNetBagComponent> Owner;
+
+	bool SetFromArray(const TArray<FBSBagSlot>& List);
+	void ToArray(int32 TotalSlots, TArray<FBSBagSlot>& Out) const;
+
+	bool NetDeltaSerialize(FNetDeltaSerializeInfo& DeltaParms)
+	{
+		return FFastArraySerializer::FastArrayDeltaSerialize<FBSNetBagSlotItem, FBSNetBagSlotList>(Items, DeltaParms, *this);
+	}
+};
+
+template<>
+struct TStructOpsTypeTraits<FBSNetBagSlotList> : public TStructOpsTypeTraitsBase2<FBSNetBagSlotList>
+{
+	enum { WithNetDeltaSerializer = true };
+};
+
 /** One wait of an item's use (by its group or its own id): the seconds left when the server read the bag, and its
  *  whole length. (Seconds left, not the server's clock: a client that has just joined does not know that clock yet.) */
 USTRUCT()
@@ -78,9 +125,9 @@ struct FBSNetBagState
 {
 	GENERATED_BODY()
 
-	/** Every slot in order (an empty one has no id); the bag's size is their number. */
+	/** Total bag capacity (the occupied slots travel separately via FFastArraySerializer in BagSlots). */
 	UPROPERTY()
-	TArray<FBSBagSlot> Slots;
+	int32 SlotCount = 0;
 
 	/** What waits for room, oldest first. */
 	UPROPERTY()
@@ -271,6 +318,13 @@ private:
 	void OnRep_Bag();
 
 	UFUNCTION()
+	void OnRep_BagSlots();
+
+	/** Called by FBSNetBagSlotList FastArray callbacks whenever any occupied bag slot changes. */
+	void NotifyBagSlotsChanged();
+	friend struct FBSNetBagSlotItem;
+
+	UFUNCTION()
 	void OnRep_Shown();
 
 	/** Called by FBSNetShownGearList FastArray callbacks whenever any visible slot is added, changed, or removed. */
@@ -335,6 +389,10 @@ private:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Bag)
 	FBSNetBagState Bag;
+
+	/** Occupied bag slots delta-replicated to the owning client only (COND_OwnerOnly, Mission M8). */
+	UPROPERTY(ReplicatedUsing = OnRep_BagSlots)
+	FBSNetBagSlotList BagSlots;
 
 	/** What everyone else sees him wear (UBSInventoryComponent::GetShownList), delta-replicated per slot. */
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
