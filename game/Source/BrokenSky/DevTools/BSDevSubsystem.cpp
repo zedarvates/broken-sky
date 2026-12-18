@@ -55,9 +55,63 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "HAL/PlatformMisc.h"
 
 namespace
 {
+	struct FBSAddonDef { FString Id; FString Name; FString Category; FString Env; FString Note; };
+	static TArray<FBSAddonDef> BSAddonDefs()
+	{
+		return {
+			{TEXT("caldeira"), TEXT("Caldeira Dungeon"), TEXT("Dungeon / Host"), TEXT("BS_CALDEIRA_ADDON"), TEXT("Host addon for dungeon test runs.")},
+			{TEXT("p2p_trade"), TEXT("P2P Trade"), TEXT("Gameplay"), TEXT("BS_P2P_TRADE_ADDON"), TEXT("Player-to-player trade addon.")},
+			{TEXT("uo_respawn"), TEXT("UO Respawn Override"), TEXT("Gameplay"), TEXT("BS_UO_RESPAWN_OVERRIDE"), TEXT("Ultimate Odyssey respawn rules override.")},
+			{TEXT("llm_bots"), TEXT("LLM Bots"), TEXT("AI / Debug"), TEXT("BS_LLM_BOTS_ADDON"), TEXT("LLM-driven bot addon.")},
+		};
+	}
+	static FString BSAddonsConfigPath() { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/bs_addons.json")); }
+	static TSharedPtr<FJsonObject> LoadAddonsConfig()
+	{
+		FString Text; TSharedPtr<FJsonObject> Root;
+		if (FFileHelper::LoadFileToString(Text, *BSAddonsConfigPath()))
+		{
+			const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text);
+			FJsonSerializer::Deserialize(R, Root);
+		}
+		if (!Root.IsValid()) Root = MakeShared<FJsonObject>();
+		return Root;
+	}
+	static void SaveAddonsConfig(const TSharedPtr<FJsonObject>& Root)
+	{
+		FString Out; const TSharedRef<TJsonWriter<>> W = TJsonWriterFactory<>::Create(&Out);
+		FJsonSerializer::Serialize(Root.ToSharedRef(), W);
+		FFileHelper::SaveStringToFile(Out, *BSAddonsConfigPath());
+	}
+	static bool BSAddonEnabled(const FBSAddonDef& D, FString* OutSource = nullptr)
+	{
+		const FString Env = FPlatformMisc::GetEnvironmentVariable(*D.Env);
+		if (!Env.IsEmpty())
+		{
+			const bool bOn = Env == TEXT("1") || Env.Equals(TEXT("true"), ESearchCase::IgnoreCase) || Env.Equals(TEXT("on"), ESearchCase::IgnoreCase);
+			if (OutSource) *OutSource = FString::Printf(TEXT("env %s=%s"), *D.Env, *Env);
+			return bOn;
+		}
+		const TSharedPtr<FJsonObject> Root = LoadAddonsConfig();
+		bool bOn = false;
+		if (Root->TryGetBoolField(D.Id, bOn)) { if (OutSource) *OutSource = TEXT("local config"); return bOn; }
+		if (OutSource) *OutSource = TEXT("default off");
+		return false;
+	}
+	static FString BSAddonStatusLine()
+	{
+		FString Out;
+		for (const FBSAddonDef& D : BSAddonDefs())
+		{
+			FString Src; const bool bOn = BSAddonEnabled(D, &Src);
+			Out += FString::Printf(TEXT("%s [%s] %s (%s)\n"), bOn ? TEXT("ON ") : TEXT("OFF"), *D.Category, *D.Name, *Src);
+		}
+		return Out;
+	}
 	/** A hero of the panel as a hero's body: GetHero and the holds only ever keep a hero's character. */
 	IBSHeroPawn* DevBody(const ACharacter* Hero)
 	{
@@ -1458,9 +1512,23 @@ bool UBSDevSubsystem::Run(const FString& Line)
 			Say(TEXT("Plugin inspection is not available here."), true);
 			return false;
 		}
-		if (Sub == TEXT("status"))
+		if (Sub == TEXT("status") || Sub == TEXT("list") || Sub == TEXT("refresh"))
 		{
-			Say(TEXT("Add-ons: see F10 plugin inspection. Config: game/Content/BrokenSky/Data/servers.json (realms/servers) and env vars BS_CALDEIRA_ADDON / BS_P2P_TRADE_ADDON / BS_UO_RESPAWN_OVERRIDE / BS_LLM_BOTS_ADDON."));
+			Say(FString(TEXT("Add-ons (local config: ")) + BSAddonsConfigPath() + TEXT(")\n") + BSAddonStatusLine() + TEXT("F10 = plugin inspection. Env vars override local config. Some add-ons apply only at server start."));
+			return true;
+		}
+		if (Sub == TEXT("enable") || Sub == TEXT("disable"))
+		{
+			const FString Id = Arg(2).ToLower();
+			const FBSAddonDef* Def = nullptr;
+			for (const FBSAddonDef& D : BSAddonDefs()) { if (D.Id == Id) { Def = &D; break; } }
+			if (!Def) { Say(TEXT("BSDev addons enable/disable wants: caldeira | p2p_trade | uo_respawn | llm_bots"), true); return false; }
+			const FString Env = FPlatformMisc::GetEnvironmentVariable(*Def->Env);
+			if (!Env.IsEmpty()) { Say(FString::Printf(TEXT("%s is controlled by env %s=%s (env overrides local config)."), *Def->Name, *Def->Env, *Env), true); return false; }
+			TSharedPtr<FJsonObject> Root = LoadAddonsConfig();
+			Root->SetBoolField(Def->Id, Sub == TEXT("enable"));
+			SaveAddonsConfig(Root);
+			Say(FString::Printf(TEXT("%s: %s (local config). Restart server if the addon is server-start only."), *Def->Name, Sub == TEXT("enable") ? TEXT("enabled") : TEXT("disabled")));
 			return true;
 		}
 		if (Sub == TEXT("servers"))
@@ -1468,7 +1536,7 @@ bool UBSDevSubsystem::Run(const FString& Line)
 			Say(TEXT("Server config: game/Content/BrokenSky/Data/servers.json (edit host + game_port + login_port + query_port)."));
 			return true;
 		}
-		Say(TEXT("BSDev addons wants: inspect, status, servers"), true);
+		Say(TEXT("BSDev addons wants: inspect, status, list, enable <id>, disable <id>, servers"), true);
 		return false;
 	}
 	if (Verb == TEXT("tour"))
@@ -3106,16 +3174,34 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	}
 	case 8:
 	{
-		Grid(TEXT("Add-ons / plugins"), TEXT("Active add-ons are read from server env (Caldeira, P2P trade, UO respawn, LLM bots). F10 opens plugin inspection. Edit Data/servers.json for realm/server addresses."), {
-			Button(TEXT("Open plugin inspection"), TEXT("BSDev addons inspect")),
-			Button(TEXT("Refresh addon status"), TEXT("BSDev addons status")),
-		}, 2);
-		Grid(TEXT("Caldeira dungeon"), TEXT("Host addon (BS_CALDEIRA_ADDON). Use for dungeon test runs."), {
+		Grid(TEXT("Add-ons manager"), TEXT("WoW-style addon control. Status is read from env or local config. Env vars override local toggles. Some server add-ons apply only after server restart."), {
+			Button(TEXT("Refresh"), TEXT("BSDev addons refresh")),
+			Button(TEXT("Inspect (F10)"), TEXT("BSDev addons inspect")),
+			Button(TEXT("Server config"), TEXT("BSDev addons servers")),
+		}, 3);
+
+		// Per-addon rows (mod-manager style): status + enable/disable + inspect.
+		for (const FBSAddonDef& D : BSAddonDefs())
+		{
+			FString Src; const bool bOn = BSAddonEnabled(D, &Src);
+			FBSDevSection S;
+			S.Title = D.Name;
+			S.Note = FString::Printf(TEXT("%s  |  %s  |  %s  |  %s"), bOn ? TEXT("ENABLED") : TEXT("DISABLED"), *D.Category, *D.Env, *Src);
+			S.Columns = 3;
+			FBSDevRow R;
+			R.Label = D.Name;
+			R.Note = D.Note + (bOn ? TEXT(" (on)") : TEXT(" (off)"));
+			R.bTall = true;
+			R.Buttons.Add(Button(TEXT("Enable"), FString::Printf(TEXT("BSDev addons enable %s"), *D.Id), bOn));
+			R.Buttons.Add(Button(TEXT("Disable"), FString::Printf(TEXT("BSDev addons disable %s"), *D.Id), !bOn));
+			R.Buttons.Add(Button(TEXT("Inspect"), TEXT("BSDev addons inspect")));
+			S.Rows.Add(R);
+			Out.Add(MoveTemp(S));
+		}
+
+		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json. Login also has a Server/Realm picker."), {
+			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
 			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev record visit dungeon_test")),
-			Button(TEXT("Plugin inspection (F10)"), TEXT("BSDev addons inspect")),
-		}, 2);
-		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json."), {
-			Button(TEXT("Show server config path"), TEXT("BSDev addons servers")),
 		}, 2);
 		break;
 	}
