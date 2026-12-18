@@ -43,10 +43,14 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	/** Sets every part of the sky from the values below (the editor and play call it; it never runs again by itself). */
 	UFUNCTION(CallInEditor, Category = "Sky")
 	void Apply();
+
+	/** Applies a server-synchronized day/night hour and weather preset, or restores the fixed authored sky when false (Mission M9). */
+	void SetCycleState(bool bActive, float InTimeOfDay, uint8 InWeather);
 
 	/** The sun's height above the horizon and the way its light travels (yaw), in degrees, from the time of day. */
 	void SunAt(float& OutElevation, float& OutTravelYaw) const;
@@ -290,4 +294,17 @@ private:
 	/** The cloud shadows' light function, with the sun's way and the clouds' floor set from this actor. */
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> CloudShadows;
+
+	/** Authored defaults captured at BeginPlay so disabling the day/night cycle restores the exact fixed sky. */
+	bool bAuthoredSaved = false;
+	bool bCycleActive = false;
+	float CycleTickAccum = 0.f;
+	float AuthoredTimeOfDay = 14.5f;
+	float AuthoredSunLux = 5.0f;
+	float AuthoredSunTemperature = 6500.f;
+	float AuthoredSkyLightIntensity = 1.1f;
+	float AuthoredFogDensity = 0.04f;
+	float AuthoredFogStartCm = 20000.f;
+	float AuthoredCloudShadowStrength = 0.8f;
+	float AuthoredCloudShadowSpeed = 3.f;
 };

@@ -1,0 +1,18 @@
+# Online synchronized day/night cycle and weather test (Mission M9): Client B (Vaenor) observes synchronized transitions from the server.
+# Run: pwsh -File game/Tools/Online/run_online.ps1 -Test online_daynight -Headless -NoCrowd
+2.00 EnableCheats
+20.00 BSNetPlace -136120 53543 ground 222
+21.00 BSDayNightExpect enabled 0
+21.20 BSDayNightExpect weather clear
+21.40 BSDayNightExpect sun_above 20
+28.00 BSDayNightExpect enabled 1
+28.20 BSDayNightExpect weather mist
+28.40 BSDayNightExpect sun_below 10
+35.00 BSDayNightExpect enabled 1
+35.20 BSDayNightExpect hour 22.0 0.1
+35.40 BSDayNightExpect weather storm
+35.60 BSDayNightExpect sun_below 0
+42.00 BSDayNightExpect enabled 0
+42.20 BSDayNightExpect weather clear
+42.40 BSDayNightExpect sun_above 20
+45.00 quit

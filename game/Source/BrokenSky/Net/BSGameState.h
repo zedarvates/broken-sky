@@ -4,6 +4,39 @@
 #include "GameFramework/GameStateBase.h"
 #include "BSGameState.generated.h"
 
+/** Lightweight world weather presets synchronized from server to all clients (Mission M9). */
+UENUM()
+enum class EBSWeatherKind : uint8
+{
+	Clear = 0,
+	Overcast = 1,
+	Mist = 2,
+	Storm = 3,
+};
+
+/** Replicated world time-of-day and weather state (Mission M9). Disabled by default to preserve fixed-sun baselines. */
+USTRUCT()
+struct FBSNetWorldCycle
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	bool bEnabled = false;
+
+	UPROPERTY()
+	float AnchorTimeOfDay = 14.5f;
+
+	UPROPERTY()
+	double AnchorServerSeconds = 0.0;
+
+	/** Real seconds per 24h game day (0 = paused at AnchorTimeOfDay). */
+	UPROPERTY()
+	float DayLengthSeconds = 2400.f;
+
+	UPROPERTY()
+	uint8 Weather = 0;
+};
+
 /**
  * The world's state every player shares (online, stage 1): the realm's name. The players of a realm are the engine's
  * own list (PlayerArray); each one's hero is on his ABSPlayerState. In single player it is there and says nothing.
@@ -21,10 +54,23 @@ public:
 	FString RealmName;
 
 	virtual void PostInitializeComponents() override;
+	virtual void BeginPlay() override;
 
 	/** Zero keeps the original number of blocks and the original spacing. */
 	int32 TrackerQuestLimit() const { return TrackerLayout ? 1 + (TrackerLayout - 1) / GapCount : MAX_int32; }
 	float TrackerGap() const { return TrackerLayout ? static_cast<float>((TrackerLayout - 1) % GapCount) : 10.f; }
+
+	/** Server-authoritative day/night cycle and weather (Mission M9). */
+	bool IsWorldCycleEnabled() const { return WorldCycle.bEnabled; }
+	/** Current world time of day in [0, 24) hours, or -1 when the cycle is disabled (fixed authored sky). */
+	float GetWorldTimeOfDay() const;
+	EBSWeatherKind GetWorldWeather() const { return static_cast<EBSWeatherKind>(FMath::Min<uint8>(WorldCycle.Weather, static_cast<uint8>(EBSWeatherKind::Storm))); }
+	float GetWorldDayLengthSeconds() const { return WorldCycle.DayLengthSeconds; }
+	void SetWorldCycle(bool bInEnabled, float InHour, float InDayLengthSeconds);
+	void SetWorldWeather(EBSWeatherKind InWeather);
+	static const TCHAR* WeatherName(EBSWeatherKind InWeather);
+	static bool ParseWeather(const FString& Word, EBSWeatherKind& OutWeather);
+	static void RegisterWorldCycleOnce();
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -54,6 +100,14 @@ private:
 
 	UFUNCTION()
 	void OnRep_TrackerLayout();
+
+	UPROPERTY(ReplicatedUsing=OnRep_WorldCycle)
+	FBSNetWorldCycle WorldCycle;
+
+	UFUNCTION()
+	void OnRep_WorldCycle();
+
+	void ApplyWorldCycleToSky();
 
 	/** One word of the server's, the last of its frame: how far the server's time is ahead of this world's. */
 	void TakeClockWord(double Ahead);

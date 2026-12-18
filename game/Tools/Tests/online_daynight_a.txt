@@ -1,0 +1,24 @@
+# Online synchronized day/night cycle and weather test (Mission M9): Client A (Saelis) drives cycle transitions and verifies both clients agree.
+# Run: pwsh -File game/Tools/Online/run_online.ps1 -Test online_daynight -Headless -NoCrowd
+2.00 EnableCheats
+20.00 BSNetPlace -136340 53543 ground 42
+21.00 BSDayNightExpect enabled 0
+21.20 BSDayNightExpect weather clear
+21.40 BSDayNightExpect sun_above 20
+23.00 BSDayNight on 17.5 120
+23.50 BSWeather mist
+28.00 BSDayNightExpect enabled 1
+28.20 BSDayNightExpect weather mist
+28.40 BSDayNightExpect sun_below 10
+28.60 BSNetSee daynight_dusk who=Saelis
+31.00 BSDayNight on 22.0 0
+31.50 BSWeather storm
+35.00 BSDayNightExpect enabled 1
+35.20 BSDayNightExpect hour 22.0 0.1
+35.40 BSDayNightExpect weather storm
+35.60 BSDayNightExpect sun_below 0
+38.00 BSDayNight off
+42.00 BSDayNightExpect enabled 0
+42.20 BSDayNightExpect weather clear
+42.40 BSDayNightExpect sun_above 20
+45.00 quit

@@ -1,4 +1,5 @@
 #include "BSSky.h"
+#include "BSGameState.h"
 #include "BrokenSky.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -39,7 +40,8 @@ namespace
 
 ABSSky::ABSSky()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = false;
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -111,6 +113,18 @@ void ABSSky::OnConstruction(const FTransform& Transform)
 void ABSSky::BeginPlay()
 {
 	Super::BeginPlay();
+	if (!bAuthoredSaved)
+	{
+		AuthoredTimeOfDay = TimeOfDay;
+		AuthoredSunLux = SunLux;
+		AuthoredSunTemperature = SunTemperature;
+		AuthoredSkyLightIntensity = SkyLightIntensity;
+		AuthoredFogDensity = FogDensity;
+		AuthoredFogStartCm = FogStartCm;
+		AuthoredCloudShadowStrength = CloudShadowStrength;
+		AuthoredCloudShadowSpeed = CloudShadowSpeed;
+		bAuthoredSaved = true;
+	}
 	Apply();
 	float Elevation = 0.f;
 	float TravelYaw = 0.f;
@@ -120,6 +134,136 @@ void ABSSky::BeginPlay()
 		TimeOfDay, Elevation, TravelYaw, SunLux, SunTemperature, CloudMaterial ? *CloudMaterial->GetName() : TEXT("none"),
 		CloudBottomKm, FogDensity, (Fog ? Fog->StartDistance : FogStartCm) / 100.f,
 		Fog ? Fog->VolumetricFogStartDistance / 100.f : 0.f, bZoneAir ? 1 : 0);
+
+	if (const ABSGameState* GS = GetWorld() ? GetWorld()->GetGameState<ABSGameState>() : nullptr; GS && GS->IsWorldCycleEnabled())
+	{
+		SetCycleState(true, GS->GetWorldTimeOfDay(), static_cast<uint8>(GS->GetWorldWeather()));
+	}
+}
+
+void ABSSky::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bCycleActive)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+	CycleTickAccum += DeltaSeconds;
+	if (CycleTickAccum < 0.25f)
+	{
+		return;
+	}
+	CycleTickAccum = 0.f;
+	const ABSGameState* GS = GetWorld() ? GetWorld()->GetGameState<ABSGameState>() : nullptr;
+	if (!GS || !GS->IsWorldCycleEnabled())
+	{
+		SetCycleState(false, AuthoredTimeOfDay, 0);
+		return;
+	}
+	SetCycleState(true, GS->GetWorldTimeOfDay(), static_cast<uint8>(GS->GetWorldWeather()));
+}
+
+void ABSSky::SetCycleState(bool bActive, float InTimeOfDay, uint8 InWeather)
+{
+	if (!bAuthoredSaved)
+	{
+		AuthoredTimeOfDay = TimeOfDay;
+		AuthoredSunLux = SunLux;
+		AuthoredSunTemperature = SunTemperature;
+		AuthoredSkyLightIntensity = SkyLightIntensity;
+		AuthoredFogDensity = FogDensity;
+		AuthoredFogStartCm = FogStartCm;
+		AuthoredCloudShadowStrength = CloudShadowStrength;
+		AuthoredCloudShadowSpeed = CloudShadowSpeed;
+		bAuthoredSaved = true;
+	}
+	if (!bActive)
+	{
+		const bool bWasActive = bCycleActive;
+		bCycleActive = false;
+		SetActorTickEnabled(false);
+		if (bWasActive)
+		{
+			TimeOfDay = AuthoredTimeOfDay;
+			SunLux = AuthoredSunLux;
+			SunTemperature = AuthoredSunTemperature;
+			SkyLightIntensity = AuthoredSkyLightIntensity;
+			FogDensity = AuthoredFogDensity;
+			FogStartCm = AuthoredFogStartCm;
+			CloudShadowStrength = AuthoredCloudShadowStrength;
+			CloudShadowSpeed = AuthoredCloudShadowSpeed;
+			Apply();
+		}
+		return;
+	}
+
+	bCycleActive = true;
+	if (!IsActorTickEnabled())
+	{
+		CycleTickAccum = 0.f;
+		SetActorTickEnabled(true);
+	}
+
+	float WrappedHour = FMath::Fmod(InTimeOfDay, 24.f);
+	if (WrappedHour < 0.f)
+	{
+		WrappedHour += 24.f;
+	}
+	TimeOfDay = WrappedHour;
+
+	float Elevation = 0.f;
+	float TravelYaw = 0.f;
+	SunAt(Elevation, TravelYaw);
+
+	const float DayAlpha = FMath::SmoothStep(0.f, 14.f, Elevation);
+	const float HorizonWarmth = FMath::SmoothStep(-4.f, 18.f, Elevation);
+
+	float WeatherSun = 1.f;
+	float WeatherSky = 1.f;
+	float WeatherFog = 1.f;
+	float WeatherFogStart = 1.f;
+	float WeatherCloudStr = 1.f;
+	float WeatherCloudSpd = 1.f;
+	switch (static_cast<EBSWeatherKind>(FMath::Min<uint8>(InWeather, static_cast<uint8>(EBSWeatherKind::Storm))))
+	{
+	case EBSWeatherKind::Overcast:
+		WeatherSun = 0.65f;
+		WeatherSky = 0.90f;
+		WeatherFog = 1.35f;
+		WeatherFogStart = 0.85f;
+		WeatherCloudStr = 1.25f;
+		WeatherCloudSpd = 1.40f;
+		break;
+	case EBSWeatherKind::Mist:
+		WeatherSun = 0.72f;
+		WeatherSky = 0.92f;
+		WeatherFog = 2.40f;
+		WeatherFogStart = 0.35f;
+		WeatherCloudStr = 1.05f;
+		WeatherCloudSpd = 0.80f;
+		break;
+	case EBSWeatherKind::Storm:
+		WeatherSun = 0.38f;
+		WeatherSky = 0.65f;
+		WeatherFog = 2.00f;
+		WeatherFogStart = 0.55f;
+		WeatherCloudStr = 1.40f;
+		WeatherCloudSpd = 2.50f;
+		break;
+	default:
+		break;
+	}
+
+	SunLux = FMath::Lerp(0.05f, AuthoredSunLux, DayAlpha) * WeatherSun;
+	SunTemperature = FMath::Lerp(3800.f, AuthoredSunTemperature, HorizonWarmth);
+	SkyLightIntensity = FMath::Lerp(AuthoredSkyLightIntensity * 0.30f, AuthoredSkyLightIntensity, DayAlpha) * WeatherSky;
+	FogDensity = AuthoredFogDensity * WeatherFog;
+	FogStartCm = AuthoredFogStartCm * WeatherFogStart;
+	CloudShadowStrength = FMath::Clamp(AuthoredCloudShadowStrength * WeatherCloudStr, 0.f, 1.f);
+	CloudShadowSpeed = AuthoredCloudShadowSpeed * WeatherCloudSpd;
+
+	Apply();
 }
 
 void ABSSky::SunAt(float& OutElevation, float& OutTravelYaw) const
