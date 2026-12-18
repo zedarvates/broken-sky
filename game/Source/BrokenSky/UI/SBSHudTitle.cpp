@@ -297,11 +297,13 @@ namespace
 		FAccountPanel(const FBSAccountTitle& A, FBSUIStyle& Style, const UBSUISettings* Settings, const FVector2f& Screen)
 		{
 			const bool bRealms = A.Page == EBSAccountPage::Realms;
+			const bool bServers = A.Page == EBSAccountPage::Servers;
 			const bool bLogin = A.Page == EBSAccountPage::Login;
-			Fields = bRealms || A.Page == EBSAccountPage::Retry ? 0 : A.TwoFields() ? 2 : 1;
+			Fields = (bRealms || A.Page == EBSAccountPage::Retry) ? 0 : (bServers ? 2 : (A.TwoFields() ? 2 : 1));
 			Pitch = 35.f;
-			const float Content = bRealms ? Pitch * FMath::Min(10, A.Realms.Num()) + 64.f : Fields * 76.f + 56.f;
-			const float Height = Content + (bLogin ? 246.f : bRealms ? 102.f : 154.f);
+			const float List = (bRealms ? Pitch * FMath::Min(10, A.Realms.Num()) : bServers ? Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) : 0.f);
+			const float Content = bRealms ? List + 64.f : bServers ? List + 76.f * 2.f + 56.f : Fields * 76.f + 56.f;
+			const float Height = Content + (bLogin ? 246.f : (bRealms || bServers) ? 154.f : 154.f);
 			const FBox2f Base = LoginPanelRect(Style, Settings, Screen);
 			// The login has one more button below the frame. Keep it above the title's footer.
 			const float Footer = GroupRect(Style, TEXT("title.version"), Screen).Min.Y;
@@ -312,7 +314,7 @@ namespace
 			Notice = FBox2f(FVector2f(L - 14.f, Y), FVector2f(R + 14.f, Y + 44.f));
 			Y += 46.f;
 			Submit = FBox2f(FVector2f(L, Y), FVector2f(R, Y + 48.f));
-			Y += bRealms ? 0.f : 58.f;
+			Y += (bRealms) ? 0.f : 58.f;
 			Other = FBox2f(FVector2f(L, Y), FVector2f(R, Y + 34.f));
 			Solo = FBox2f(FVector2f(L, Y + 44.f), FVector2f(R, Y + 80.f));
 		}
@@ -366,6 +368,7 @@ namespace
 		case Page::Forgot: Heading = BSLOC("Forgot password?"); Button = BSLOC("Send code"); break;
 		case Page::Reset: Heading = Button = BSLOC("Reset password"); break;
 		case Page::Realms: Heading = BSLOC("Choose a realm"); break;
+		case Page::Servers: Heading = BSLOC("Choose a server"); Button = BSLOC("Connect"); break;
 		case Page::Retry: Heading = BSLOC("Heroes"); Button = BSLOC("Refresh"); break;
 		default: break;
 		}
@@ -386,6 +389,33 @@ namespace
 				Paint.Text(BSFMT("Heroes: {Count}", { TEXT("Count"), R.Mine }), Style.Type(TEXT("small")), FBox2f(Row.Max - FVector2f(180.f, Row.GetSize().Y), Row.Max - FVector2f(80.f, 0.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Centre);
 				Paint.Text(Status, Style.Type(TEXT("small")), FBox2f(Row.Max - FVector2f(82.f, Row.GetSize().Y), Row.Max), Style.Color(R.bUp ? TEXT("thread.300") : TEXT("ivory.faint")), EBSUIAlign::Centre);
 			}
+			BSUIPaintButton(Paint, P.Half(P.Other, 0), BSLOC("Refresh"), Pointer, bReady, false);
+			BSUIPaintButton(Paint, P.Half(P.Other, 1), BSLOC("Back"), Pointer, !A.bBusy, false);
+			return;
+		}
+		if (A.Page == Page::Servers)
+		{
+			for (int32 I = 0; I < A.Servers.Num(); ++I)
+			{
+				if (I < A.FirstVisible() || I >= A.FirstVisible() + 6) continue;
+				const FBSServerRow& S = A.Servers[I];
+				const FBox2f Row = P.Realm(I - A.FirstVisible());
+				Paint.Piece(TitleInBox(Row, Pointer) || A.Server == I ? TEXT("plate_row_selected") : TEXT("plate_row_hover"), Row);
+				Paint.Text(FBSText::Raw(S.Name), Style.Type(TEXT("body.bold")), FBox2f(Row.Min + FVector2f(10.f, 0.f), Row.Max - FVector2f(180.f, 0.f)), Style.Color(TEXT("ivory")), EBSUIAlign::Left);
+				const FString Addr = FString::Printf(TEXT("%s:%d"), *S.Host, S.GamePort);
+				Paint.Text(FBSText::Raw(Addr), Style.Type(TEXT("small")), FBox2f(Row.Max - FVector2f(180.f, Row.GetSize().Y), Row.Max - FVector2f(8.f, 0.f)), Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
+			}
+			// Manual host + ports fields (reuse the two login fields).
+			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + 10.f;
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const FBox2f Rect(FVector2f(P.Box.Min.X + 40.f, ListBottom + I * 76.f), FVector2f(P.Box.Max.X - 40.f, ListBottom + I * 76.f + 44.f));
+				const TCHAR* Label = I == 0 ? BSLOC("Server host / IP") : BSLOC("Ports (game,login,query)");
+				Paint.Text(Label, Style.Type(TEXT("label")), FBox2f(Rect.Min - FVector2f(0.f, 22.f), FVector2f(Rect.Max.X, Rect.Min.Y - 4.f)), Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
+				const FString Visible = I == 0 ? M.TitleAccount.Right(64) : M.TitlePassword.Right(48);
+				PaintField(Paint, Rect, Visible, false, M.TitleField == I && !M.bSettingsOpen && !A.bBusy, M.Now, Style.Type(TEXT("body.bold")));
+			}
+			BSUIPaintButton(Paint, P.Submit, BSLOC("Connect"), Pointer, bReady, true);
 			BSUIPaintButton(Paint, P.Half(P.Other, 0), BSLOC("Refresh"), Pointer, bReady, false);
 			BSUIPaintButton(Paint, P.Half(P.Other, 1), BSLOC("Back"), Pointer, !A.bBusy, false);
 			return;
@@ -422,7 +452,8 @@ namespace
 				Link(0, BSLOC("Create account"));
 				Link(1, BSLOC("Forgot password?"));
 			}
-			BSUIPaintButton(Paint, P.Solo, BSLOC("Play alone on this PC"), Pointer, !A.bBusy, false);
+			BSUIPaintButton(Paint, FAccountPanel::Half(P.Solo, 0), BSLOC("Play alone on this PC"), Pointer, !A.bBusy, false);
+			BSUIPaintButton(Paint, FAccountPanel::Half(P.Solo, 1), BSLOC("Server / Realm"), Pointer, !A.bBusy, false);
 			BSUIPaintButton(Paint, P.Small(0), BSLOC("Settings"), Pointer, true, false);
 			BSUIPaintButton(Paint, P.Small(1), BSLOC("Quit"), Pointer, true, false);
 			BSUIPaintButton(Paint, LoginLanguageRect(P.Box), BSFMT("Language: {Language}", FBSArg::Typed(TEXT("Language"), FBSText::LanguageName(FBSText::GetLanguage()))), Pointer, true, false);
@@ -449,6 +480,24 @@ namespace
 			else if (TitleInBox(P.Half(P.Other, 1), Local)) UI.AccountAction(Act::Back);
 			return;
 		}
+		if (A.Page == EBSAccountPage::Servers)
+		{
+			for (int32 I = 0; I < A.Servers.Num(); ++I)
+			{
+				if (I < A.FirstVisible() || I >= A.FirstVisible() + 6) continue;
+				if (TitleInBox(P.Realm(I - A.FirstVisible()), Local)) return UI.AccountAction(Act::Choose, I);
+			}
+			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + 10.f;
+			for (int32 I = 0; I < 2; ++I)
+			{
+				const FBox2f Rect(FVector2f(P.Box.Min.X + 40.f, ListBottom + I * 76.f), FVector2f(P.Box.Max.X - 40.f, ListBottom + I * 76.f + 44.f));
+				if (TitleInBox(Rect, Local)) UI.SetTitleField(I);
+			}
+			if (TitleInBox(P.Submit, Local)) UI.AccountAction(Act::ConnectServer);
+			else if (TitleInBox(P.Half(P.Other, 0), Local)) UI.AccountAction(Act::Refresh);
+			else if (TitleInBox(P.Half(P.Other, 1), Local)) UI.AccountAction(Act::Back);
+			return;
+		}
 		for (int32 I = 0; I < P.Fields; ++I)
 		{
 			if (TitleInBox(LoginFieldRect(P.Box, I), Local)) UI.SetTitleField(I);
@@ -458,7 +507,8 @@ namespace
 		{
 			if (TitleInBox(P.Half(P.Other, 0), Local)) UI.AccountAction(Act::Register);
 			else if (TitleInBox(P.Half(P.Other, 1), Local)) UI.AccountAction(Act::Forgot);
-			else if (TitleInBox(P.Solo, Local)) UI.AccountAction(Act::Solo);
+			else if (TitleInBox(FAccountPanel::Half(P.Solo, 0), Local)) UI.AccountAction(Act::Solo);
+			else if (TitleInBox(FAccountPanel::Half(P.Solo, 1), Local)) UI.AccountAction(Act::Servers);
 			else if (TitleInBox(P.Small(0), Local)) UI.SetWindowOpen(TEXT("settings"), true);
 			else if (TitleInBox(P.Small(1), Local)) UI.QuitGame();
 			else if (TitleInBox(LoginLanguageRect(P.Box), Local)) FBSText::NextLanguage();
@@ -809,6 +859,10 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 			Subsystem->PlaySound(TEXT("click"));
 			Subsystem->SetWindowOpen(TEXT("settings"), true);
 		}
+		else if (TitleInBox(FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), Local))
+		{
+			Subsystem->AccountAction(EBSAccountAction::Servers);
+		}
 		else if (!TitleInBox(Panel, Local))
 		{
 			Subsystem->BeginStageDrag(static_cast<float>(MouseEvent.GetScreenSpacePosition().X));
@@ -1082,6 +1136,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		BSUIPaintButton(Paint, Enter, BSLOC("Enter the World"), Pointer, bCanContinue, true);
 		BSUIPaintButton(Paint, Back, BSLOC("Back"), Pointer, true, false);
 		BSUIPaintButton(Paint, SettingsBesideBack(Back), BSLOC("Settings"), Pointer, true, false);
+		BSUIPaintButton(Paint, FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), BSLOC("Server"), Pointer, true, false);
 		return Paint.GetLayer();
 	}
 

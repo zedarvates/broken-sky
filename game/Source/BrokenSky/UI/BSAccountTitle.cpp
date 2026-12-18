@@ -4,9 +4,87 @@
 #include "BSNetCall.h"
 #include "BSText.h"
 #include "BSNetSettings.h"
+#include "Dom/JsonObject.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 namespace
 {
+	static FString ServerConfigPath()
+	{
+		return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/servers.json"));
+	}
+
+	static FString ServerUserPath()
+	{
+		return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/bs_servers.json"));
+	}
+
+	static void LoadServerRows(TArray<FBSServerRow>& Out, int32& OutSelected, FString& Host, int32& GamePort, int32& LoginPort, int32& QueryPort)
+	{
+		Out.Reset();
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *ServerUserPath()))
+		{
+			FFileHelper::LoadFileToString(Text, *ServerConfigPath());
+		}
+		TSharedPtr<FJsonObject> Root;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+		if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid()) return;
+		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+		if (!Root->TryGetArrayField(TEXT("servers"), Rows)) return;
+		for (const TSharedPtr<FJsonValue>& Value : *Rows)
+		{
+			const TSharedPtr<FJsonObject>* O = nullptr;
+			if (!Value.IsValid() || !Value->TryGetObject(O) || !O->IsValid()) continue;
+			FBSServerRow R;
+			(*O)->TryGetStringField(TEXT("id"), R.Id);
+			(*O)->TryGetStringField(TEXT("name"), R.Name);
+			(*O)->TryGetStringField(TEXT("host"), R.Host);
+			(*O)->TryGetStringField(TEXT("type"), R.Kind);
+			double N = 0;
+			if ((*O)->TryGetNumberField(TEXT("game_port"), N)) R.GamePort = static_cast<int32>(N);
+			if ((*O)->TryGetNumberField(TEXT("login_port"), N)) R.LoginPort = static_cast<int32>(N);
+			if ((*O)->TryGetNumberField(TEXT("query_port"), N)) R.QueryPort = static_cast<int32>(N);
+			if (!R.Name.IsEmpty()) Out.Add(MoveTemp(R));
+		}
+		FString Wanted;
+		Root->TryGetStringField(TEXT("selected"), Wanted);
+		OutSelected = 0;
+		for (int32 I = 0; I < Out.Num(); ++I) if (Out[I].Id == Wanted) { OutSelected = I; break; }
+		if (Out.IsValidIndex(OutSelected))
+		{
+			const FBSServerRow& S = Out[OutSelected];
+			Host = S.Host; GamePort = S.GamePort; LoginPort = S.LoginPort; QueryPort = S.QueryPort;
+		}
+	}
+
+	static void SaveServerRows(const TArray<FBSServerRow>& Rows, int32 Selected)
+	{
+		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+		Root->SetStringField(TEXT("selected"), Rows.IsValidIndex(Selected) ? Rows[Selected].Id : TEXT(""));
+		TArray<TSharedPtr<FJsonValue>> Arr;
+		for (const FBSServerRow& R : Rows)
+		{
+			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
+			O->SetStringField(TEXT("id"), R.Id);
+			O->SetStringField(TEXT("name"), R.Name);
+			O->SetStringField(TEXT("host"), R.Host);
+			O->SetNumberField(TEXT("game_port"), R.GamePort);
+			O->SetNumberField(TEXT("login_port"), R.LoginPort);
+			O->SetNumberField(TEXT("query_port"), R.QueryPort);
+			O->SetStringField(TEXT("type"), R.Kind);
+			Arr.Add(MakeShared<FJsonValueObject>(O));
+		}
+		Root->SetArrayField(TEXT("servers"), Arr);
+		FString Out;
+		const TSharedRef<TJsonWriter<>> W = TJsonWriterFactory<>::Create(&Out);
+		FJsonSerializer::Serialize(Root, W);
+		FFileHelper::SaveStringToFile(Out, *ServerUserPath());
+	}
+
 	const TCHAR* AccountRefusal(const FString& Why)
 	{
 		if (Why == TEXT("odycer_unavailable")) return BSLOC("Ultimate Odycer login unavailable. Try again later.");
@@ -164,7 +242,12 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 	using Act = EBSAccountAction;
 	FBSAccountTitle& A = Model.Account;
 	UBSNetAccount* Net = UBSNetAccount::Get(this);
-	if (!Model.bTitle || !A.Active() || !Net || A.bBusy || Model.bSettingsOpen)
+	const bool bServerAction = (Action == Act::Servers || A.Page == Page::Servers);
+	if (!Model.bTitle || A.bBusy || Model.bSettingsOpen)
+	{
+		return;
+	}
+	if (!bServerAction && (!A.Active() || !Net))
 	{
 		return;
 	}
@@ -175,6 +258,10 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 		{
 			SetTitlePage(0);
 		}
+		else if (A.Page == Page::Servers)
+		{
+			AccountPage((Net && Net->HasService()) ? Page::Login : Page::Local);
+		}
 		else if (A.Page == Page::Heroes && A.Realms.Num() > 1)
 		{
 			AccountPage(Page::Realms);
@@ -184,6 +271,75 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 		{
 			Net->Logout();
 			AccountPage(Page::Login);
+		}
+		return;
+	}
+	if (Action == Act::Servers && (A.Page == Page::Login || A.Page == Page::Local))
+	{
+		LoadServerRows(A.Servers, A.Server, A.ServerHost, A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
+		AccountPage(Page::Servers);
+		Model.TitleAccount = A.ServerHost;
+		Model.TitlePassword = FString::Printf(TEXT("%d,%d,%d"), A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
+		Model.TitleField = 0;
+		A.Notice = BSLOC("Pick a server or edit host and ports, then connect.");
+		A.bError = false;
+		return;
+	}
+	if (A.Page == Page::Servers)
+	{
+		if (Action == Act::Move && A.Servers.Num())
+		{
+			A.Server = FMath::Clamp(A.Server + Row, 0, A.Servers.Num() - 1);
+			const FBSServerRow& S = A.Servers[A.Server];
+			A.ServerHost = S.Host; A.ServerPort = S.GamePort; A.ServerLoginPort = S.LoginPort; A.ServerQueryPort = S.QueryPort;
+			Model.TitleAccount = A.ServerHost;
+			Model.TitlePassword = FString::Printf(TEXT("%d,%d,%d"), A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
+			return;
+		}
+		if (Action == Act::Choose && A.Servers.IsValidIndex(Row))
+		{
+			A.Server = Row;
+			const FBSServerRow& S = A.Servers[A.Server];
+			A.ServerHost = S.Host; A.ServerPort = S.GamePort; A.ServerLoginPort = S.LoginPort; A.ServerQueryPort = S.QueryPort;
+			Model.TitleAccount = A.ServerHost;
+			Model.TitlePassword = FString::Printf(TEXT("%d,%d,%d"), A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
+			A.Notice = BSLOC("Server selected. Edit host/ports if needed, then Connect.");
+			A.bError = false;
+			return;
+		}
+		if (Action == Act::ConnectServer || Action == Act::Submit)
+		{
+			// Apply manual edits (field 0 = host, field 1 = "game,login,query").
+			A.ServerHost = Model.TitleAccount.TrimStartAndEnd();
+			TArray<FString> Parts;
+			Model.TitlePassword.ParseIntoArray(Parts, TEXT(","), true);
+			if (Parts.IsValidIndex(0)) A.ServerPort = FCString::Atoi(*Parts[0]);
+			if (Parts.IsValidIndex(1)) A.ServerLoginPort = FCString::Atoi(*Parts[1]);
+			if (Parts.IsValidIndex(2)) A.ServerQueryPort = FCString::Atoi(*Parts[2]);
+			if (A.ServerHost.IsEmpty()) { A.Notice = BSLOC("Enter a server host or IP."); A.bError = true; return; }
+			if (A.ServerPort <= 0) A.ServerPort = 7777;
+			if (A.Servers.IsValidIndex(A.Server))
+			{
+				FBSServerRow& S = A.Servers[A.Server];
+				S.Host = A.ServerHost; S.GamePort = A.ServerPort; S.LoginPort = A.ServerLoginPort; S.QueryPort = A.ServerQueryPort;
+			}
+			SaveServerRows(A.Servers, A.Server);
+			A.bJoining = true;
+			if (Net) { Net->Logout(); }
+			if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+			{
+				const FString Url = FString::Printf(TEXT("%s:%d"), *A.ServerHost, A.ServerPort);
+				UE_LOG(LogTemp, Display, TEXT("BSAccount: direct connect to %s"), *Url);
+				PC->ClientTravel(Url, TRAVEL_Absolute);
+			}
+			return;
+		}
+		if (Action == Act::Refresh)
+		{
+			LoadServerRows(A.Servers, A.Server, A.ServerHost, A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
+			A.Notice = BSLOC("Server list reloaded.");
+			A.bError = false;
+			return;
 		}
 		return;
 	}
