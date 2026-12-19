@@ -1,0 +1,149 @@
+{
+  "binary": "C:\\Users\\redga\\.gemini\\antigravity-cli\\brain\\dc2429b6-0574-4829-a8d2-7ed9fc819ff7\\scratch\\bench-xp-conv\\native-prefix\\bin\\mmorpg-server.exe",
+  "accounts": {
+    "a": 7,
+    "b": 8
+  },
+  "heroes": {
+    "a": "3",
+    "b": "4"
+  },
+  "uid_b": 139,
+  "view_b_before_invite": {
+    "revision": 1,
+    "viewer": "139",
+    "party": "0",
+    "leader": "0",
+    "rights": 0,
+    "members": []
+  },
+  "view_a_after_invite": {
+    "revision": 2,
+    "viewer": "138",
+    "party": "1",
+    "leader": "138",
+    "rights": 7,
+    "members": [
+      {
+        "id": "138",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "view_b_after_accept": {
+    "revision": 4,
+    "viewer": "139",
+    "party": "1",
+    "leader": "138",
+    "rights": 0,
+    "members": [
+      {
+        "id": "138",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "id": "139",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "view_a_after_accept": {
+    "revision": 3,
+    "viewer": "138",
+    "party": "1",
+    "leader": "138",
+    "rights": 7,
+    "members": [
+      {
+        "id": "138",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "id": "139",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "view_a_after_leave": {
+    "revision": 10,
+    "viewer": "138",
+    "party": "1",
+    "leader": "138",
+    "rights": 7,
+    "members": [
+      {
+        "id": "138",
+        "role": 0,
+        "online": true,
+        "alive": true,
+        "hp": 100,
+        "hp_max": 100,
+        "position": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "checks": {
+    "join_two_members": true,
+    "leave_one_member": true,
+    "self_invite_refused": true
+  },
+  "server_party_lines": [
+    "info: PARTY: Player 138 requesting to invite player 139",
+    "info: PARTY: Party 1 created with leader 138",
+    "info: PARTY: Player 139 invited to party 1 by 138",
+    "info: PARTY: Player 139 joined party 1",
+    "info: PARTY: Player 139 accepted invite",
+    "info: PARTY: Player 139 leaving party"
+  ],
+  "server_conflict_lines": [],
+  "verdict": "PASS"
+}
