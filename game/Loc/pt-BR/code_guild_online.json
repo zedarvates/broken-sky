@@ -1,7 +1,7 @@
 {
  "Invite to guild": "Convidar para a guilda",
  "Player guilds are only available online.": "Guildas de jogadores só estão disponíveis online.",
- "Usage: /gfound <guild name>": "Uso: /gfound <nome da guilda>",
+ "Usage: /gfound <guild name>": "Uso: /gfound <guild name>",
  "Invite whom? Type /ginvite and a name, or target a player first.": "Convidar quem? Digite /ginvite e um nome, ou selecione um jogador primeiro.",
  "<{Guild}> ({Count}): {Members}": "<{Guild}> ({Count}): {Members}",
  "{Name} invites you to join <{Guild}>": "{Name} convida você para entrar em <{Guild}>"

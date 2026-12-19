@@ -1,7 +1,7 @@
 {
  "Invite to guild": "邀请加入公会",
  "Player guilds are only available online.": "玩家公会仅在联机模式下可用。",
- "Usage: /gfound <guild name>": "用法：/gfound <公会名称>",
+ "Usage: /gfound <guild name>": "用法：/gfound <guild name>",
  "Invite whom? Type /ginvite and a name, or target a player first.": "邀请谁？输入 /ginvite 和角色名，或先选中一名玩家。",
  "<{Guild}> ({Count}): {Members}": "<{Guild}>（{Count}）：{Members}",
  "{Name} invites you to join <{Guild}>": "{Name} 邀请你加入 <{Guild}>"

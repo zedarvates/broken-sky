@@ -1,7 +1,7 @@
 {
  "Invite to guild": "Invitar al gremio",
  "Player guilds are only available online.": "Los gremios de jugadores solo están disponibles en línea.",
- "Usage: /gfound <guild name>": "Uso: /gfound <nombre del gremio>",
+ "Usage: /gfound <guild name>": "Uso: /gfound <guild name>",
  "Invite whom? Type /ginvite and a name, or target a player first.": "¿A quién invitar? Escribe /ginvite y un nombre, o selecciona primero a un jugador.",
  "<{Guild}> ({Count}): {Members}": "<{Guild}> ({Count}): {Members}",
  "{Name} invites you to join <{Guild}>": "{Name} te invita a unirte a <{Guild}>"

@@ -754,5 +754,21 @@
  "You have been removed from the group.": "Você foi removido do grupo.",
  "You are in no group. Right-click a player to invite them to one, or to join theirs.": "Você não está em nenhum grupo. Clique com o botão direito em um jogador para convidá-lo ou entrar no grupo dele.",
  "{Name} wants to join your group": "{Name} quer entrar no seu grupo",
- "{Name} invites you to the group": "{Name} convida você para o grupo"
+ "{Name} invites you to the group": "{Name} convida você para o grupo",
+ "Ultimate Odycer login unavailable. Try again later.": "Login do Ultimate Odycer indisponível. Tente novamente mais tarde.",
+ "Check your Ultimate Odycer login.": "Verifique seu login do Ultimate Odycer.",
+ "Pick a server or edit host and ports, then connect.": "Escolha um servidor ou edite o host e as portas, depois conecte.",
+ "Server selected. Edit host/ports if needed, then Connect.": "Servidor selecionado. Edite o host/portas se necessário e clique em Conectar.",
+ "Enter a server host or IP.": "Informe o host ou IP do servidor.",
+ "Server list reloaded.": "Lista de servidores recarregada.",
+ "Ultimate Odycer status unavailable.": "Status do Ultimate Odycer indisponível.",
+ "Ultimate Odycer: {Count} active sessions": "Ultimate Odycer: {Count} sessões ativas",
+ "Choose a server": "Escolha um servidor",
+ "Connect": "Conectar",
+ "Server host / IP": "Host / IP do servidor",
+ "Ports (game,login,query)": "Portas (jogo,login,consulta)",
+ "Ultimate Odycer username": "Usuário do Ultimate Odycer",
+ "Server / Realm": "Servidor / Reino",
+ "News": "Notícias",
+ "Server": "Servidor"
 }

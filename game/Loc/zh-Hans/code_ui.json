@@ -754,5 +754,21 @@
  "You have been removed from the group.": "你已被移出队伍。",
  "You are in no group. Right-click a player to invite them to one, or to join theirs.": "你不在任何队伍中。右键点击一名玩家，可以邀请对方入队，或加入对方的队伍。",
  "{Name} wants to join your group": "{Name}想加入你的队伍",
- "{Name} invites you to the group": "{Name}邀请你加入队伍"
+ "{Name} invites you to the group": "{Name}邀请你加入队伍",
+ "Ultimate Odycer login unavailable. Try again later.": "Ultimate Odycer 登录不可用，请稍后重试。",
+ "Check your Ultimate Odycer login.": "请检查您的 Ultimate Odycer 登录。",
+ "Pick a server or edit host and ports, then connect.": "选择服务器，或编辑主机和端口后连接。",
+ "Server selected. Edit host/ports if needed, then Connect.": "已选择服务器。如需修改主机/端口，请编辑后点击连接。",
+ "Enter a server host or IP.": "请输入服务器主机或 IP。",
+ "Server list reloaded.": "服务器列表已重新加载。",
+ "Ultimate Odycer status unavailable.": "Ultimate Odycer 状态不可用。",
+ "Ultimate Odycer: {Count} active sessions": "Ultimate Odycer：{Count} 个活跃会话",
+ "Choose a server": "选择服务器",
+ "Connect": "连接",
+ "Server host / IP": "服务器主机 / IP",
+ "Ports (game,login,query)": "端口（游戏、登录、查询）",
+ "Ultimate Odycer username": "Ultimate Odycer 用户名",
+ "Server / Realm": "服务器 / 领域",
+ "News": "新闻",
+ "Server": "服务器"
 }

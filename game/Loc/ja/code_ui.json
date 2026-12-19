@@ -691,5 +691,21 @@
  "You have been removed from the group.": "あなたはパーティーから外されました。",
  "You are in no group. Right-click a player to invite them to one, or to join theirs.": "パーティーに入っていません。プレイヤーを右クリックすると、誘ったり、相手のパーティーに入ったりできます。",
  "{Name} wants to join your group": "{Name}があなたのパーティーに入りたがっています",
- "{Name} invites you to the group": "{Name}がパーティーに誘っています"
+ "{Name} invites you to the group": "{Name}がパーティーに誘っています",
+ "Ultimate Odycer login unavailable. Try again later.": "Ultimate Odycer にログインできません。しばらくしてからもう一度お試しください。",
+ "Check your Ultimate Odycer login.": "Ultimate Odycer のログインを確認してください。",
+ "Pick a server or edit host and ports, then connect.": "サーバーを選ぶか、ホストとポートを編集して接続してください。",
+ "Server selected. Edit host/ports if needed, then Connect.": "サーバーを選択しました。必要ならホスト/ポートを編集して接続してください。",
+ "Enter a server host or IP.": "サーバーのホストまたは IP を入力してください。",
+ "Server list reloaded.": "サーバー一覧を再読み込みしました。",
+ "Ultimate Odycer status unavailable.": "Ultimate Odycer のステータスを取得できません。",
+ "Ultimate Odycer: {Count} active sessions": "Ultimate Odycer: {Count} 件のアクティブセッション",
+ "Choose a server": "サーバーを選択",
+ "Connect": "接続",
+ "Server host / IP": "サーバーのホスト / IP",
+ "Ports (game,login,query)": "ポート (ゲーム、ログイン、クエリ)",
+ "Ultimate Odycer username": "Ultimate Odycer ユーザー名",
+ "Server / Realm": "サーバー / レルム",
+ "News": "ニュース",
+ "Server": "サーバー"
 }

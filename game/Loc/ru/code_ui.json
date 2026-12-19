@@ -639,5 +639,21 @@
  "You have been removed from the group.": "Вас исключили из группы.",
  "You are in no group. Right-click a player to invite them to one, or to join theirs.": "Вы не в группе. Щёлкните правой кнопкой по игроку, чтобы пригласить его в группу или вступить в его группу.",
  "{Name} wants to join your group": "{Name} хочет вступить в вашу группу",
- "{Name} invites you to the group": "{Name} приглашает вас в группу"
+ "{Name} invites you to the group": "{Name} приглашает вас в группу",
+ "Ultimate Odycer login unavailable. Try again later.": "Вход в Ultimate Odycer недоступен. Повторите попытку позже.",
+ "Check your Ultimate Odycer login.": "Проверьте свой вход в Ultimate Odycer.",
+ "Pick a server or edit host and ports, then connect.": "Выберите сервер или измените адрес и порты, затем подключитесь.",
+ "Server selected. Edit host/ports if needed, then Connect.": "Сервер выбран. При необходимости измените адрес/порты и нажмите Подключиться.",
+ "Enter a server host or IP.": "Введите адрес или IP сервера.",
+ "Server list reloaded.": "Список серверов обновлён.",
+ "Ultimate Odycer status unavailable.": "Статус Ultimate Odycer недоступен.",
+ "Ultimate Odycer: {Count} active sessions": "Ultimate Odycer: активных сеансов: {Count}",
+ "Choose a server": "Выберите сервер",
+ "Connect": "Подключиться",
+ "Server host / IP": "Адрес / IP сервера",
+ "Ports (game,login,query)": "Порты (игровой,вход,запрос)",
+ "Ultimate Odycer username": "Имя пользователя Ultimate Odycer",
+ "Server / Realm": "Сервер / Мир",
+ "News": "Новости",
+ "Server": "Сервер"
 }
