@@ -102,6 +102,14 @@ private:
 	void ReceiveShop(const FBSNetAnswer& Reply);
 	TArray<FString> OfferIds, ShopRows;
 	FString ShopAction, ShopOperation, ShopSelector, ShopResult;
+	void RequestParty();
+	void ReceiveParty(const FBSNetAnswer& Reply);
+	void SendParty(const TCHAR* Action, const FString& Target);
+	TArray<FString> PartyRows;
+	FString PartyLeader, PartyResult;
+	int32 PartyRevision = 0, PartySequence = 0;
+	double NextPartyPoll = 0.;
+	bool bPartyOpen = false, bPartyPoll = false;
 	int32 ShopSequence = 0;
 	bool bShopOpen = false, bShopProbe = false, bVisitShop = false;
 	FVector QuestPoint = FVector::ZeroVector;

@@ -371,6 +371,76 @@ void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
 	else BagProofUntil = FPlatformTime::Seconds() + 3.;
 }
 
+void ABSOdycerMode::SendParty(const TCHAR* Action, const FString& Target)
+{
+	bPartyPoll = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	// The gateway keeps one strictly increasing counter per link for all four party routes.
+	Request->SetNumberField(TEXT("sequence"), ++PartySequence);
+	if (!Target.IsEmpty()) Request->SetStringField(TEXT("target"), Target);
+	const FString Intent(Action);
+	const TCHAR* Route = Intent == TEXT("invite") ? TEXT("/uo/party/invite") :
+		Intent == TEXT("accept") ? TEXT("/uo/party/accept") :
+		Intent == TEXT("leave") ? TEXT("/uo/party/leave") : TEXT("/uo/party");
+	FBSNetCall::Post(FBSNetCall::GetPort(), Route, Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveParty(Reply);
+		}, 20.f);
+}
+
+void ABSOdycerMode::RequestParty()
+{
+	SendParty(TEXT("poll"), FString());
+}
+
+void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
+{
+	bPartyPoll = false;
+	if (bDone) return;
+	if (!Reply.bCame)
+	{
+		PartyResult = TEXT("No answer from the server");
+		return;
+	}
+	if (!Reply.bOk)
+	{
+		PartyResult = Reply.Why == TEXT("bad_request") ? TEXT("Request rejected") :
+			Reply.Why == TEXT("unavailable") ? TEXT("Party service unavailable") : Reply.Why;
+		return;
+	}
+	if (!Reply.Body.IsValid()) return;
+	const int64 Revision = Reply.Int(TEXT("revision"), -1);
+	if (Revision < PartyRevision) return; // A stale snapshot never overwrites a newer one.
+	PartyRevision = int32(Revision);
+	const FString Leader = Reply.Text(TEXT("leader"));
+	const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
+	if (!Reply.Body->TryGetArrayField(TEXT("members"), Members)) return Fail();
+	TArray<FString> Rows;
+	for (const auto& Value : *Members)
+	{
+		const TSharedPtr<FJsonObject>* Row = nullptr;
+		FString Id;
+		if (!Value->TryGetObject(Row) || !Row->IsValid() ||
+			!(*Row)->TryGetStringField(TEXT("id"), Id) || Id.IsEmpty() || !Id.IsNumeric()) return Fail();
+		const bool bLeader = Id == Leader;
+		bool bOnline = false, bAlive = false;
+		(*Row)->TryGetBoolField(TEXT("online"), bOnline);
+		(*Row)->TryGetBoolField(TEXT("alive"), bAlive);
+		FString Line = FString::Printf(TEXT("%s%s%s%s"), *Id,
+			bLeader ? TEXT("  (leader)") : TEXT(""), bOnline ? TEXT("  online") : TEXT("  offline"),
+			bAlive ? TEXT("  alive") : TEXT("  down"));
+		int64 HP = 0, Maximum = 0;
+		if ((*Row)->TryGetNumberField(TEXT("hp"), HP) && (*Row)->TryGetNumberField(TEXT("hp_max"), Maximum) && Maximum > 0)
+			Line += FString::Printf(TEXT("  %lld/%lld HP"), HP, Maximum);
+		Rows.Add(Line);
+	}
+	PartyRows = MoveTemp(Rows);
+	PartyLeader = Leader;
+	PartyResult.Reset();
+}
+
 void ABSOdycerMode::RequestFood()
 {
 	bGearPending = bPending = true;
@@ -836,6 +906,43 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const bool bManual = !TestDirection && !bResumeProbe;
 	if (bManual && Zone.bLoaded)
 	{
+		if (PC->WasInputKeyJustPressed(EKeys::P))
+		{
+			bPartyOpen = !bPartyOpen;
+			PartyRows.Reset();
+			PartyLeader.Reset();
+			PartyResult.Reset();
+			NextPartyPoll = 0.;
+		}
+		if (bPartyOpen && !bPartyPoll)
+		{
+			FString Target;
+			const TCHAR* Intent = nullptr;
+			if (PC->WasInputKeyJustPressed(EKeys::Y)) Intent = TEXT("accept");
+			else if (PC->WasInputKeyJustPressed(EKeys::L)) Intent = TEXT("leave");
+			else if (PC->WasInputKeyJustPressed(EKeys::U))
+			{
+				// Invite the nearest peer; its actor key is the player id the gateway expects.
+				double Best = TNumericLimits<double>::Max();
+				for (const auto& Pair : Peers)
+				{
+					const double Distance = FVector::Dist2D(Confirmed, Pair.Value);
+					if (Distance < Best) { Best = Distance; Target = Pair.Key; }
+				}
+				if (Target.IsEmpty()) PartyResult = TEXT("No one nearby to invite");
+				else Intent = TEXT("invite");
+			}
+			if (Intent)
+			{
+				PartyResult.Reset();
+				SendParty(Intent, Target);
+			}
+			else if (Now >= NextPartyPoll)
+			{
+				NextPartyPoll = Now + 2.;
+				RequestParty();
+			}
+		}
 		if (bShopOpen && (IsFallen() || FVector::Dist2D(Confirmed, Vendor.Feet) > 400.)) bShopOpen = false;
 		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() &&
 			FVector::Dist2D(Confirmed, Vendor.Feet) <= 400.)
@@ -1181,6 +1288,11 @@ void ABSOdycerMode::Finish()
 #endif
 	ClearBag();
 	bBagOpen = bBagRefresh = false;
+	bPartyOpen = false;
+	bPartyPoll = false;
+	PartyRows.Reset();
+	PartyLeader.Reset();
+	PartyResult.Reset();
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())

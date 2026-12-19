@@ -120,6 +120,26 @@ void ABSOdycerHUD::DrawHUD()
 			}
 		}
 	}
+	if (bReady && Mode->bPartyOpen)
+	{
+		const float W = 313 * U;
+		const int32 Rows = Mode->PartyRows.Num();
+		const float H = (62 + 26 * FMath::Max(Rows, 1) + 24) * U;
+		const float L = Canvas->SizeX - W;
+		const float T = Canvas->SizeY - H - 12 * U;
+		DrawRect(Ink, L, T, W, H);
+		DrawRect(Gold, L, T, W, 2 * U);
+		Label(TEXT("PARTY"), L + 15 * U, T + 11 * U, 1.05f, Gold);
+		if (!Mode->PartyResult.IsEmpty())
+			Label(Mode->PartyResult, L + 15 * U, T + 34 * U, .9f, FLinearColor(1.f, .28f, .18f));
+		else if (!Rows)
+			Label(TEXT("No party yet"), L + 15 * U, T + 34 * U, .98f, Mist);
+		for (int32 I = 0; I < Rows; ++I)
+			Label(Mode->PartyRows[I], L + 15 * U, T + (34 + I * 26) * U, .95f, White);
+		if (Rows)
+			Label(TEXT("[P] Close     [Y] Accept     [L] Leave     [U] Invite nearest"),
+				L + 15 * U, T + (34 + Rows * 26) * U, .85f, Mist);
+	}
 	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
 	if (bReady && Mob)
 	{
