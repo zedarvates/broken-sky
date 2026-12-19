@@ -24,6 +24,7 @@ class Link:
         self.loot_id = 0
         self.food_id = 0
         self.shop_id = 0
+        self.party_id = 0
 
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
@@ -96,6 +97,30 @@ class Link:
             reply = interact(world, seq, body.get("action"), body.get("npc"))
             self.quest_id = seq
             return reply
+        if path in ("/party", "/party/invite", "/party/accept", "/party/leave"):
+            seq = body.get("sequence")
+            if (not world.runtime or type(seq) is not int or seq <= self.party_id
+                    or set(body) - {"ask", "session", "sequence", "target"}):
+                raise ValueError
+            if path == "/party":
+                if "target" in body:
+                    raise ValueError
+                reply = world.party()
+            elif path == "/party/invite":
+                target = body.get("target")
+                if not isinstance(target, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", target):
+                    raise ValueError
+                reply = world.party_invite(int(target))
+            elif path == "/party/accept":
+                if "target" in body:
+                    raise ValueError
+                reply = world.party_accept()
+            else:
+                if "target" in body:
+                    raise ValueError
+                reply = world.party_leave()
+            self.party_id = seq
+            return reply
         if path == "/input":
             seq = body.get("sequence")
             if (not world.runtime or type(seq) is not int or not self.input_id < seq <= 0x7fffffff
@@ -141,7 +166,8 @@ class Link:
 class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
              "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
-             "/uo/consume", "/uo/shop", "/uo/logout")
+             "/uo/consume", "/uo/shop", "/uo/logout",
+             "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave")
 
     def __init__(self, provider, manifest):
         self.provider = provider

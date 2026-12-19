@@ -125,6 +125,35 @@ def _connect(provider, host, port):
         raise
 
 
+def party_snapshot(payload):
+    """Decode party_update(212): 31-byte header + up to five 30-byte records."""
+    if len(payload) < 31 or payload[0] != 1:
+        raise ProtocolError("Invalid party snapshot")
+    revision = int.from_bytes(payload[1:9], "big")
+    viewer = int.from_bytes(payload[9:17], "big")
+    party_id = int.from_bytes(payload[17:21], "big")
+    leader = int.from_bytes(payload[21:29], "big")
+    rights, count = payload[29], payload[30]
+    if count > 5 or len(payload) != 31 + count * 30:
+        raise ProtocolError("Malformed party snapshot")
+    members = []
+    for index in range(count):
+        off = 31 + index * 30
+        uid = int.from_bytes(payload[off:off + 8], "big")
+        role, flags = payload[off + 8], payload[off + 9]
+        if not uid or any(m["id"] == str(uid) for m in members):
+            raise ProtocolError("Invalid party member")
+        member = {"id": str(uid), "role": role, "online": bool(flags & 1), "alive": bool(flags & 8)}
+        if flags & 2:
+            member["hp"] = int.from_bytes(payload[off + 10:off + 14], "big")
+            member["hp_max"] = int.from_bytes(payload[off + 14:off + 18], "big")
+        if flags & 4:
+            member["position"] = _position([struct.unpack_from("!f", payload, off + 18 + 4 * i)[0] for i in range(3)])
+        members.append(member)
+    return {"revision": revision, "viewer": str(viewer), "party": str(party_id),
+            "leader": str(leader), "rights": rights, "members": members}
+
+
 class World:
     def __init__(self, stream):
         self.stream = stream
@@ -138,6 +167,8 @@ class World:
         self.zone = None
         self.west_layout = 5
         self.hero_class = None
+        self.party_view = None
+        self.party_revision = 0
 
     @classmethod
     def connect(cls, provider, username, password, manifest):
@@ -197,8 +228,51 @@ class World:
             if opcode == 587 and self.runtime:
                 if not self.roster(data):
                     continue
+            if opcode == 212 and self.runtime:
+                try:
+                    view = party_snapshot(data)
+                except ProtocolError:
+                    continue
+                if view["revision"] >= self.party_revision:
+                    self.party_view = view
+                    self.party_revision = view["revision"]
+                if expected == 212:
+                    return data
+                continue
             if opcode == expected:
                 return data
+
+    def _party_intent(self, opcode, payload=b""):
+        if not self.runtime:
+            raise ProtocolError("No active party session")
+        self.send(opcode, payload)
+        time.sleep(0.05)
+        return self.party()
+
+    def party_invite(self, target):
+        if not isinstance(target, int) or not 0 < target <= 0xffffffffffffffff or target == self.runtime:
+            raise ProtocolError("Invalid party target")
+        return self._party_intent(188, struct.pack("!Q", target))
+
+    def party_accept(self):
+        return self._party_intent(210)
+
+    def party_leave(self):
+        return self._party_intent(211)
+
+    def party(self):
+        if not self.runtime:
+            raise ProtocolError("No active party session")
+        previous = self.party_revision
+        self.send(212)
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            self.receive(212, max(0.1, deadline - time.monotonic()))
+            if self.party_view is not None and self.party_revision > previous:
+                return self.party_view
+        if self.party_view is not None:
+            return self.party_view
+        raise ProtocolError("No party snapshot")
 
     def list_characters(self):
         self.send(23)
