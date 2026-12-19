@@ -26,6 +26,8 @@ struct FBSServerRow
 	int32 LoginPort = 8080;
 	int32 QueryPort = 27015;
 	FString Kind = TEXT("local");
+	FString AccountsUrl;
+	bool bOdycerLogin = false;
 };
 
 struct FBSAccountHero

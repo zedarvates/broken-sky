@@ -44,6 +44,8 @@ namespace
 			(*O)->TryGetStringField(TEXT("name"), R.Name);
 			(*O)->TryGetStringField(TEXT("host"), R.Host);
 			(*O)->TryGetStringField(TEXT("type"), R.Kind);
+			(*O)->TryGetStringField(TEXT("accounts_url"), R.AccountsUrl);
+			(*O)->TryGetBoolField(TEXT("odycer_login"), R.bOdycerLogin);
 			double N = 0;
 			if ((*O)->TryGetNumberField(TEXT("game_port"), N)) R.GamePort = static_cast<int32>(N);
 			if ((*O)->TryGetNumberField(TEXT("login_port"), N)) R.LoginPort = static_cast<int32>(N);
@@ -76,6 +78,8 @@ namespace
 			O->SetNumberField(TEXT("login_port"), R.LoginPort);
 			O->SetNumberField(TEXT("query_port"), R.QueryPort);
 			O->SetStringField(TEXT("type"), R.Kind);
+			if (!R.AccountsUrl.IsEmpty()) O->SetStringField(TEXT("accounts_url"), R.AccountsUrl);
+			O->SetBoolField(TEXT("odycer_login"), R.bOdycerLogin);
 			Arr.Add(MakeShared<FJsonValueObject>(O));
 		}
 		Root->SetArrayField(TEXT("servers"), Arr);
