@@ -154,6 +154,24 @@ def party_snapshot(payload):
             "leader": str(leader), "rights": rights, "members": members}
 
 
+def faction_sync(payload):
+    """Decode standing_sync(240): [1B len][faction UTF-8][4B standing BE][name UTF-8]."""
+    if len(payload) < 6 or payload[0] == 0:
+        raise ProtocolError("Invalid faction sync")
+    n = payload[0]
+    if len(payload) < 1 + n + 4:
+        raise ProtocolError("Truncated faction sync")
+    try:
+        faction_id = payload[1:1 + n].decode("utf-8")
+        name = payload[5 + n:].decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ProtocolError("Invalid faction text") from exc
+    if not faction_id or not faction_id.isprintable() or not name or not name.isprintable():
+        raise ProtocolError("Invalid faction text")
+    standing = int.from_bytes(payload[1 + n:5 + n], "big", signed=True)
+    return {"faction": faction_id, "standing": standing, "name": name}
+
+
 class World:
     def __init__(self, stream):
         self.stream = stream
@@ -169,6 +187,7 @@ class World:
         self.hero_class = None
         self.party_view = None
         self.party_revision = 0
+        self.faction_view = None
 
     @classmethod
     def connect(cls, provider, username, password, manifest):
@@ -239,6 +258,12 @@ class World:
                 if expected == 212:
                     return data
                 continue
+            if opcode == 240 and self.runtime:
+                try:
+                    self.faction_view = faction_sync(data)
+                except ProtocolError:
+                    continue
+                continue
             if opcode == expected:
                 return data
 
@@ -270,6 +295,11 @@ class World:
         if self.party_view is not None:
             return self.party_view
         raise ProtocolError("No party snapshot")
+
+    def faction(self):
+        if not self.runtime:
+            raise ProtocolError("No active faction session")
+        return self.faction_view
 
     def list_characters(self):
         self.send(23)

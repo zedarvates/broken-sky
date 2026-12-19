@@ -121,6 +121,10 @@ class Link:
                 reply = world.party_leave()
             self.party_id = seq
             return reply
+        if path == "/faction":
+            if not world.runtime or set(body) - {"ask", "session"}:
+                raise ValueError
+            return world.faction() or {}
         if path == "/input":
             seq = body.get("sequence")
             if (not world.runtime or type(seq) is not int or not self.input_id < seq <= 0x7fffffff
@@ -167,7 +171,8 @@ class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
              "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
              "/uo/consume", "/uo/shop", "/uo/logout",
-             "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave")
+             "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave",
+             "/uo/faction")
 
     def __init__(self, provider, manifest):
         self.provider = provider
