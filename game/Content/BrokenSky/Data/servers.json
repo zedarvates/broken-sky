@@ -10,18 +10,22 @@
       "login_port": 8080,
       "query_port": 27015,
       "type": "local",
-      "note": "This computer (standalone / local listen server)."
+      "note": "This computer (standalone / local listen server).",
+      "accounts_url": "http://127.0.0.1:8080",
+      "odycer_login": false
     },
     {
       "id": "hostinger_vps",
-      "name": "Ultimate Odyssey (Hostinger VPS)",
+      "name": "Ultimate Odycer (Hostinger VPS)",
       "host": "93.127.162.73",
       "game_port": 7777,
       "login_port": 8080,
       "query_port": 27015,
       "type": "remote",
       "note": "Hostinger VPS (Ultimate Odyssey). Ports are default Ultimate Odycer ports; change if your server uses different ones.",
-      "domain": "srv2109497.hstgr.cloud"
+      "domain": "srv2109497.hstgr.cloud",
+      "accounts_url": "https://srv2109497.hstgr.cloud:8080",
+      "odycer_login": true
     }
   ]
 }

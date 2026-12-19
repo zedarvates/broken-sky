@@ -1542,7 +1542,9 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	{
 		const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/servers.json"));
 		FString Text; FFileHelper::LoadFileToString(Text, *Path);
-		Say(FString::Printf(TEXT("Server config (%s): %s"), *Path, Text.IsEmpty() ? TEXT("missing") : *Text.Left(600)));
+		const FString Saved = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/bs_servers.json"));
+		FString SavedText; FFileHelper::LoadFileToString(SavedText, *Saved);
+		Say(FString::Printf(TEXT("Server config (%s): %s\nSaved selection (%s): %s"), *Path, Text.IsEmpty() ? TEXT("missing") : *Text.Left(500), *Saved, SavedText.IsEmpty() ? TEXT("none") : *SavedText.Left(300)));
 		return true;
 	}
 	if (Verb == TEXT("db"))
