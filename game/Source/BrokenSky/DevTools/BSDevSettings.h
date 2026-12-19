@@ -64,7 +64,7 @@ public:
 	float HoldStreamingSeconds = 3.f;
 
 	UPROPERTY(EditAnywhere, Config, Category = "Teleport")
-	float HoldMaxSeconds = 10.f;
+	float HoldMaxSeconds = 20.f;
 
 	/** The loading screen's move must come within this time (s); else it is given up and the queue goes on. */
 	UPROPERTY(EditAnywhere, Config, Category = "Teleport")
