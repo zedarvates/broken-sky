@@ -1,6 +1,6 @@
 # Spec — Groupes (party) dans le profil Broken Sky / Odycer
 
-> **Statut : spec à valider avant implémentation.** Cette spec corrige l'ordre du catalogue initial : la réputation de factions paraissait « faible effort », mais elle n'a **aucun opcode** et son montage est derrière `UO_FACTION_MOUNT_EXPERIMENTAL` (`server.zig:4713-4726`). Les groupes ont déjà un protocole et des handlers. On commence donc par les groupes.
+> **Statut : phases 1 à 3 implémentées** (serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`). Phase 4 (validation deux clients TLS + revue visuelle) reste à faire. Cette spec corrige l'ordre du catalogue initial : la réputation de factions paraissait « faible effort », mais elle n'a **aucun opcode** et son montage est derrière `UO_FACTION_MOUNT_EXPERIMENTAL` (`server.zig:4713-4726`). Les groupes ont déjà un protocole et des handlers. On commence donc par les groupes.
 
 ## 1. Ce qui existe déjà (preuves fichier par fichier)
 
