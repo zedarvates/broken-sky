@@ -1,0 +1,76 @@
+{
+  "manifest_hash": "e2a204dda25d5357ae5746410df022f0a16426c500a8833049b9858de4e8e85d",
+  "zone_sha256": "27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987",
+  "packet_bytes": 43,
+  "binary": "C:\\Users\\redga\\.gemini\\antigravity-cli\\brain\\dc2429b6-0574-4829-a8d2-7ed9fc819ff7\\scratch\\bench-xp-conv\\native-prefix\\bin\\mmorpg-server.exe",
+  "clients": 1,
+  "scope": "single TLS client per case; multi-client admission on one account is refused by this build",
+  "cases": {
+    "off": {
+      "prefetch": false,
+      "hero2": null,
+      "client1_vitals": {
+        "hp": 140,
+        "maximum": 140,
+        "level": 3,
+        "xp": "15",
+        "xp_to_next": 200,
+        "max_level": 25
+      },
+      "client2_vitals": null,
+      "log": {
+        "breakdowns": [
+          {
+            "ms": 1797665572328,
+            "total_ns": 4968900,
+            "claim_ref_ns": 4928200,
+            "claim_acquire_ns": 1051900,
+            "claim_commit_ns": 657700,
+            "swap_ns": 10300
+          }
+        ],
+        "mount_prefetch_lines": [],
+        "conflict_lines": []
+      }
+    },
+    "on": {
+      "prefetch": true,
+      "hero2": null,
+      "client1_vitals": {
+        "hp": 140,
+        "maximum": 140,
+        "level": 3,
+        "xp": "15",
+        "xp_to_next": 200,
+        "max_level": 25
+      },
+      "client2_vitals": null,
+      "log": {
+        "breakdowns": [
+          {
+            "ms": 1797665581221,
+            "total_ns": 53400,
+            "claim_ref_ns": 9000,
+            "claim_acquire_ns": 0,
+            "claim_commit_ns": 0,
+            "swap_ns": 8300
+          }
+        ],
+        "mount_prefetch_lines": [
+          "info: MOUNT_PREFETCH consumed=5 completion_ns=11084900"
+        ],
+        "conflict_lines": []
+      }
+    }
+  },
+  "claim_ref_ns": {
+    "off": [
+      4928200
+    ],
+    "on": [
+      9000
+    ]
+  },
+  "pass_threshold_ns": 100000,
+  "verdict": "PASS"
+}

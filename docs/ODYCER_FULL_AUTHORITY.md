@@ -95,7 +95,8 @@ Le guide de lancement des deux clients est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#
 
 - `python -B -m unittest server.odycer.test_shop server.odycer.test_catalog server.odycer.test_inventory server.odycer.test_world server.odycer.test_gateway server.odycer.test_bridge`
 - `zig build test-character-cycle build-server` sur le dépôt Zig compatible.
-- Banc 265 XP : `PASS`, preuve dans `bench_xp_conv_proof.json` (265 XP → niveau 3, 15 XP, 140/140 PV, reconnexion, 0 conflit).
+- Banc 265 XP : `PASS`, preuve dans [bench_xp_conv_proof.json](evidence/bench_xp_conv_proof.json) (265 XP → niveau 3, 15 XP, 140/140 PV, reconnexion, 0 conflit).
+- Banc prefetch 43 octets : `PASS`, preuve dans [prefetch_43b_proof.json](evidence/prefetch_43b_proof.json) (`claim_ref_ns` 4 928 200 ns → 9 000 ns, 1 `MOUNT_PREFETCH`, 0 conflit).
 - Banc de grille : route de 387 traversées, arrêt devant l'obstacle ouest, récompense unique, second dépôt refusé, positions conservées après redémarrage ([ODYCER_ZONE.md](ODYCER_ZONE.md#L202-L245)).
 - Localisation : `lang_check.py` → `clean`, `loc.py check` → tous les textes traduits, 6 `.locres` régénérés.
 - Visuel : revue avant/après milestone selon `docs/visual-review/GUIDE.md`. Non faite pour la dernière milestone.
@@ -118,7 +119,7 @@ Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](
 
 - Banc 265 XP : terminé et prouvé.
 - Documentation opcodes / statuts / prefetch : synchronisée.
-- Extension `MountPrefetch` aux paquets 43 octets : compilée, testée ; **mesure de gain multi-client pas refaite**.
+- Extension `MountPrefetch` aux paquets 43 octets : compilée, testée et mesurée (4,93 ms → 0,009 ms) ; gain **à l'échelle multi-clients pas mesuré** (deux sessions simultanées sur le même compte refusées par ce build).
 - Localisation des 5 cultures : corrigée, `.locres` rebuildés.
 - Règles agent : client C++ uniquement, max 2 worktrees, pas de toucher aux fichiers d'un autre agent.
 - Reste : consolidation des commits, mesure prefetch, validation jeu + revue visuelle, puis choix d'un élément du catalogue (factions/groupes en premier).

@@ -1,0 +1,59 @@
+{
+  "manifest_hash": "e2a204dda25d5357ae5746410df022f0a16426c500a8833049b9858de4e8e85d",
+  "zone_sha256": "27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987",
+  "phases": {
+    "phase1_initial": {
+      "vitals": {
+        "hp": 100,
+        "maximum": 100,
+        "level": 1,
+        "xp": "0",
+        "xp_to_next": 100,
+        "max_level": 25
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "prep_265xp": {
+      "clock_before": "1|2",
+      "clock_after_prep": "2|3",
+      "pg_row_before": "1|265|100|100",
+      "sidecar": "virgin (outbox_phase2.db)"
+    },
+    "phase2_converted": {
+      "vitals": {
+        "hp": 140,
+        "maximum": 140,
+        "level": 3,
+        "xp": "15",
+        "xp_to_next": 200,
+        "max_level": 25
+      },
+      "pg_row_after": "3|15|140|140",
+      "clock_after_conv": "3|5",
+      "conversion_log_lines": [
+        "info: Sky flat XP converted level=3 xp=15 hp=140/140"
+      ],
+      "conflict_lines": []
+    },
+    "phase3_reconnect": {
+      "vitals": {
+        "hp": 140,
+        "maximum": 140,
+        "level": 3,
+        "xp": "15",
+        "xp_to_next": 200,
+        "max_level": 25
+      },
+      "pg_row_after": "3|15|140|140",
+      "conversion_log_lines": [],
+      "conflict_lines": []
+    }
+  },
+  "account_id": 2,
+  "hero_id": 2,
+  "verdict": "PASS"
+}
