@@ -115,7 +115,14 @@ void UBSPluginAdmin::OnWorldBeginPlay(UWorld& InWorld)
 		const UBSPluginAdmin* Admin = World ? World->GetSubsystem<UBSPluginAdmin>() : nullptr;
 		const UBSNetRealm* Realm = UBSNetRealm::Get(From);
 		const ABSGameState* State = World ? World->GetGameState<ABSGameState>() : nullptr;
-		if (!Admin || !Realm || !State || !Realm->CanInspectPlugins(From, Admin->Grants)
+		const bool bDevWildcardGrant =
+#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+			Admin && Admin->Grants.Contains(TEXT("*"))
+#else
+			false
+#endif
+			;
+		if (!Admin || !State || (!bDevWildcardGrant && (!Realm || !Realm->CanInspectPlugins(From, Admin->Grants)))
 			|| !Args.Names.IsEmpty() || !Args.Ints.IsEmpty() || !Args.Floats.IsEmpty()
 			|| !Args.Actors.IsEmpty() || !Args.Text.IsEmpty())
 		{

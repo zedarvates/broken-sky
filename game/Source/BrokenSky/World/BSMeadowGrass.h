@@ -7,6 +7,7 @@
 
 class AActor;
 class UHierarchicalInstancedStaticMeshComponent;
+class UMaterialParameterCollection;
 class UStaticMesh;
 
 /**
@@ -82,6 +83,36 @@ private:
 		float Attenuate = -1.f;               // a kept tuft's size grows from Scale.x at this weight to Scale.y at 1 (< 0: off)
 		bool bAlign = true;                   // leans with the ground
 		float WindCm = 0.f;                   // sways to this distance (0: never)
+		bool bWakeInteractive = false;        // parts and flattens under hero/mount/creatures (Warion RE GrassWake)
+	};
+
+	struct FGrassWakeMark
+	{
+		FVector2D Center = FVector2D::ZeroVector;
+		FVector2D Dir = FVector2D::ZeroVector;
+		FVector2D Side = FVector2D::ZeroVector;   // perpendicular to the trail's travel (Warion RE's V)
+		float RadiusCm = 115.f;
+		float Strength = 0.9f;
+		float Age = 0.f;
+		float Life = 1.8f;
+		float Lag = 0.45f;                        // exponential pressure decay time (Warion RE's LagTau)
+		float Speed = 0.f;                        // the mover's speed when the mark was laid
+		float Advance = 0.f;                      // how far the trail head has moved past this mark
+	};
+
+	struct FTrackedMover
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FVector LastPos = FVector::ZeroVector;
+		FVector2D LastDir = FVector2D::ZeroVector;
+		float StepAccum = 0.f;
+		bool bHasLast = false;
+		float StepDistance = 0.f;                 // metres walked since the last side spray (Warion RE: 0.68 m cadence)
+		bool bRight = false;                      // which side the next spray goes to (alternates)
+		float Idle = 0.f;                         // seconds without movement (Warion RE closes the trail after 0.2)
+		float WidthRadiusCm = 90.f;               // the mover's footprint half-width (Warion RE: 0.85 m, mounted x1.5)
+		float LengthRadiusCm = 90.f;              // the mover's footprint half-length (mounted x2.1)
+		FVector2D Heading = FVector2D::ZeroVector; // the mover's facing (zero: circular footprint)
 	};
 
 	struct FTile
@@ -93,11 +124,16 @@ private:
 		TArray<TWeakObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Parts;   // one per kind (null: none made)
 		TArray<int32> PartCount;              // instances in each part
 		TArray<bool> Made;                    // each kind made for this tile (a kind with no place on it has no part)
+		TArray<TArray<FTransform>> RestTransforms;   // cached rest transforms for wake-interactive kinds
+		TArray<TSet<int32>> BentIndices;             // instance indices currently displaced by wake marks
 		int32 Missed = 0;                     // vertices whose trace met nothing at all: asked again RetraceSeconds after
 		double TracedAt = 0.0;                // when its last row was traced
 	};
 
 	void Tick();
+	void TickWake();
+	void UpdateLiveWind(UWorld& World);
+	void RestoreAuthoredWind(UWorld& World);
 	bool LoadFile(UWorld& World);
 	void ClearAll();
 	bool TraceRows(FTile& Tile, double Until);
@@ -111,22 +147,36 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMesh>> Meshes;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> FloraMPC;
+
 	TArray<FKind> Kinds;
 	TArray<FTile> Tiles;
+	TArray<FGrassWakeMark> WakeMarks;
+	TArray<FTrackedMover> TrackedMovers;
 	FVector2D OriginCm = FVector2D::ZeroVector;    // world X and Y of vertex 0, 0
 	float CellCm = 100.f;
 	int32 Cells = 64;                              // cells a tile is across
 	int32 Seed = 0;
 	FTimerHandle Timer;
+	FTimerHandle WakeTimer;
 	bool bActive = false;                          // the zone, not a server, a file that was read
 	bool bOn = true;
 	bool bSettled = false;
 	bool bCatchingUp = true;                       // after the start or a jump of the camera: JumpBudgetSeconds until settled
+	bool bFloraWindCaptured = false;
+	bool bFloraWindModified = false;
+	float BaseWindStrength = 1.f;
+	float BaseWindDirectionDeg = 25.f;
+	float BaseGustSpeed = 1.f;
+	float BaseCalmBetweenGusts = 0.5f;
 	float UsedDensityScale = -1.f;                 // grass.densityScale and grass.CullDistanceScale the parts were made with
 	float UsedCullScale = -1.f;
 	int32 Retraced = 0;                            // tiles traced again because a trace met nothing
 	int32 Waiting = 0;                             // parts wanted but not made at the last tick
 	double WorkSeconds = 0.0;                      // all the work so far
+	double LastWakeTime = 0.0;
+	double LastMoverScanTime = 0.0;
 	int32 PartsMade = 0;
 	int32 PartsFreed = 0;
 	FVector LastCamera = FVector::ZeroVector;
