@@ -95,6 +95,37 @@ class PartyTests(unittest.TestCase):
         self.assertEqual(session.party_view["revision"], 9)
         self.assertEqual(session.party_revision, 9)
 
+    def test_party_poll_returns_current_view_without_revision_bump(self):
+        session = World.__new__(World)
+        session.runtime = 10
+        session.party_view = None
+        session.party_revision = 1
+        session.zone = None
+        session.players = {}
+        session.npcs = []
+        session.creatures = []
+
+        class Stream:
+            def __init__(self, frame):
+                self.data = __import__("io").BytesIO(frame)
+                self.sent = 0
+
+            def settimeout(self, seconds):
+                pass
+
+            def sendall(self, data):
+                self.sent += 1
+
+            def recv(self, size):
+                return self.data.read(size)
+
+        data = snapshot(revision=1)
+        frame = struct.pack("!IH", 2 + len(data), 212) + data
+        session.stream = Stream(frame)
+        view = session.party()
+        self.assertEqual(view["revision"], 1)
+        self.assertEqual(session.stream.sent, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

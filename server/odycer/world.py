@@ -263,13 +263,10 @@ class World:
     def party(self):
         if not self.runtime:
             raise ProtocolError("No active party session")
-        previous = self.party_revision
+        # sendSnapshot always answers (count=0 outside a party), so one read
+        # returns the current view without blocking on a revision change.
         self.send(212)
-        deadline = time.monotonic() + 4
-        while time.monotonic() < deadline:
-            self.receive(212, max(0.1, deadline - time.monotonic()))
-            if self.party_view is not None and self.party_revision > previous:
-                return self.party_view
+        self.receive(212, 4.0)
         if self.party_view is not None:
             return self.party_view
         raise ProtocolError("No party snapshot")

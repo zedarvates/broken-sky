@@ -1293,6 +1293,9 @@ void ABSOdycerMode::Finish()
 	PartyRows.Reset();
 	PartyLeader.Reset();
 	PartyResult.Reset();
+	PartyRevision = 0;
+	PartySequence = 0;
+	NextPartyPoll = 0.;
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())
