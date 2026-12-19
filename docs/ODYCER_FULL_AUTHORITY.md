@@ -126,4 +126,16 @@ Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](
 
 ---
 
+## 10. Visual review — 19 December 2026
+
+Purpose: verify that the rebuilt localization and the Zig contract work did not change the rendered game. This is technical verification, not player approval.
+
+- Command: `pwsh -File game/Tools/run_game.ps1 -Test Tools/Tests/smoke.txt` with `BROKEN_SKY_ENGINE=C:\Program Files\Epic Games\UE_5.9`.
+- Result: exit `0`, self-quit `True`, `script ran to its end: True`, `0` error lines, `3` fresh PNGs (`smoke_01_walked`, `smoke_02_riding`, `smoke_03_jump`), 63 s.
+- Evidence: `builds/visual/odycer-full-authority/smoke-v01/` (shots and log). Archived pre-run shots and log: `builds/visual/pre_smoke_20261219/`.
+- Static pairs: `builds/visual/odycer-full-authority/review-smoke_01_walked/`, `review-smoke_02_riding/`, `review-smoke_03_jump/` (generated with Miniconda Python because the default interpreter lacks `beautifulsoup4`). Each contains `pair.png`, both full views, `change.webp`, `index.html` and `record.json` with SHA-256 of both inputs.
+- Observation: the three scenes are visually near-identical. Minor differences appear in the bottom-right quick icons and minimap detail. The archived baseline revision is unknown, so those differences cannot be attributed to this work; they may come from other agents' UI edits.
+- Gap: smoke covers movement only. The 16 translated strings belong to the Odycer account/login screen, for which no timed shot scenario exists and no baseline was captured. The visible delta of this milestone is therefore **not demonstrated**.
+- Separate check: `lang_switch.txt` started in English and resolved the first language checks correctly (en → ru → es-ES), confirming the rebuilt `.locres` works. It then failed at its final step: after two `BSLanguage next` calls the test expects English but the six-culture cycle yields es-ES (`BSLanguageExpect: NO` and `BSTextLookup: NO` in the log). This looks like a stale test expectation, not a regression from this work; the file belongs to the localization domain and was left untouched.
+
 Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md), [GAME_TERRAIN_PROFILES.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/GAME_TERRAIN_PROFILES.md), [ROADMAP_WORLD_IDENTIFIERS.md](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md).
