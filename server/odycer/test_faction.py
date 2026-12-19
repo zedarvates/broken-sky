@@ -76,6 +76,31 @@ class FactionTests(unittest.TestCase):
         self.assertEqual(session.receive(999, 1), b"xx")
         self.assertEqual(session.faction_view, {"faction": "village", "standing": -7, "name": "Member"})
 
+    def test_receive_captures_standing_sync_before_runtime(self):
+        session = World.__new__(World)
+        session.runtime = 0
+        session.faction_view = None
+        session.zone = None
+        session.players = {}
+        session.npcs = []
+        session.creatures = []
+
+        class Stream:
+            def __init__(self, data):
+                self.data = __import__("io").BytesIO(data)
+
+            def settimeout(self, seconds):
+                pass
+
+            def recv(self, size):
+                return self.data.read(size)
+
+        payload = b"\x07village" + struct.pack("!i", -7) + b"Member"
+        data = frame(payload) + struct.pack("!IH", 4, 999) + b"xx"
+        session.stream = Stream(data)
+        self.assertEqual(session.receive(999, 1), b"xx")
+        self.assertEqual(session.faction_view, {"faction": "village", "standing": -7, "name": "Member"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -258,7 +258,9 @@ class World:
                 if expected == 212:
                     return data
                 continue
-            if opcode == 240 and self.runtime:
+            # standing_sync is pushed right after character_select, before
+            # self.runtime is assigned, so capture it regardless of runtime.
+            if opcode == 240:
                 try:
                     self.faction_view = faction_sync(data)
                 except ProtocolError:
