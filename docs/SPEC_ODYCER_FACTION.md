@@ -1,6 +1,6 @@
 # Spec — Réputation de factions dans le profil Broken Sky / Odycer
 
-> **Statut : non implémentée.** Cette spec corrige le catalogue initial, qui classait la réputation de factions en « faible effort ». Le stockage serveur est prêt, mais aucun opcode de fil n'est câblé et le montage est derrière un flag expérimental. Aucune route passerelle ni panneau client n'existe encore.
+> **Statut : passerelle + client (lecture seule) implémentés — `25cde26`, `c00d4df`.** Correction : `standing_sync` (240) est déjà câblé côté serveur Zig, mais non commité dans F:. Il envoie l'adhésion à une seule faction, pas la liste multi-factions supposée au départ. La consolidation de F: reste à faire.
 
 ## 1. Ce qui existe déjà
 
@@ -20,11 +20,11 @@ Entrées `id`, `name`, `description`, `initial_standing`, `allies`, `enemies`. `
 
 La lecture des réputations au montage est derrière `UO_FACTION_MOUNT_EXPERIMENTAL` (`temporalMountOptIn`). Sans ce flag, `faction_rows` / `faction_view` restent `null`.
 
-## 2. Le blocage réel
+## 2. Ce qui est déjà câblé (non commité dans F:)
 
-1. Aucun opcode câblé. `standing_sync = 240` est déclaré dans `src/core/core_types.zig:439` sous « Reputation (240-249) », mais aucun fichier ne le référence. `broken_sky.zig` intercepte les opcodes de groupe (`188`, `210`, `211`, `212`) sans branche réputation, donc `standing_sync` tombe dans le `else => return true` fail-closed.
-2. Montage expérimental. Sans `UO_FACTION_MOUNT_EXPERIMENTAL=1`, les réputations ne sont pas chargées au montage.
-3. Aucun chemin passerelle ni client. `server/odycer/gateway.py` et `world.py` n'exposent pas de route `/uo/factions`, et `BSOdycerMode.cpp` / `BSOdycerHUD.cpp` n'ont aucun panneau de réputation.
+1. `standing_sync` (240) est émis par `shop.zig sendSelectedFactionSync` à la sélection du personnage (`entity.zig:2180`) et après un changement de faction. Format `[1B len][faction UTF-8][4B standing i32 BE][name UTF-8]`, soit l'adhésion à une seule faction (`PlayerComponent.factionId()`), pas la liste des réputations.
+2. `catalog_factions.zig` (non suivi) : commande `/faction list / info / join`. Le join écrit `characters.faction_id` (durable, versionné).
+3. Ce travail est non commité et mélangé à un changeset énorme dans F: (`protocol.zig` +829, `entity.zig` +4484 lignes non commitées). La consolidation est l'étape critique restante.
 
 ## 3. Décision produit requise
 
@@ -39,10 +39,10 @@ La quête d'accueil de Reeves peut récompenser de la réputation `dawnglade_set
 
 ## 4. Découpage
 
-1. **Phase serveur (lecture seule)** : exposer un snapshot de réputation via `standing_sync` (240), fail-closed dans `broken_sky.zig` pour un personnage admis et lié au monde, et charger les réputations au montage pour le profil `sky` sans flag expérimental. Test unitaire Zig.
-2. **Phase passerelle** : route `/uo/factions` (lecture seule, `session` opaque) qui décode le snapshot en JSON. Tests `test_world.py`.
-3. **Phase client** : panneau Slate compact dans `BSOdycerHUD.cpp` affichant factions et réputations, alimenté par polling. Textes en `TEXT()` brut comme le panneau de groupe.
-4. **Validation** : banc deux comptes TLS (isolation par personnage, lecture seule), revue visuelle du panneau.
+1. **Phase serveur** : déjà codée (non commitée) dans F:. Consolider — committer `faction_system.zig`, `faction_catalog.zig`, `catalog_factions.zig` et les extraits faction de `shop.zig` / `entity.zig`.
+2. **Phase passerelle** : faite — `/uo/faction` lecture seule (`25cde26`).
+3. **Phase client** : faite — panneau `F` (`c00d4df`).
+4. **Validation** : banc de fil + revue visuelle, une fois F: consolidé.
 
 ## 5. Critères d'acceptation
 
