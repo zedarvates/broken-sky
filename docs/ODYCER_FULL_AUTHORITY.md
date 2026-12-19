@@ -97,6 +97,7 @@ Le guide de lancement des deux clients est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#
 - `zig build test-character-cycle build-server` sur le dépôt Zig compatible.
 - Banc 265 XP : `PASS`, preuve dans [bench_xp_conv_proof.json](evidence/bench_xp_conv_proof.json) (265 XP → niveau 3, 15 XP, 140/140 PV, reconnexion, 0 conflit).
 - Banc prefetch 43 octets : `PASS`, preuve dans [prefetch_43b_proof.json](evidence/prefetch_43b_proof.json) (`claim_ref_ns` 4 928 200 ns → 9 000 ns, 1 `MOUNT_PREFETCH`, 0 conflit).
+- Groupes (party) : banc de fil deux comptes TLS `PASS`, preuve dans [party_e2e_proof.json](evidence/party_e2e_proof.json) (invitation, acceptation, snapshot partagé, départ, auto-invitation refusée, 0 conflit).
 - Banc de grille : route de 387 traversées, arrêt devant l'obstacle ouest, récompense unique, second dépôt refusé, positions conservées après redémarrage ([ODYCER_ZONE.md](ODYCER_ZONE.md#L202-L245)).
 - Localisation : `lang_check.py` → `clean`, `loc.py check` → tous les textes traduits, 6 `.locres` régénérés.
 - Visuel : revue avant/après milestone selon `docs/visual-review/GUIDE.md`. Non faite pour la dernière milestone.
@@ -120,9 +121,10 @@ Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](
 - Banc 265 XP : terminé et prouvé.
 - Documentation opcodes / statuts / prefetch : synchronisée.
 - Extension `MountPrefetch` aux paquets 43 octets : compilée, testée et mesurée (4,93 ms → 0,009 ms) ; gain **à l'échelle multi-clients pas mesuré** (deux sessions simultanées sur le même compte refusées par ce build).
-- Localisation des 5 cultures : corrigée, `.locres` rebuildés.
+- Localisation : 11 cultures, `.locres` rebuildés (domaine d'un autre agent, non touché ici).
 - Règles agent : client C++ uniquement, max 2 worktrees, pas de toucher aux fichiers d'un autre agent.
-- Reste : consolidation des commits, mesure prefetch, validation jeu + revue visuelle, puis choix d'un élément du catalogue (factions/groupes en premier).
+- **Groupes (party)** : implémenté de bout en bout. Serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`, spec `SPEC_ODYCER_PARTY.md`. Banc de fil deux comptes TLS `PASS` (`f29d6e4`, preuve `evidence/party_e2e_proof.json`). Reste la revue visuelle du panneau avec deux vrais clients UE (le banc utilise les clients Python `world.py`).
+- **Réputation de factions** : spec `SPEC_ODYCER_FACTION.md`. Stockage serveur prêt, mais aucun opcode de fil câblé (`standing_sync` 240 déclaré, jamais référencé) et montage derrière `UO_FACTION_MOUNT_EXPERIMENTAL`. Effort réel supérieur à celui du catalogue initial.
 
 ---
 
@@ -138,4 +140,4 @@ Purpose: verify that the rebuilt localization and the Zig contract work did not 
 - Gap: smoke covers movement only. The 16 translated strings belong to the Odycer account/login screen, for which no timed shot scenario exists and no baseline was captured. The visible delta of this milestone is therefore **not demonstrated**.
 - Separate check: `lang_switch.txt` started in English and resolved the first language checks correctly (en → ru → es-ES), confirming the rebuilt `.locres` works. It then failed at its final step: after two `BSLanguage next` calls the test expects English but the six-culture cycle yields es-ES (`BSLanguageExpect: NO` and `BSTextLookup: NO` in the log). This looks like a stale test expectation, not a regression from this work; the file belongs to the localization domain and was left untouched.
 
-Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md), [GAME_TERRAIN_PROFILES.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/GAME_TERRAIN_PROFILES.md), [ROADMAP_WORLD_IDENTIFIERS.md](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md).
+Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [SPEC_ODYCER_PARTY.md](SPEC_ODYCER_PARTY.md), [SPEC_ODYCER_FACTION.md](SPEC_ODYCER_FACTION.md), [WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md), [GAME_TERRAIN_PROFILES.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/GAME_TERRAIN_PROFILES.md), [ROADMAP_WORLD_IDENTIFIERS.md](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md).
