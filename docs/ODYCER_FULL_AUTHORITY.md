@@ -124,7 +124,7 @@ Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](
 - Localisation : 11 cultures, `.locres` rebuildés (domaine d'un autre agent, non touché ici).
 - Règles agent : client C++ uniquement, max 2 worktrees, pas de toucher aux fichiers d'un autre agent.
 - **Groupes (party)** : implémenté de bout en bout. Serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`, spec `SPEC_ODYCER_PARTY.md`. Banc de fil deux comptes TLS `PASS` (`f29d6e4`, preuve `evidence/party_e2e_proof.json`). Reste la revue visuelle du panneau avec deux vrais clients UE (le banc utilise les clients Python `world.py`).
-- **Réputation de factions** : spec `SPEC_ODYCER_FACTION.md`. Stockage serveur prêt, mais aucun opcode de fil câblé (`standing_sync` 240 déclaré, jamais référencé) et montage derrière `UO_FACTION_MOUNT_EXPERIMENTAL`. Effort réel supérieur à celui du catalogue initial.
+- **Réputation de factions** : serveur, passerelle et client (lecture seule) implémentés. Serveur consolidé dans F: : moteur + catalogue Dawnglade `dawnglade_settlers`/`driftstone_cult` (`8941627ee`), `factionId`/`custom_faction` + `standing_sync` réel (`a021d9bc2`, `ea9dbefa3`), couche persistance/gardes (`9807abf72`), `/faction list/info/join` + dispatch chat (`0498e64cc`), reste du worktree serveur (`011210c2c`). Passerelle `/uo/faction` (`25cde26`), panneau client `F` (`c00d4df`). Reste : rebuild UE, revue visuelle, route de join côté passerelle si souhaitée.
 
 ---
 
