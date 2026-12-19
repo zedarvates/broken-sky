@@ -441,6 +441,45 @@ void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
 	PartyResult.Reset();
 }
 
+void ABSOdycerMode::RequestFaction()
+{
+	bFactionPoll = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/faction"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveFaction(Reply);
+		}, 20.f);
+}
+
+void ABSOdycerMode::ReceiveFaction(const FBSNetAnswer& Reply)
+{
+	bFactionPoll = false;
+	if (bDone) return;
+	if (!Reply.bCame)
+	{
+		FactionResult = TEXT("No answer from the server");
+		return;
+	}
+	if (!Reply.bOk)
+	{
+		FactionResult = Reply.Why;
+		return;
+	}
+	if (!Reply.Body.IsValid()) return;
+	const FString Id = Reply.Text(TEXT("faction"));
+	if (Id.IsEmpty())
+	{
+		FactionResult = TEXT("No faction data");
+		return;
+	}
+	FactionId = Id;
+	FactionName = Reply.Text(TEXT("name"));
+	FactionStanding = int32(Reply.Int(TEXT("standing"), 0));
+	FactionResult.Reset();
+}
+
 void ABSOdycerMode::RequestFood()
 {
 	bGearPending = bPending = true;
@@ -943,6 +982,17 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				RequestParty();
 			}
 		}
+		if (PC->WasInputKeyJustPressed(EKeys::F))
+		{
+			bFactionOpen = !bFactionOpen;
+			FactionResult.Reset();
+			NextFactionPoll = 0.;
+		}
+		if (bFactionOpen && !bFactionPoll && Now >= NextFactionPoll)
+		{
+			NextFactionPoll = Now + 3.;
+			RequestFaction();
+		}
 		if (bShopOpen && (IsFallen() || FVector::Dist2D(Confirmed, Vendor.Feet) > 400.)) bShopOpen = false;
 		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() &&
 			FVector::Dist2D(Confirmed, Vendor.Feet) <= 400.)
@@ -1296,6 +1346,13 @@ void ABSOdycerMode::Finish()
 	PartyRevision = 0;
 	PartySequence = 0;
 	NextPartyPoll = 0.;
+	bFactionOpen = false;
+	bFactionPoll = false;
+	FactionId.Reset();
+	FactionName.Reset();
+	FactionResult.Reset();
+	FactionStanding = 0;
+	NextFactionPoll = 0.;
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())

@@ -110,6 +110,12 @@ private:
 	int32 PartyRevision = 0, PartySequence = 0;
 	double NextPartyPoll = 0.;
 	bool bPartyOpen = false, bPartyPoll = false;
+	void RequestFaction();
+	void ReceiveFaction(const FBSNetAnswer& Reply);
+	FString FactionId, FactionName, FactionResult;
+	int32 FactionStanding = 0;
+	bool bFactionOpen = false, bFactionPoll = false;
+	double NextFactionPoll = 0.;
 	int32 ShopSequence = 0;
 	bool bShopOpen = false, bShopProbe = false, bVisitShop = false;
 	FVector QuestPoint = FVector::ZeroVector;

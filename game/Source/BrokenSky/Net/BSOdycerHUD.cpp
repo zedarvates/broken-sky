@@ -140,6 +140,26 @@ void ABSOdycerHUD::DrawHUD()
 			Label(TEXT("[P] Close     [Y] Accept     [L] Leave     [U] Invite nearest"),
 				L + 15 * U, T + (34 + Rows * 26) * U, .85f, Mist);
 	}
+	if (bReady && Mode->bFactionOpen)
+	{
+		const float W = 313 * U;
+		const float H = 62 * U;
+		const float L = Canvas->SizeX - W;
+		const float T = Canvas->SizeY - H - 12 * U;
+		DrawRect(Ink, L, T, W, H);
+		DrawRect(Gold, L, T, W, 2 * U);
+		Label(TEXT("FACTION"), L + 15 * U, T + 11 * U, 1.05f, Gold);
+		if (!Mode->FactionResult.IsEmpty())
+			Label(Mode->FactionResult, L + 15 * U, T + 34 * U, .9f, FLinearColor(1.f, .28f, .18f));
+		else if (Mode->FactionId.IsEmpty())
+			Label(TEXT("No faction data"), L + 15 * U, T + 34 * U, .98f, Mist);
+		else
+		{
+			const FString Line = FString::Printf(TEXT("%s (%s)  standing %d"),
+				*Mode->FactionId, *Mode->FactionName, Mode->FactionStanding);
+			Label(Line, L + 15 * U, T + 34 * U, .98f, White);
+		}
+	}
 	const auto* Mob = Mode->Zone.GetCreatures().Find(Mode->HewTarget);
 	if (bReady && Mob)
 	{
