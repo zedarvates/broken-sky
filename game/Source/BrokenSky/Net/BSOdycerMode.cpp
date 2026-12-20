@@ -16,6 +16,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
 
 namespace
 {
@@ -64,6 +66,8 @@ void ABSOdycerMode::BeginPlay()
 	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
 	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
 	bHewProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewProbe"));
+	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerPartyProbe="), PartyProbeRole);
+	bPartyProbe = PartyProbeRole == 1 || PartyProbeRole == 2;
 	if (!Zone.Start(GetWorld(), TestDirection, bWelcome) || (bResumeProbe && !Zone.bLoaded)) return Fail();
 	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
 	SentAt = FPlatformTime::Seconds();
@@ -1042,6 +1046,171 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	if (bPartyProbe && Zone.bLoaded && !ActorId.IsEmpty() && !bPartyPoll && !bFactionPoll)
+	{
+		auto TakeShot = [&](const TCHAR* Name)
+		{
+			if (FScreenshotRequest::IsScreenshotRequested()) return;
+			const FString File = FPaths::Combine(FPaths::ScreenShotDir(), Name);
+			FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+			UE_LOG(LogTemp, Display, TEXT("SkyClient party probe shot %s phase=%d rows=%d faction=%s"),
+				Name, PartyProbePhase, PartyRows.Num(), *FactionId);
+		};
+		if (PartyExitAt > 0. && Now >= PartyExitAt)
+		{
+			PartyExitAt = 0.;
+			Finish();
+			return;
+		}
+		if (PartyProbePhase == 0)
+		{
+			if (PartyShotAt == 0.) PartyShotAt = Now;
+			if (Peers.Num() > 0 && Now - PartyShotAt >= 1.5)
+			{
+				bPartyOpen = true;
+				NextPartyPoll = 0.;
+				PartyProbePhase = 1;
+				PartyShotAt = Now + 1.5;
+				UE_LOG(LogTemp, Display, TEXT("SkyClient party probe started role=%d peers=%d"), PartyProbeRole, Peers.Num());
+			}
+			else if (Now - Started > 90.)
+			{
+				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for peer"));
+				Finish();
+				return;
+			}
+		}
+		else if (PartyProbeRole == 1)
+		{
+			if (PartyProbePhase == 1 && Now >= PartyShotAt)
+			{
+				TakeShot(TEXT("party-leader-1-idle.png"));
+				FString Target;
+				double Best = TNumericLimits<double>::Max();
+				for (const auto& Pair : Peers)
+				{
+					const double Distance = FVector::Dist2D(Confirmed, Pair.Value);
+					if (Distance < Best) { Best = Distance; Target = Pair.Key; }
+				}
+				PartyProbePhase = 2;
+				PartyShotAt = Now + 4.0;
+				if (Target.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("SkyClient party probe no peer target")); Finish(); return; }
+				PartyResult.Reset();
+				SendParty(TEXT("invite"), Target);
+				UE_LOG(LogTemp, Display, TEXT("SkyClient party probe invite target=%s"), *Target);
+			}
+			else if (PartyProbePhase == 2 && Now >= PartyShotAt && PartyRows.Num() == 2)
+			{
+				TakeShot(TEXT("party-leader-2-joined.png"));
+				PartyProbePhase = 3;
+				PartyShotAt = Now + 5.0;
+			}
+			else if (PartyProbePhase == 3 && Now >= PartyShotAt)
+			{
+				if (PartyRows.Num() <= 1)
+				{
+					TakeShot(TEXT("party-leader-3-left.png"));
+					PartyProbePhase = 4;
+					PartyShotAt = Now + 1.4;
+				}
+				else if (Now - Started > 120.)
+				{
+					UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for leave"));
+					Finish();
+					return;
+				}
+			}
+			else if (PartyProbePhase == 4 && Now >= PartyShotAt)
+			{
+				bPartyOpen = false;
+				bFactionOpen = true;
+				NextFactionPoll = 0.;
+				PartyProbePhase = 5;
+				PartyShotAt = Now + 2.0;
+			}
+			else if (PartyProbePhase == 5 && Now >= PartyShotAt && (!FactionId.IsEmpty() || !FactionResult.IsEmpty()))
+			{
+				TakeShot(TEXT("faction-leader.png"));
+				PartyProbePhase = 6;
+				PartyShotAt = Now + 1.4;
+			}
+			else if (PartyProbePhase == 6 && Now >= PartyShotAt)
+			{
+				PartyProbePhase = 7;
+				PartyExitAt = Now + 0.4;
+			}
+			if (PartyExitAt == 0. && Now - Started > 160.)
+			{
+				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe watchdog role=1"));
+				Finish();
+				return;
+			}
+		}
+		else
+		{
+			if (PartyProbePhase == 1 && Now >= PartyShotAt)
+			{
+				if (PartyRows.Num() == 2)
+				{
+					TakeShot(TEXT("party-member-2-joined.png"));
+					PartyProbePhase = 2;
+					PartyShotAt = Now + 4.0;
+				}
+				else
+				{
+					PartyResult.Reset();
+					SendParty(TEXT("accept"), FString());
+					PartyShotAt = Now + 1.5;
+				}
+			}
+			else if (PartyProbePhase == 2 && Now >= PartyShotAt)
+			{
+				SendParty(TEXT("leave"), FString());
+				PartyProbePhase = 3;
+				PartyShotAt = Now + 2.5;
+			}
+			else if (PartyProbePhase == 3 && Now >= PartyShotAt)
+			{
+				if (PartyRows.Num() <= 1)
+				{
+					TakeShot(TEXT("party-member-3-left.png"));
+					PartyProbePhase = 4;
+					PartyShotAt = Now + 1.4;
+				}
+				else if (Now - Started > 110.)
+				{
+					UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for leave"));
+					Finish();
+					return;
+				}
+			}
+			else if (PartyProbePhase == 4 && Now >= PartyShotAt)
+			{
+				bPartyOpen = false;
+				bFactionOpen = true;
+				NextFactionPoll = 0.;
+				PartyProbePhase = 5;
+				PartyShotAt = Now + 2.0;
+			}
+			else if (PartyProbePhase == 5 && Now >= PartyShotAt && (!FactionId.IsEmpty() || !FactionResult.IsEmpty()))
+			{
+				TakeShot(TEXT("faction-member.png"));
+				PartyProbePhase = 6;
+				PartyShotAt = Now + 1.4;
+			}
+			else if (PartyProbePhase == 6 && Now >= PartyShotAt)
+			{
+				PartyProbePhase = 7;
+				PartyExitAt = Now + 0.4;
+			}
+			if (PartyExitAt == 0. && Now - Started > 150.)
+			{
+				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe watchdog role=2"));
+				Finish();
+				return;
+			}
+		}
+	}
 	SelectCreature(bManual && PC->WasInputKeyJustPressed(EKeys::Tab));
 	const auto* Mob = Zone.GetCreatures().Find(HewTarget);
 	const bool bStopForHew = bHewProbe && !bHewComplete && Mob &&
@@ -1362,7 +1531,7 @@ void ABSOdycerMode::Finish()
 		Session.Reset();
 		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/logout"), Request, [](const FBSNetAnswer&) {});
 	}
-	if (TestDirection || bResumeProbe) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
+	if (TestDirection || bResumeProbe || bPartyProbe) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
 }
 
 void ABSOdycerMode::EndPlay(const EEndPlayReason::Type Reason)

@@ -110,6 +110,12 @@ private:
 	int32 PartyRevision = 0, PartySequence = 0;
 	double NextPartyPoll = 0.;
 	bool bPartyOpen = false, bPartyPoll = false;
+	// Development probe: drives the party panel without a keyboard (-BSOdycerPartyProbe).
+	bool bPartyProbe = false;
+	int32 PartyProbeRole = 0;
+	int32 PartyProbePhase = 0;
+	bool bPartyShot = false;
+	double PartyShotAt = 0., PartyExitAt = 0.;
 	void RequestFaction();
 	void ReceiveFaction(const FBSNetAnswer& Reply);
 	FString FactionId, FactionName, FactionResult;

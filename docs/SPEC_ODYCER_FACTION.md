@@ -1,6 +1,6 @@
 # Spec — Réputation de factions dans le profil Broken Sky / Odycer
 
-> **Statut : serveur, passerelle et client (lecture seule) implémentés.** Consolidation F: terminée (voir §4). `standing_sync` (240) envoie l'adhésion à une seule faction, pas la liste multi-factions supposée au départ. Reste : rebuild UE, revue visuelle, et une route passerelle de join si elle est souhaitée.
+> **Statut : serveur, passerelle et client (lecture seule) implémentés et validés.** Consolidation F: terminée (voir §4). `standing_sync` (240) envoie l'adhésion à une seule faction, pas la liste multi-factions supposée au départ. Revue visuelle à deux clients UE faite le 20 décembre (panneau faction : `faction_outlaw` −1500 contre `neutral` 0). Reste : une route passerelle de join si le join depuis le client UE est souhaité.
 
 ## 1. Ce qui existe déjà
 
@@ -42,7 +42,7 @@ La quête d'accueil de Reeves peut récompenser de la réputation `dawnglade_set
 1. **Phase serveur** : faite et consolidée dans F: — moteur + catalogue Dawnglade (`8941627ee`), `factionId`/`custom_faction` + `sendSelectedFactionSync` réel (`a021d9bc2`), alignement `main.zig` (`ea9dbefa3`), couche persistance/gardes (`9807abf72`), `/faction` + dispatch chat (`0498e64cc`), reste du worktree serveur (`011210c2c`).
 2. **Phase passerelle** : faite — `/uo/faction` lecture seule (`25cde26`).
 3. **Phase client** : faite — panneau `F` (`c00d4df`), à recompiler et revoir visuellement.
-4. **Validation** : banc de fil à refaire contre le serveur consolidé, rebuild UE + revue visuelle. Une route passerelle `/uo/faction/join` reste à spécifier si le join depuis le client UE est souhaité.
+4. **Validation** : banc de fil et revue visuelle à deux clients UE faits (20 décembre, voir `ODYCER_FULL_AUTHORITY.md` §11). Une route passerelle `/uo/faction/join` reste à spécifier si le join depuis le client UE est souhaité.
 
 ## 5. Critères d'acceptation
 

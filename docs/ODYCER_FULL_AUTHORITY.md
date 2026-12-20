@@ -123,8 +123,8 @@ Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](
 - Extension `MountPrefetch` aux paquets 43 octets : compilée, testée et mesurée (4,93 ms → 0,009 ms) ; gain **à l'échelle multi-clients pas mesuré** (deux sessions simultanées sur le même compte refusées par ce build).
 - Localisation : 11 cultures, `.locres` rebuildés (domaine d'un autre agent, non touché ici).
 - Règles agent : client C++ uniquement, max 2 worktrees, pas de toucher aux fichiers d'un autre agent.
-- **Groupes (party)** : implémenté de bout en bout. Serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`, spec `SPEC_ODYCER_PARTY.md`. Banc de fil deux comptes TLS `PASS` (`f29d6e4`, preuve `evidence/party_e2e_proof.json`). Reste la revue visuelle du panneau avec deux vrais clients UE (le banc utilise les clients Python `world.py`).
-- **Réputation de factions** : serveur, passerelle et client (lecture seule) implémentés. Serveur consolidé dans F: : moteur + catalogue Dawnglade `dawnglade_settlers`/`driftstone_cult` (`8941627ee`), `factionId`/`custom_faction` + `standing_sync` réel (`a021d9bc2`, `ea9dbefa3`), couche persistance/gardes (`9807abf72`), `/faction list/info/join` + dispatch chat (`0498e64cc`), reste du worktree serveur (`011210c2c`). Passerelle `/uo/faction` (`25cde26`), panneau client `F` (`c00d4df`). Reste : rebuild UE, revue visuelle, route de join côté passerelle si souhaitée.
+- **Groupes (party)** : implémenté de bout en bout. Serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`, spec `SPEC_ODYCER_PARTY.md`. Banc de fil deux comptes TLS `PASS` (`f29d6e4`, preuve `evidence/party_e2e_proof.json`). Revue visuelle à deux clients UE faite le 20 décembre (voir §11).
+- **Réputation de factions** : serveur, passerelle et client (lecture seule) implémentés et validés. Serveur consolidé dans F: : moteur + catalogue Dawnglade `dawnglade_settlers`/`driftstone_cult` (`8941627ee`), `factionId`/`custom_faction` + `standing_sync` réel (`a021d9bc2`, `ea9dbefa3`), couche persistance/gardes (`9807abf72`), `/faction list/info/join` + dispatch chat (`0498e64cc`), reste du worktree serveur (`011210c2c`). Passerelle `/uo/faction` (`25cde26`) avec correctif de capture pendant `enter` (`46d60c2`), panneau client `F` (`c00d4df`). Revue visuelle à deux clients UE faite le 20 décembre (§11). Reste : route de join côté passerelle si souhaitée.
 
 ---
 
@@ -139,5 +139,19 @@ Purpose: verify that the rebuilt localization and the Zig contract work did not 
 - Observation: the three scenes are visually near-identical. Minor differences appear in the bottom-right quick icons and minimap detail. The archived baseline revision is unknown, so those differences cannot be attributed to this work; they may come from other agents' UI edits.
 - Gap: smoke covers movement only. The 16 translated strings belong to the Odycer account/login screen, for which no timed shot scenario exists and no baseline was captured. The visible delta of this milestone is therefore **not demonstrated**.
 - Separate check: `lang_switch.txt` started in English and resolved the first language checks correctly (en → ru → es-ES), confirming the rebuilt `.locres` works. It then failed at its final step: after two `BSLanguage next` calls the test expects English but the six-culture cycle yields es-ES (`BSLanguageExpect: NO` and `BSTextLookup: NO` in the log). This looks like a stale test expectation, not a regression from this work; the file belongs to the localization domain and was left untouched.
+
+
+---
+
+## 11. Visual review — party and faction panels, two UE clients — 20 December 2026
+
+Purpose: verify the Slate party panel (`P`) and faction panel (`F`), and the gateway `/uo/faction` capture, with two real Unreal 5.9 clients instead of Python wire clients.
+
+- Build: `BrokenSkyEditor Win64 Development` succeeded. `BSOdycerMode` gained a development probe (`-BSOdycerPartyProbe=1|2`) that drives both panels without a keyboard and requests frames with `FScreenshotRequest`.
+- Setup: isolated PostgreSQL 18, native Zig server (`broken_sky_west`, West Field grid `27b6…`), gateway `server/odycer/gateway.py` served over HTTP on 127.0.0.1:7700, disposable accounts `visparty_a` / `visparty_b`, fresh heroes `VispolA` (id 5) and `VispolB` (id 6). Hero 5 carried `faction_id = faction_outlaw` (standing −1500) set offline before the run; hero 6 stayed `neutral`.
+- Run: two offscreen D3D12 clients at 1280×720, `-BSOdycerWestField -BSOdycerPartyProbe=1|2`; both exited 0.
+- Evidence (private): `builds/visual/odycer-full-authority/party-faction-review-v01/` with `shots/` (7 PNG), `review.json`, `client-a.log`, `client-b.log`, `game_visual_2.stderr.log`, `run_review.py`.
+- Observed: the party panel shows `No party yet`, then `178 (leader) online alive 100/100 HP` and `179 online alive 100/100 HP` on both clients after invite/accept, then only the leader after leaving. The faction panel shows `faction_outlaw (Member) standing -1500` on client A and `neutral (Neutral) standing 0` on client B. The server log shows the `PARTY:` invite/create/join/accept/leave sequence with no errors. A gateway timeline bug was fixed during this work: `standing_sync` (240) is pushed before `world.runtime` is assigned and is now captured during `enter` (`46d60c2`).
+- Limits: the probe sets the panel state directly and requests the frames, so physical key presses were not exercised; rendering is offscreen; the new panels have no before/after baseline pair; panel strings remain raw `TEXT()`.
 
 Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [SPEC_ODYCER_PARTY.md](SPEC_ODYCER_PARTY.md), [SPEC_ODYCER_FACTION.md](SPEC_ODYCER_FACTION.md), [WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md), [GAME_TERRAIN_PROFILES.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/GAME_TERRAIN_PROFILES.md), [ROADMAP_WORLD_IDENTIFIERS.md](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md).
