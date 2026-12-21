@@ -1,10 +1,13 @@
 # Return to the village (hud-001, point 5): the row's texts go through the game's tables. BSReturnRowText lists what
-# the row and its small lines show; in English each is its source, after the menu's Language row is clicked each is
+# the row and its small lines show; in English each is its source, after selecting Russian in General settings each is
 # translated. No picture: the texts are checked here only (the log stays in Saved/).
 # Run: python Tools/run_batch.py --name returnwords --test hud_return_words --timeout 120 --keep "BSReturnRowText|PASS|FAIL"
 0.5 BSUIScale 1.0
 1.0 BSReturnRowText expect_english
 1.4 BSUIKey Escape
-2.0 BSUIClick pause 0.5 0.771
+2.0 BSUIClick pause 0.5 0.446
+2.4 BSUIClick settings 0.789 0.125
+2.7 BSUIClick settings 0.722 0.245
+2.9 BSLanguageExpect ru
 3.0 BSReturnRowText expect_translated
 3.6 quit

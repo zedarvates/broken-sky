@@ -1,0 +1,11 @@
+{
+ "A rune stone is on your map: {Blessing}.": "Auf Ihrer Karte befindet sich ein Runenstein: {Blessing}.",
+ "{Blessing}: {What}, for {Minutes} minutes.": "{Blessing}: {What}, für {Minutes} Minuten.",
+ "{Minutes} min {Seconds} s": "{Minutes} min {Seconds} s",
+ "{Seconds} s": "{Seconds} s",
+ "{Minutes}m": "{Minutes}m",
+ "{Seconds}s": "{Seconds}s",
+ "You cannot do that while dead.": "Das kann man nicht tun, solange man tot ist.",
+ "You are too far away.": "Du bist zu weit weg.",
+ "The stone rests. Touch it again in {Time}.": "Der Stein ruht. Berühren Sie es erneut in {Time}."
+}

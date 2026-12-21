@@ -952,7 +952,7 @@ int32 SBSMapWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 		{
 			continue;
 		}
-		const float Half = Paint.Measure(RegionType.bUpper ? FBSText::Tr(Label.Text).ToUpper() : Label.Text, RegionType.Font) * 0.5f + 6.f;
+		const float Half = Paint.Measure(RegionType.bUpper ? FBSText::Upper(FBSText::Tr(Label.Text)) : Label.Text, RegionType.Font) * 0.5f + 6.f;
 		// A region's name keeps clear of the marks (drawn over the names): where one would lie under it (a rune stone, a
 		// signpost), it goes up or down a line, or aside, to the first spot that is clear and inside the picture
 		// (travel-001: the Lantern Wood's rune stone stood on "The Skysteps" at the whole zone).
@@ -1014,7 +1014,7 @@ int32 SBSMapWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 				Paint.DiscFill(At, 1.8f, Style.Color(TEXT("thread.300")));
 			}
 			const float Gap = bGoalNow ? 23.f : 5.f;
-			const float Half = Paint.Measure(PlaceType.bUpper ? FBSText::Tr(Label.Text).ToUpper() : Label.Text, PlaceType.Font) * 0.5f + 4.f;
+			const float Half = Paint.Measure(PlaceType.bUpper ? FBSText::Upper(FBSText::Tr(Label.Text)) : Label.Text, PlaceType.Font) * 0.5f + 4.f;
 			const FBox2f Under(FVector2f(Anchor.X - Half, Anchor.Y + Gap), FVector2f(Anchor.X + Half, Anchor.Y + Gap + 16.f));
 			const FBox2f Over(FVector2f(Anchor.X - Half, Anchor.Y - Gap - 16.f), FVector2f(Anchor.X + Half, Anchor.Y - Gap));
 			// A name is written only wholly inside the map (an edge on the map's edge is inside).
@@ -1165,7 +1165,7 @@ int32 SBSMapWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeo
 	const auto MeasureLegend = [&](const FString& Words)
 	{
 		const FString Shown = FBSText::Tr(Words);
-		LegendWords = FMath::Max(LegendWords, FBSUIPaint::MeasureRaw(LegendType.bUpper ? Shown.ToUpper() : Shown, LegendType.Font, Paint.GetScale()));
+		LegendWords = FMath::Max(LegendWords, FBSUIPaint::MeasureRaw(LegendType.bUpper ? FBSText::Upper(Shown) : Shown, LegendType.Font, Paint.GetScale()));
 	};
 	for (const TCHAR* Words : { BSLOC("You"), BSLOC("A quest"), BSLOC("Hand in"), BSLOC("A goal") })
 	{

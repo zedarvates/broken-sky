@@ -1,0 +1,11 @@
+{
+ "A rune stone is on your map: {Blessing}.": "지도에 룬석이 있습니다: {Blessing}.",
+ "{Blessing}: {What}, for {Minutes} minutes.": "{Blessing}: {What}, {Minutes}분 동안.",
+ "{Minutes} min {Seconds} s": "{Minutes} 분 {Seconds} 초",
+ "{Seconds} s": "{Seconds} 초",
+ "{Minutes}m": "{Minutes}m",
+ "{Seconds}s": "{Seconds}",
+ "You cannot do that while dead.": "죽은 상태에서는 그렇게 할 수 없습니다.",
+ "You are too far away.": "당신은 너무 멀리 떨어져 있습니다.",
+ "The stone rests. Touch it again in {Time}.": "돌이 놓여 있습니다. {Time}에서 다시 터치하세요."
+}

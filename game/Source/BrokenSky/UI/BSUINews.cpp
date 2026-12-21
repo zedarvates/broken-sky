@@ -15,7 +15,7 @@ namespace
 	FString ShownWords(const FString& Words, bool bUpper)
 	{
 		const FString Said = FBSText::Tr(Words);
-		return bUpper ? Said.ToUpper() : Said;
+		return bUpper ? FBSText::Upper(Said) : Said;
 	}
 
 	/**

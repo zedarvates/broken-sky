@@ -1,0 +1,11 @@
+{
+ "A rune stone is on your map: {Blessing}.": "يوجد حجر رون على خريطتك: {Blessing}.",
+ "{Blessing}: {What}, for {Minutes} minutes.": "{Blessing}: {What}، لمدة {Minutes} دقيقة.",
+ "{Minutes} min {Seconds} s": "{Minutes} دقيقة {Seconds} ثانية",
+ "{Seconds} s": "{Seconds} ق",
+ "{Minutes}m": "{Minutes}م",
+ "{Seconds}s": "{Seconds}س",
+ "You cannot do that while dead.": "لا يمكنك أن تفعل ذلك وأنت ميت.",
+ "You are too far away.": "أنت بعيد جداً.",
+ "The stone rests. Touch it again in {Time}.": "الحجر يستريح. المسها مرة أخرى في {Time}."
+}

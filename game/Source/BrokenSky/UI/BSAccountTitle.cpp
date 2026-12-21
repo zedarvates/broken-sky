@@ -6,6 +6,7 @@
 #include "BSNetSettings.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -185,6 +186,12 @@ void UBSUISubsystem::StartAccountTitle()
 		{
 			CallAccount(EBSAccountCall::Realms);
 		}
+		else if (!bCheckedLaunchTerms)
+		{
+			bCheckedLaunchTerms = true;
+			Model.Account.bLaunchTerms = Model.Account.bReadingTerms = Model.Account.bTermsRequired = true;
+			CallAccount(EBSAccountCall::Terms);
+		}
 	}
 }
 
@@ -253,6 +260,36 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 	}
 	if (!bServerAction && (!A.Active() || !Net))
 	{
+		return;
+	}
+	if (A.bReadingTerms)
+	{
+		if (Action == Act::Decline)
+		{
+			if (A.bTermsRequired)
+			{
+				Net->Logout();
+				AccountPage(Page::Login);
+			}
+			else A.bReadingTerms = false;
+		}
+		else if (Action == Act::Accept && A.bTermsRequired && !A.TermsRevision.IsEmpty() && A.bLaunchTerms)
+		{
+			A.PendingTerms = A.TermsRevision;
+			A.bLaunchTerms = A.bReadingTerms = A.bTermsRequired = false;
+		}
+		else if (Action == Act::Accept && A.bTermsRequired && !A.TermsRevision.IsEmpty() && Net->IsLoggedIn())
+		{
+			CallAccount(Call::Accept);
+		}
+		else if (Action == Act::Refresh) CallAccount(Call::Terms);
+		return;
+	}
+	if (Action == Act::Terms && A.Page == Page::Login)
+	{
+		A.PendingTerms.Reset();
+		A.bReadingTerms = true;
+		CallAccount(Call::Terms);
 		return;
 	}
 	PlaySound(TEXT("click"));
@@ -357,6 +394,7 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 	}
 	if (Action == Act::Register || Action == Act::Forgot)
 	{
+		A.PendingTerms.Reset();
 		if (UBSNetSettings::Get()->bOdycerLogin) return;
 		AccountPage(Action == Act::Register ? Page::Register : Page::Forgot);
 		return;
@@ -470,6 +508,17 @@ void UBSUISubsystem::CallAccount(EBSAccountCall Call)
 	const TCHAR* Route = nullptr;
 	switch (Call)
 	{
+	case Op::Terms:
+		A.TermsText.Reset();
+		A.TermsRevision.Reset();
+		A.TermsEdition.Reset();
+		Body->SetStringField(TEXT("language"), FBSText::GetLanguage());
+		Route = TEXT("/terms");
+		break;
+	case Op::Accept:
+		Body->SetStringField(TEXT("revision"), A.TermsRevision);
+		Route = TEXT("/terms/accept");
+		break;
 	case Op::Login:
 		Body->SetStringField(TEXT("kind"), UBSNetSettings::Get()->bOdycerLogin ? TEXT("odycer") : TEXT("email"));
 		Route = TEXT("/login");
@@ -510,7 +559,7 @@ void UBSUISubsystem::CallAccount(EBSAccountCall Call)
 			Body->SetObjectField(TEXT("identity"), Identity);
 		}
 	}
-	else if (Call != Op::Realms)
+	else if (Call != Op::Realms && Call != Op::Terms && Call != Op::Accept)
 	{
 		Body->SetStringField(Call == Op::Login && UBSNetSettings::Get()->bOdycerLogin ? TEXT("username") : TEXT("email"), Model.TitleAccount);
 		if (Call != Op::Resend && Call != Op::RequestReset)
@@ -572,11 +621,59 @@ void UBSUISubsystem::AccountReply(EBSAccountCall Call, const FBSNetAnswer& Answe
 	};
 	if (!Answer.bOk || !Answer.Body.IsValid())
 	{
+		A.PendingTerms.Reset();
+		if (Answer.Why == TEXT("terms_required") && Net->IsLoggedIn() && Call != Op::Terms)
+		{
+			// A new edition may appear even between choosing a hero and asking for a ticket.
+			AccountPage(Page::Login);
+			A.bTermsRequired = A.bReadingTerms = true;
+			CallAccount(Op::Terms);
+			return;
+		}
+		if (A.bReadingTerms && Answer.Why != TEXT("session_unknown"))
+		{
+			A.bError = true;
+			A.TermsRevision.Reset();
+			return;
+		}
 		Refused(Answer.Why);
 		return;
 	}
 	switch (Call)
 	{
+	case Op::Terms:
+		A.TermsText = Answer.Text(TEXT("text"));
+		A.TermsEdition = Answer.Text(TEXT("edition"));
+		A.TermsRevision = Answer.Text(TEXT("revision"));
+		A.bError = A.TermsText.TrimStartAndEnd().IsEmpty() || A.TermsText.Len() > 16384
+			|| A.TermsEdition.IsEmpty() || A.TermsEdition.Len() > 32 || A.TermsRevision.Len() != 64;
+		if (A.bError) A.TermsRevision.Reset();
+		if (!A.bError && A.bLaunchTerms && GConfig)
+		{
+			// A display preference only. The server independently checks every account.
+			FString Seen;
+			if (GConfig->GetString(TEXT("BrokenSky.Title"), TEXT("SeenEdition"), Seen, GGameUserSettingsIni)
+				&& Seen == A.TermsRevision)
+			{
+				A.bLaunchTerms = A.bReadingTerms = A.bTermsRequired = false;
+			}
+		}
+		break;
+	case Op::Accept:
+		if (Answer.Text(TEXT("revision")) != A.TermsRevision)
+		{
+			A.bError = true;
+			A.TermsRevision.Reset();
+			return;
+		}
+		if (GConfig)
+		{
+			GConfig->SetString(TEXT("BrokenSky.Title"), TEXT("SeenEdition"), *A.TermsRevision, GGameUserSettingsIni);
+			GConfig->Flush(false, GGameUserSettingsIni);
+		}
+		A.bReadingTerms = A.bTermsRequired = false;
+		CallAccount(Op::Realms);
+		break;
 	case Op::Login:
 	case Op::Confirm:
 		ClearTitleSecrets();
@@ -587,6 +684,13 @@ void UBSUISubsystem::AccountReply(EBSAccountCall Call, const FBSNetAnswer& Answe
 			return;
 		}
 		Model.TitleAccount.Empty();
+		if (Call == Op::Login && !A.PendingTerms.IsEmpty())
+		{
+			A.TermsRevision = MoveTemp(A.PendingTerms);
+			A.bReadingTerms = A.bTermsRequired = true;
+			CallAccount(Op::Accept);
+			return;
+		}
 		CallAccount(Op::Realms);
 		break;
 	case Op::Register:

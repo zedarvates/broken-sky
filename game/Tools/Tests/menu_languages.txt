@@ -1,0 +1,23 @@
+# L_Dev 1280x720. Change from login and then from the pause menu.
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+1.9 BSLanguageExpect en
+2.2 BSUIClick screen 0.17 0.769
+2.6 BSUIExpect settings open
+2.9 BSUIClick settings 0.789 0.110
+3.3 BSUIClick settings 0.278 0.496
+3.7 BSLanguageExpect fr
+4.2 shot general_fr
+4.5 BSUIKey Escape
+5.0 shot title_fr
+5.4 BSUITitle 0
+6.0 BSUIWindow menu 1
+6.5 BSUIClick pause 0.5 0.446
+6.9 BSUIExpect settings open
+7.2 BSUIClick settings 0.789 0.110
+7.7 shot languages_fr
+8.1 BSUIClick settings 0.278 0.216
+8.5 BSLanguageExpect en
+9.0 shot general_en
+9.5 quit

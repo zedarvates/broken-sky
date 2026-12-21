@@ -317,10 +317,14 @@ void FBSUIStyle::BuildFonts()
 	// Chinese (Simplified) and Japanese (lang-002, 9 Dec 2026): Noto Sans SC and Noto Sans JP (SIL OFL 1.1,
 	// SourceArt/UI/Fonts/NotoSansCJK-OFL.txt), cut to the characters of GB 2312 and JIS X 0208 with CJK punctuation,
 	// full-width forms and kana (Tools/Lang/subset_cjk.py), in every family, so the Latin letters keep their faces.
+	// Korean and Arabic (lang-003, 19 Dec 2026): Noto Sans KR and Noto Sans Arabic (SIL OFL 1.1,
+	// SourceArt/UI/Fonts/NotoSansKR-OFL.txt and NotoSansArabic-OFL.txt), cut to Hangul and Arabic with punctuation
+	// (Tools/Lang/subset_scripts.py). Slate shapes and orders Arabic with HarfBuzz.
 	// A sub-font that names its cultures is favoured by them and ignored by the others (Slate's FCompositeSubFont):
 	// the Japanese one draws the shared ideographs in Japanese shapes for Japanese, the Chinese one in Chinese shapes
-	// for Chinese, and two without a culture draw the languages' own names in the menus of every other language
-	// ("简体中文", "日本語"). The bold face goes to the family's faces of weight 600 and more.
+	// for Chinese, the Korean one draws Hangul and its punctuation for Korean, the Arabic one draws Arabic letters for
+	// Arabic, and the ones without a culture draw the languages' own names in the menus of every other language
+	// ("简体中文", "日本語", "한국어", "العربية"). The bold face goes to the family's faces of weight 600 and more.
 	struct FCodeRange
 	{
 		int32 From;
@@ -339,21 +343,37 @@ void FBSUIStyle::BuildFonts()
 	};
 	static const FCodeRange Ideographs{ 0x4E00, 0x9FFF }, IdeographsA{ 0x3400, 0x4DBF }, CjkPunctuation{ 0x3000, 0x303F },
 		Kana{ 0x3040, 0x30FF }, KanaSmall{ 0x31F0, 0x31FF }, FullWidth{ 0xFF00, 0xFF65 }, HalfKana{ 0xFF66, 0xFF9F },
-		HalfWidth{ 0xFFA0, 0xFFEF };   // half-width katakana goes with the kana (to the Japanese face), the other forms with the ideographs
+		HalfWidth{ 0xFFA0, 0xFFEF },   // half-width katakana goes with the kana (to the Japanese face), the other forms with the ideographs
+		Hangul{ 0xAC00, 0xD7A3 }, HangulJamo{ 0x1100, 0x11FF }, HangulCompat{ 0x3130, 0x318F },
+		HangulExtA{ 0xA960, 0xA97F }, HangulExtB{ 0xD7B0, 0xD7FF },
+		Arabic{ 0x0600, 0x06FF }, ArabicSupp{ 0x0750, 0x077F }, ArabicExtB{ 0x0870, 0x089F }, ArabicExtA{ 0x08A0, 0x08FF },
+		ArabicPresA{ 0xFB50, 0xFDFF }, ArabicPresB{ 0xFE70, 0xFEFF }, GeneralPunctuation{ 0x2000, 0x206F };
 	static const TCHAR* SC = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansSC_Regular");
 	static const TCHAR* SCBold = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansSC_Bold");
 	static const TCHAR* JP = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansJP_Regular");
 	static const TCHAR* JPBold = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansJP_Bold");
+	static const TCHAR* KR = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansKR_Regular");
+	static const TCHAR* KRBold = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansKR_Bold");
+	static const TCHAR* AR = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansArabic_Regular");
+	static const TCHAR* ARBold = TEXT("/Game/BrokenSky/UI/Fonts/F_UI_NotoSansArabic_Bold");
 	static const TCHAR* SCFile = TEXT("SourceArt/UI/Fonts/NotoSansSC-Regular-Subset.otf");
 	static const TCHAR* SCBoldFile = TEXT("SourceArt/UI/Fonts/NotoSansSC-Bold-Subset.otf");
 	static const TCHAR* JPFile = TEXT("SourceArt/UI/Fonts/NotoSansJP-Regular-Subset.otf");
 	static const TCHAR* JPBoldFile = TEXT("SourceArt/UI/Fonts/NotoSansJP-Bold-Subset.otf");
+	static const TCHAR* KRFile = TEXT("SourceArt/UI/Fonts/NotoSansKR-Regular-Subset.ttf");
+	static const TCHAR* KRBoldFile = TEXT("SourceArt/UI/Fonts/NotoSansKR-Bold-Subset.ttf");
+	static const TCHAR* ARFile = TEXT("SourceArt/UI/Fonts/NotoSansArabic-Regular-Subset.ttf");
+	static const TCHAR* ARBoldFile = TEXT("SourceArt/UI/Fonts/NotoSansArabic-Bold-Subset.ttf");
 	static const FCompanion Companions[] = {
 		{ TEXT("display"), TEXT("/Game/BrokenSky/UI/Fonts/F_UI_CormorantSC_Bold"), TEXT("SourceArt/UI/Fonts/CormorantSC-Bold.ttf"), nullptr, nullptr, TEXT(""), 1.12f, { { 0x0400, 0x052F } } },
 		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT("ja"), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, Kana, KanaSmall, FullWidth, HalfKana, HalfWidth } },
 		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT("zh-Hans;zh-CN;zh-SG;zh"), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
+		{ nullptr, KR, KRFile, KRBold, KRBoldFile, TEXT("ko"), 1.0f, { Hangul, HangulJamo, HangulCompat, HangulExtA, HangulExtB, CjkPunctuation, FullWidth, HalfWidth, GeneralPunctuation } },
+		{ nullptr, AR, ARFile, ARBold, ARBoldFile, TEXT("ar"), 1.0f, { Arabic, ArabicSupp, ArabicExtB, ArabicExtA, ArabicPresA, ArabicPresB, GeneralPunctuation } },
 		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT(""), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
 		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT(""), 1.0f, { Kana, KanaSmall, HalfKana } },
+		{ nullptr, KR, KRFile, KRBold, KRBoldFile, TEXT(""), 1.0f, { Hangul, HangulJamo, HangulCompat, HangulExtA, HangulExtB } },
+		{ nullptr, AR, ARFile, ARBold, ARBoldFile, TEXT(""), 1.0f, { Arabic, ArabicSupp, ArabicExtB, ArabicExtA, ArabicPresA, ArabicPresB } },
 	};
 	auto LoadFace = [this](const TCHAR* AssetPath, const TCHAR* FilePath, UObject*& OutAsset, FString& OutFile)
 	{

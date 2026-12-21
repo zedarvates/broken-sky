@@ -6,6 +6,8 @@
 #include "BSSaveSubsystem.h"
 #include "BSUISettings.h"
 #include "BSNetSettings.h"
+#include "BSNetAccount.h"
+#include "BSNetCall.h"
 #include "BSLoadingSubsystem.h"
 #include "BSScenery.h"
 #include "Misc/ConfigCacheIni.h"
@@ -135,11 +137,6 @@ namespace
 		const float Left = Panel.Min.X + 40.f + (Half + 12.f) * static_cast<float>(Index);
 		return FBox2f(FVector2f(Left, Panel.Min.Y + 290.f), FVector2f(Left + Half, Panel.Min.Y + 324.f));
 	}
-	/** Under the panel (which stays as it was, with every test's click on it): the language. */
-	FBox2f LoginLanguageRect(const FBox2f& Panel)
-	{
-		return FBox2f(FVector2f(Panel.Min.X + 40.f, Panel.Max.Y + 12.f), FVector2f(Panel.Max.X - 40.f, Panel.Max.Y + 46.f));
-	}
 
 	// ---- the hero list: the list at the left, the hero on the stage, his name and the way in under him.
 	/** The list stands at the top of the chooser's column (the sheet's create.panel), so a click by its share lands at any size. */
@@ -161,10 +158,8 @@ namespace
 	{
 		return FBox2f(FVector2f(Back.Max.X + 12.f, Back.Min.Y), FVector2f(Back.Max.X + 12.f + Back.GetSize().X, Back.Max.Y));
 	}
-	/** Back on the New Hero page: at the bottom right, the sheet's select.back mirrored. Since the start armour's rows the
-	 *  chooser fills the left column nearly to the foot of the smallest sheet (1600 x 900), and Back at the bottom left
-	 *  stood over the feet row. A test's BSUIClick select.back finds it here on this page (BSUICheats.cpp, PartPointOf). */
-	FBox2f CreateBackRect(const FBox2f& Back, const FVector2f& Screen)
+	/** Mirror the left footer on the right for Server and News, or Back on the New Hero page. */
+	FBox2f MirrorFooterButton(const FBox2f& Back, const FVector2f& Screen)
 	{
 		return FBox2f(FVector2f(Screen.X - Back.Max.X, Back.Min.Y), FVector2f(Screen.X - Back.Min.X, Back.Max.Y));
 	}
@@ -310,9 +305,9 @@ namespace
 			const float Content = bRealms ? List + 64.f : bServers ? List + 76.f * 2.f + 56.f : Fields * 76.f + 56.f;
 			const float Height = Content + (bLogin ? 246.f : (bRealms || bServers) ? 154.f : 154.f);
 			const FBox2f Base = LoginPanelRect(Style, Settings, Screen);
-			// The login has one more button below the frame. Keep it above the title's footer.
+			// Keep the panel above the title's footer.
 			const float Footer = GroupRect(Style, TEXT("title.version"), Screen).Min.Y;
-			const float Top = FMath::Min(Base.Min.Y, Footer - Height - (bLogin ? 54.f : 8.f));
+			const float Top = FMath::Min(Base.Min.Y, Footer - Height - 8.f);
 			Box = FBox2f(FVector2f(Base.Min.X, Top), FVector2f(Base.Max.X, Top + Height));
 			const float L = Box.Min.X + 40.f, R = Box.Max.X - 40.f;
 			float Y = Top + Content;
@@ -358,69 +353,69 @@ namespace
 		}
 	}
 
-	struct FBSTitleNewsCache { bool bLoaded=false; FString Heading; TArray<FString> Lines; };
-	static FBSTitleNewsCache& GetTitleNewsCache()
+	// Bundled fallback for offline play and the first request before a server bulletin arrives.
+	struct FTitleNews
 	{
-		static FBSTitleNewsCache C;
-		if (C.bLoaded) return C;
-		C.bLoaded = true;
-		C.Heading = TEXT("News & Patch Notes");
-		FString Text;
-		FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/news.json")));
-		TSharedPtr<FJsonObject> Root; const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text);
-		if (FJsonSerializer::Deserialize(R, Root) && Root.IsValid())
+		struct FArticle
 		{
-			FString H; if (Root->TryGetStringField(TEXT("title"), H) && !H.IsEmpty()) C.Heading = H;
+			FString Date;
+			FString Title;
+			TArray<FString> Lines;
+		};
+		FString Heading = BSLOC("News");
+		TArray<FArticle> Articles;
+
+		FTitleNews()
+		{
+			FString Text;
+			TSharedPtr<FJsonObject> Root;
+			if (!FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/news.json")))
+				|| !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root) return;
+
+			FString Title;
+			if (Root->TryGetStringField(TEXT("title"), Title) && !Title.IsEmpty()) Heading = Title;
 			const TArray<TSharedPtr<FJsonValue>>* Items = nullptr;
-			if (Root->TryGetArrayField(TEXT("items"), Items))
+			if (!Root->TryGetArrayField(TEXT("items"), Items)) return;
+			for (const TSharedPtr<FJsonValue>& Item : *Items)
 			{
-				for (const TSharedPtr<FJsonValue>& V : *Items)
-				{
-					const TSharedPtr<FJsonObject>* O = nullptr; if (!V.IsValid() || !V->TryGetObject(O) || !O->IsValid()) continue;
-					FString Date, Title; (*O)->TryGetStringField(TEXT("date"), Date); (*O)->TryGetStringField(TEXT("title"), Title);
-					FString Head = Date.IsEmpty() ? Title : (Date + TEXT(" - ") + Title);
-					if (!Head.IsEmpty()) C.Lines.Add(Head);
-					const TArray<TSharedPtr<FJsonValue>>* Lines = nullptr;
-					if ((*O)->TryGetArrayField(TEXT("lines"), Lines))
-					{
-						for (const TSharedPtr<FJsonValue>& L : *Lines) { FString S; if (L.IsValid() && L->TryGetString(S) && !S.IsEmpty()) C.Lines.Add(FString(TEXT("  - ")) + S); }
-					}
-					C.Lines.Add(TEXT(""));
-				}
+				const TSharedPtr<FJsonObject>* Object = nullptr;
+				if (!Item || !Item->TryGetObject(Object) || !Object->IsValid()) continue;
+				FArticle Article;
+				(*Object)->TryGetStringField(TEXT("date"), Article.Date);
+				(*Object)->TryGetStringField(TEXT("title"), Article.Title);
+				(*Object)->TryGetStringArrayField(TEXT("lines"), Article.Lines);
+				Articles.Add(MoveTemp(Article));
 			}
 		}
-		if (C.Lines.IsEmpty()) C.Lines.Add(TEXT("No news yet."));
-		return C;
-	}
 
-	static FBox2f TitleNewsRect(const FBSUIStyle& Style, const FVector2f& Screen)
-	{
-		
-		const float W = 420.f; const float H = 420.f;
-		const float X = Screen.X - W - 40.f;
-		const float Y = FMath::Clamp(Screen.Y * 0.18f, 40.f, Screen.Y - H - 40.f);
-		return FBox2f(FVector2f(X, Y), FVector2f(X + W, Y + H));
-	}
-
-	static void DrawTitleNews(FBSUIPaint& Paint, const FBSUIModel& M, const FVector2f& Screen)
-	{
-		if (!M.bTitleNewsOpen) return;
-		const FBSTitleNewsCache& News = GetTitleNewsCache();
-		const FBox2f Box = TitleNewsRect(Paint.Style, Screen);
-		Paint.WindowPanel(Box);
-		Paint.WindowHeader(Box, *News.Heading);
-		FBSUIStyle& Style = Paint.Style;
-		float Y = Box.Min.Y + 56.f;
-		const float MaxY = Box.Max.Y - 18.f;
-		for (const FString& Line : News.Lines)
+		void Read(TArray<FString>& Paragraphs) const
 		{
-			if (Y > MaxY) break;
-			const bool bHead = !Line.StartsWith(TEXT("  - "));
-			const FBSUITypeStyle& Type = Style.Type(bHead ? TEXT("body.bold") : TEXT("small"));
-			Paint.Text(FBSText::Raw(Line), Type, FBox2f(FVector2f(Box.Min.X + 18.f, Y), FVector2f(Box.Max.X - 18.f, Y + (bHead ? 24.f : 20.f))), Style.Color(bHead ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Left);
-			Y += bHead ? 26.f : 20.f;
+			for (const FArticle& Article : Articles)
+			{
+				if (!Article.Title.IsEmpty() || !Article.Date.IsEmpty())
+				{
+					if (!Paragraphs.IsEmpty()) Paragraphs.Add(FString());
+					if (Article.Title.IsEmpty()) Paragraphs.Add(Article.Date);
+					else if (Article.Date.IsEmpty()) Paragraphs.Add(FBSText::Tr(Article.Title));
+					else Paragraphs.Add(BSFMT("{Date} - {Title}", FBSArg::Typed(TEXT("Date"), Article.Date), { TEXT("Title"), Article.Title }));
+				}
+				for (const FString& Line : Article.Lines)
+				{
+					if (Line.IsEmpty()) continue;
+					if (!Paragraphs.IsEmpty()) Paragraphs.Add(FString());
+					Paragraphs.Add(FBSText::Tr(Line));
+				}
+			}
+			if (Paragraphs.IsEmpty()) Paragraphs.Add(FBSText::Tr(BSLOC("No news yet.")));
 		}
+	};
+
+	const FTitleNews& TitleNews()
+	{
+		static const FTitleNews News;
+		return News;
 	}
+
 	void DrawAccount(FBSUIPaint& Paint, const FBSUIModel& M, const FAccountPanel& P, const FVector2f& Pointer)
 	{
 		using Page = EBSAccountPage;
@@ -513,18 +508,19 @@ namespace
 			const auto Link = [&](int32 I, const TCHAR* Label)
 			{
 				const FBox2f Rect = P.Half(P.Other, I);
-				Paint.Text(Label, Style.Type(TEXT("body.bold")), Rect, Style.Color(TitleInBox(Rect, Pointer) ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Centre);
+				bool bFits = false;
+				const FBSUITypeStyle LinkType = FBSUIPaint::FitType(Style, Label, Style.Type(TEXT("body.bold")), Rect.GetSize().X, Paint.GetScale(), 12.f, bFits);
+				Paint.Text(Label, LinkType, Rect, Style.Color(TitleInBox(Rect, Pointer) ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Centre);
 			};
 			if (!UBSNetSettings::Get()->bOdycerLogin)
 			{
 				Link(0, BSLOC("Create account"));
 				Link(1, BSLOC("Forgot password?"));
 			}
-			BSUIPaintButton(Paint, FAccountPanel::Half(P.Solo, 0), BSLOC("Play alone on this PC"), Pointer, !A.bBusy, false);
+			BSUIPaintButton(Paint, FAccountPanel::Half(P.Solo, 0), BSLOC("Play solo"), Pointer, !A.bBusy, false);
 			BSUIPaintButton(Paint, FAccountPanel::Half(P.Solo, 1), BSLOC("Server / Realm"), Pointer, !A.bBusy, false);
 			BSUIPaintButton(Paint, P.Small(0), BSLOC("Settings"), Pointer, true, false);
 			BSUIPaintButton(Paint, P.Small(1), BSLOC("Quit"), Pointer, true, false);
-			BSUIPaintButton(Paint, LoginLanguageRect(P.Box), BSFMT("Language: {Language}", FBSArg::Typed(TEXT("Language"), FBSText::LanguageName(FBSText::GetLanguage()))), Pointer, true, false);
 		}
 		else
 		{
@@ -579,7 +575,6 @@ namespace
 			else if (TitleInBox(FAccountPanel::Half(P.Solo, 1), Local)) UI.AccountAction(Act::Servers);
 			else if (TitleInBox(P.Small(0), Local)) UI.SetWindowOpen(TEXT("settings"), true);
 			else if (TitleInBox(P.Small(1), Local)) UI.QuitGame();
-			else if (TitleInBox(LoginLanguageRect(P.Box), Local)) FBSText::NextLanguage();
 		}
 		else if (A.HasCode() && TitleInBox(P.Half(P.Other, 0), Local)) UI.AccountAction(Act::Resend);
 		else if (TitleInBox(P.Other, Local)) UI.AccountAction(Act::Back);
@@ -651,6 +646,175 @@ namespace
 	}
 }
 
+namespace
+{
+	enum ETitleLink { LinkNews, LinkIntro, LinkCredits, LinkHelp, LinkTerms, LinkCount };
+
+	FBox2f TitleLinkRect(const FVector2f& Screen, int32 I)
+	{
+		const float W = FMath::Clamp(Screen.X * .19f, 190.f, 270.f);
+		const FVector2f At(Screen.X - W - 36.f, Screen.Y - 340.f + 48.f * I);
+		return FBox2f(At, At + FVector2f(W, 40.f));
+	}
+
+	bool LinkEnabled(int32 I, const FBSAccountTitle& A)
+	{
+		return !A.bBusy && I != LinkIntro && (I != LinkTerms || A.Page == EBSAccountPage::Login);
+	}
+
+	struct FTitleReaderLayout
+	{
+		FBox2f Box;
+		int32 Rows;
+		explicit FTitleReaderLayout(const FVector2f& Screen)
+		{
+			const FVector2f Size(FMath::Min(Screen.X - 64.f, 760.f), FMath::Min(Screen.Y - 64.f, 580.f));
+			Box = FBox2f((Screen - Size) * .5f, (Screen + Size) * .5f);
+			Rows = FMath::Max(1, FMath::FloorToInt((Size.Y - 188.f) / 26.f));
+		}
+		FBox2f Row(float Y, float H) const
+		{
+			return FBox2f(Box.Min + FVector2f(36.f, Y), FVector2f(Box.Max.X - 36.f, Box.Min.Y + Y + H));
+		}
+		FBox2f Button(int32 Index) const
+		{
+			const float W = (Box.GetSize().X - 102.f) / 4.f;
+			const FVector2f At(Box.Min.X + 36.f + (W + 10.f) * Index, Box.Max.Y - 66.f);
+			return FBox2f(At, At + FVector2f(W, 40.f));
+		}
+	};
+}
+
+void SBSTitleLayer::OpenNews()
+{
+	Reader = EReader::News;
+	ReaderRevision.Reset();
+	NewsLanguage = FBSText::GetLanguage();
+	const uint64 Request = ++NewsRequest;
+	const UBSNetAccount* Net = UBSNetAccount::Get(Owner.Get());
+	if (!Net || !Net->HasService()) return;
+
+	// The last valid edition stays readable during refresh. Never let an earlier request replace it.
+	const TWeakPtr<SBSTitleLayer> Weak = SharedThis(this);
+	Net->ReadNews(NewsLanguage, [Weak, Request](const FBSNetAnswer& Answer)
+	{
+		const TSharedPtr<SBSTitleLayer> Layer = Weak.Pin();
+		if (!Layer || Layer->Reader != EReader::News || Layer->NewsRequest != Request || !Answer.bOk
+			|| Answer.Text(TEXT("language")) != Layer->NewsLanguage || FBSText::GetLanguage() != Layer->NewsLanguage) return;
+
+		FBulletin News{Answer.Text(TEXT("revision")), Answer.Text(TEXT("edition")), Answer.Text(TEXT("text"))};
+		if (News.Revision.Len() != 64 || News.Edition.IsEmpty() || News.Edition.Len() > 32
+			|| News.Text.Len() > 16384 || News.Text.TrimStartAndEnd().IsEmpty()) return;
+		for (const TCHAR Ch : News.Revision) if (!FChar::IsHexDigit(Ch)) return;
+		for (const TCHAR Ch : News.Edition) if (!FChar::IsAlnum(Ch) && Ch != '.' && Ch != '_' && Ch != '-') return;
+		for (const TCHAR Ch : News.Text) if (Ch < 32 && Ch != '\n') return;
+
+		UE_LOG(LogBrokenSky, Display, TEXT("News: received %s edition %s"), *Layer->NewsLanguage, *News.Edition);
+		Layer->NewsByLanguage.Add(Layer->NewsLanguage, MoveTemp(News));
+		Layer->Invalidate(EInvalidateWidgetReason::Paint);
+	});
+}
+
+void SBSTitleLayer::CloseReader(UBSUISubsystem& UI)
+{
+	if (UI.GetModel().Account.bReadingTerms) UI.AccountAction(EBSAccountAction::Decline);
+	Reader = EReader::Closed;
+	ReaderPage = 0;
+	ReaderRevision.Reset();
+}
+
+void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, const FVector2f& Screen, const FVector2f& Pointer) const
+{
+	if (!A.bReadingTerms && Reader == EReader::Closed) return;
+	const FTitleReaderLayout Layout(Screen);
+	FBSUIStyle& Style = Paint.Style;
+	const FBSUITypeStyle& Body = Style.Type(TEXT("body"));
+	const bool bTerms = A.bReadingTerms;
+	const bool bFailed = bTerms && A.bError;
+	const bool bRequired = bTerms && A.bTermsRequired;
+	const TCHAR* Heading = bTerms ? BSLOC("Terms of use") : Reader == EReader::Credits ? BSLOC("Credits")
+		: Reader == EReader::Help ? BSLOC("Help") : *TitleNews().Heading;
+	Paint.Fill(FBox2f(FVector2f::ZeroVector, Screen), Style.Color(TEXT("cloak.950"), .82f));
+	Paint.WindowPanel(Layout.Box);
+	Paint.WindowHeader(Layout.Box, Heading);
+	const float Width = Layout.Row(0.f, 1.f).GetSize().X;
+	const FBulletin* News = !bTerms && Reader == EReader::News ? NewsByLanguage.Find(FBSText::GetLanguage()) : nullptr;
+	const FString Revision = bTerms ? A.TermsRevision : FString(Heading) + FBSText::GetLanguage() + (News ? News->Revision : FString());
+	if (ReaderRevision != Revision || Width != ReaderWidth || Paint.GetScale() != ReaderScale || ReaderLines.IsEmpty())
+	{
+		ReaderRevision = Revision;
+		ReaderWidth = Width;
+		ReaderScale = Paint.GetScale();
+		ReaderLines.Reset();
+		ReaderPage = 0;
+		TArray<FString> Paragraphs;
+		if (bTerms)
+		{
+			if (!A.bBusy && !bFailed) A.TermsText.ParseIntoArray(Paragraphs, TEXT("\n"), false);
+		}
+		else if (News) News->Text.ParseIntoArray(Paragraphs, TEXT("\n"), false);
+		else if (Reader == EReader::News) TitleNews().Read(Paragraphs);
+		else if (Reader == EReader::Credits)
+		{
+			Paragraphs = { TEXT("Broken Sky"), TEXT("Stefan Vaskevich"), TEXT(""), TEXT("Unreal Engine 5.9  /  Epic Games"),
+				TEXT("Blender  /  FFmpeg  /  PostgreSQL"), TEXT(""), TEXT("Alegreya Sans  /  Cinzel  /  Cormorant SC  /  Noto Sans"),
+				TEXT(""), TEXT("MIT  /  CC BY 4.0  /  SIL Open Font License"), TEXT("CREDITS.md") };
+		}
+		else
+		{
+			Paragraphs = { FBSText::Tr(BSLOC("Choose a hero or create one to enter the world.")), TEXT(""),
+				FBSText::Tr(BSLOC("Press Esc to open the menu. Use the adventure guide to find your bags, skills and quests.")), TEXT(""),
+				FBSText::Tr(BSLOC("To change a key, open Settings and select Controls.")), TEXT(""),
+				FBSText::Tr(BSLOC("Grey buttons are unavailable.")) };
+		}
+		for (const FString& Paragraph : Paragraphs)
+		{
+			TArray<FString> Lines;
+			FBSUIPaint::WrapText(FBSText::Raw(Paragraph), Body.Font, Width - 4.f, ReaderScale, 0, Lines);
+			if (Lines.IsEmpty()) ReaderLines.Add(FString());
+			for (FString& Line : Lines)
+			{
+				// A long unbroken URL must not disappear behind an ellipsis.
+				while (Line.Len() > 1 && FBSUIPaint::MeasureRaw(Line, Body.Font, ReaderScale) > Width - 4.f)
+				{
+					int32 N = FMath::Min(128, Line.Len() - 1);
+					while (N > 1 && FBSUIPaint::MeasureRaw(Line.Left(N), Body.Font, ReaderScale) > Width - 4.f) N /= 2;
+					if (Line[N - 1] >= 0xd800 && Line[N - 1] <= 0xdbff) N = N > 1 ? N - 1 : 2;
+					ReaderLines.Add(Line.Left(N));
+					Line.RightChopInline(N);
+				}
+				ReaderLines.Add(MoveTemp(Line));
+			}
+		}
+	}
+	ReaderPages = FMath::Max(1, FMath::DivideAndRoundUp(ReaderLines.Num(), Layout.Rows));
+	ReaderPage = FMath::Clamp(ReaderPage, 0, ReaderPages - 1);
+	const FString Scope = A.bLaunchTerms ? FBSText::Tr(BSLOC("Applies to your next login")) + TEXT("    ") : FString();
+	const FString Edition = bTerms ? A.TermsEdition : News ? News->Edition : FString();
+	const FString Caption = Scope + (Edition.IsEmpty() ? FString() : Edition + TEXT("    ")) + FString::Printf(TEXT("%d / %d"), ReaderPage + 1, ReaderPages);
+	Paint.Text(FBSText::Raw(Caption), Style.Type(TEXT("small")), Layout.Row(53.f, 24.f), Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
+	const EBSUIAlign Align = Reader == EReader::News && FBSText::GetLanguage() == TEXT("ar") ? EBSUIAlign::Right
+		: bTerms || Reader == EReader::News ? EBSUIAlign::Left : EBSUIAlign::Centre;
+	if (bFailed || A.bBusy)
+	{
+		Paint.Text(A.bBusy ? BSLOC("Please wait...") : BSLOC("Unable to confirm the current terms. Try again."),
+			Body, Layout.Row(108.f, 32.f), Style.Color(TEXT("ivory")), EBSUIAlign::Centre);
+	}
+	else for (int32 I = 0; I < Layout.Rows && ReaderLines.IsValidIndex(I + ReaderPage * Layout.Rows); ++I)
+	{
+		Paint.Text(FBSText::Raw(ReaderLines[I + ReaderPage * Layout.Rows]), Body, Layout.Row(89.f + I * 26.f, 26.f),
+			Style.Color(TEXT("ivory")), Align, false);
+	}
+	BSUIPaintButton(Paint, Layout.Button(0), BSLOC("Previous"), Pointer, ReaderPage > 0, false);
+	BSUIPaintButton(Paint, Layout.Button(1), BSLOC("Next"), Pointer, ReaderPage + 1 < ReaderPages, false);
+	BSUIPaintButton(Paint, Layout.Button(3), bRequired ? BSLOC("Decline") : BSLOC("Back"), Pointer, !A.bBusy, false);
+	if (bRequired || bFailed)
+	{
+		BSUIPaintButton(Paint, Layout.Button(2), bFailed ? BSLOC("Refresh") : BSLOC("Accept"), Pointer,
+			!A.bBusy && (bFailed || (!A.TermsRevision.IsEmpty() && ReaderPage + 1 == ReaderPages)), true);
+	}
+}
+
 FReply SBSTitleLayer::OnKeyChar(const FGeometry& MyGeometry, const FCharacterEvent& InCharacterEvent)
 {
 	UBSUISubsystem* Subsystem = Owner.Get();
@@ -659,6 +823,7 @@ FReply SBSTitleLayer::OnKeyChar(const FGeometry& MyGeometry, const FCharacterEve
 		return FReply::Handled();
 	}
 	const FBSUIModel& Model = Subsystem->GetModel();
+	if (Model.Account.bReadingTerms || Reader != EReader::Closed) return FReply::Handled();
 	const TCHAR Character = InCharacterEvent.GetCharacter();
 	if (Model.TitlePage == 0 && !Model.bTitleLoggedIn)
 	{
@@ -694,6 +859,13 @@ FReply SBSTitleLayer::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& In
 	}
 	const FBSUIModel& Model = Subsystem->GetModel();
 	const FKey Key = InKeyEvent.GetKey();
+	if (!Model.bSettingsOpen && (Model.Account.bReadingTerms || Reader != EReader::Closed))
+	{
+		if (Key == EKeys::Escape) CloseReader(*Subsystem);
+		else if (Key == EKeys::PageDown || Key == EKeys::Right) ReaderPage = FMath::Min(ReaderPage + 1, ReaderPages - 1);
+		else if (Key == EKeys::PageUp || Key == EKeys::Left) ReaderPage = FMath::Max(ReaderPage - 1, 0);
+		return FReply::Handled();
+	}
 	const bool bLogin = Model.TitlePage == 0 && !Model.bTitleLoggedIn;
 	if (Key == EKeys::Escape)
 	{
@@ -783,6 +955,7 @@ FReply SBSTitleLayer::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& In
 void SBSTitleLayer::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SLeafWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
+	if (Reader == EReader::News && NewsLanguage != FBSText::GetLanguage()) OpenNews();
 	// The new hero's page: a portrait the pointer has rested on for 0.12 s is told to the owner once, which asks for its
 	// body's textures before the click. A pointer passing over the row tells nothing.
 	UBSUISubsystem* Subsystem = Owner.Get();
@@ -834,12 +1007,37 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	const FVector2f Screen(MyGeometry.GetLocalSize());
 	const FVector2f Local(MyGeometry.AbsoluteToLocal(MouseEvent.GetScreenSpacePosition()));
 	FReply Focused = FReply::Handled().SetUserFocus(SharedThis(this), EFocusCause::SetDirectly);
+	if (Model.Account.bReadingTerms || Reader != EReader::Closed)
+	{
+		const FTitleReaderLayout Layout(Screen);
+		if (TitleInBox(Layout.Button(0), Local)) ReaderPage = FMath::Max(0, ReaderPage - 1);
+		else if (TitleInBox(Layout.Button(1), Local)) ReaderPage = FMath::Min(ReaderPages - 1, ReaderPage + 1);
+		else if (TitleInBox(Layout.Button(3), Local)) CloseReader(*Subsystem);
+		else if (Model.Account.bReadingTerms && !Model.Account.bBusy && TitleInBox(Layout.Button(2), Local))
+		{
+			if (Model.Account.bError) Subsystem->AccountAction(EBSAccountAction::Refresh);
+			else if (Model.Account.bTermsRequired && ReaderPage + 1 == ReaderPages) Subsystem->AccountAction(EBSAccountAction::Accept);
+		}
+		return Focused;
+	}
 	if (Model.TitlePage == 0 && !Model.bTitleLoggedIn)
 	{
+		const FBSAccountTitle& A = Model.Account;
+		if (!A.Active() || A.Page == EBSAccountPage::Login)
+		{
+			for (int32 I = 0; I < LinkCount; ++I)
+			{
+				if (!TitleInBox(TitleLinkRect(Screen, I), Local)) continue;
+				if (!LinkEnabled(I, A)) return Focused;
+				Subsystem->PlaySound(TEXT("click"));
+				if (I == LinkTerms) Subsystem->AccountAction(EBSAccountAction::Terms);
+				else if (I == LinkNews) OpenNews();
+				else Reader = I == LinkCredits ? EReader::Credits : EReader::Help;
+				return Focused;
+			}
+		}
 		if (Model.Account.Active())
 		{
-			const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
-			if (TitleInBox(NewsBtn, Local)) { Subsystem->PlaySound(TEXT("click")); Subsystem->ToggleTitleNews(); return Focused; }
 			ClickAccount(*Subsystem, FAccountPanel(Model.Account, Style, Settings, Screen), Local);
 			return Focused;
 		}
@@ -865,11 +1063,6 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		{
 			Subsystem->PlaySound(TEXT("click"));
 			Subsystem->QuitGame();
-		}
-		else if (TitleInBox(LoginLanguageRect(Panel), Local))
-		{
-			Subsystem->PlaySound(TEXT("click"));
-			FBSText::NextLanguage();
 		}
 		return Focused;
 	}
@@ -929,14 +1122,14 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 			Subsystem->PlaySound(TEXT("click"));
 			Subsystem->SetWindowOpen(TEXT("settings"), true);
 		}
-		else if (TitleInBox(FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), Local))
+		else if (TitleInBox(MirrorFooterButton(SettingsBesideBack(Back), Screen), Local))
 		{
 			Subsystem->AccountAction(EBSAccountAction::Servers);
 		}
-		else if (TitleInBox(FBox2f(FVector2f(Back.Min.X - 360.f, Back.Min.Y), FVector2f(Back.Min.X - 196.f, Back.Max.Y)), Local))
+		else if (TitleInBox(MirrorFooterButton(Back, Screen), Local))
 		{
 			Subsystem->PlaySound(TEXT("click"));
-			Subsystem->ToggleTitleNews();
+			OpenNews();
 		}
 		else if (!TitleInBox(Panel, Local))
 		{
@@ -999,7 +1192,7 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 			bTaken = true;
 		}
 	}
-	if (!bTaken && (TitleInBox(CreateBackRect(Back, Screen), Local) || TitleInBox(BSUIWindowCloseButton(ChooserFrame(Panel)), Local)))
+	if (!bTaken && (TitleInBox(MirrorFooterButton(Back, Screen), Local) || TitleInBox(BSUIWindowCloseButton(ChooserFrame(Panel)), Local)))
 	{
 		// Back, and the cross in the chooser's corner: to the hero list (never with a press a row has taken).
 		Subsystem->SetTitlePage(0);
@@ -1021,6 +1214,11 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 
 FReply SBSTitleLayer::OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
 {
+	if (const UBSUISubsystem* UI = Owner.Get(); UI && (UI->GetModel().Account.bReadingTerms || Reader != EReader::Closed))
+	{
+		ReaderPage = FMath::Clamp(ReaderPage + (MouseEvent.GetWheelDelta() > 0.f ? -1 : 1), 0, ReaderPages - 1);
+		return FReply::Handled();
+	}
 	if (UBSUISubsystem* UI = Owner.Get(); UI && UI->GetModel().TitlePage == 0 && UI->GetModel().Account.IsList())
 	{
 		UI->AccountAction(EBSAccountAction::Move, MouseEvent.GetWheelDelta() > 0.f ? -1 : 1);
@@ -1099,12 +1297,9 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			Paint.Piece(LogoPiece, Logo);
 		}
 
-		const FBox2f NewsBtn(FVector2f(Screen.X - 190.f, Screen.Y - 58.f), FVector2f(Screen.X - 30.f, Screen.Y - 22.f));
 		if (Model.Account.Active())
 		{
 			DrawAccount(Paint, Model, FAccountPanel(Model.Account, Style, Settings, Screen), Pointer);
-			BSUIPaintButton(Paint, NewsBtn, BSLOC("News"), Pointer, true, false);
-			DrawTitleNews(Paint, Model, Screen);
 		}
 		else
 		{
@@ -1124,7 +1319,12 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			BSUIPaintButton(Paint, LoginButtonRect(Panel), BSLOC("Login"), Pointer, true, true);
 			BSUIPaintButton(Paint, LoginSmallRect(Panel, 0), BSLOC("Settings"), Pointer, true, false);
 			BSUIPaintButton(Paint, LoginSmallRect(Panel, 1), BSLOC("Quit"), Pointer, true, false);
-			BSUIPaintButton(Paint, LoginLanguageRect(Panel), BSFMT("Language: {Language}", FBSArg::Typed(TEXT("Language"), FBSText::LanguageName(FBSText::GetLanguage()))), Pointer, true, false);
+		}
+		if (!Model.Account.Active() || Model.Account.Page == EBSAccountPage::Login)
+		{
+			const TCHAR* Links[LinkCount] = { BSLOC("News"), BSLOC("Watch intro"), BSLOC("Credits"), BSLOC("Help"), BSLOC("Terms of use") };
+			for (int32 I = 0; I < LinkCount; ++I)
+				BSUIPaintButton(Paint, TitleLinkRect(Screen, I), Links[I], Pointer, LinkEnabled(I, Model.Account), false);
 		}
 		Paint.Text(Settings->TitleLine, Style.Type(TEXT("small")), GroupRect(Style, TEXT("title.version"), Screen), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 		const FString& Version = ProjectVersion();
@@ -1139,6 +1339,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			Paint.Gradient(FBox2f(Box.Min, FVector2f(Box.Max.X, Box.Min.Y + Paint.Hairline())), Clear, Gold, Clear, Gold, true);
 			Paint.Text(Line, Type, Box, Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
 		}
+		PaintReader(Paint, Model.Account, Screen, Pointer);
 		return Paint.GetLayer();
 	}
 
@@ -1214,9 +1415,9 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		BSUIPaintButton(Paint, Enter, BSLOC("Enter the World"), Pointer, bCanContinue, true);
 		BSUIPaintButton(Paint, Back, BSLOC("Back"), Pointer, true, false);
 		BSUIPaintButton(Paint, SettingsBesideBack(Back), BSLOC("Settings"), Pointer, true, false);
-		BSUIPaintButton(Paint, FBox2f(FVector2f(Back.Min.X - 180.f, Back.Min.Y), FVector2f(Back.Min.X - 16.f, Back.Max.Y)), BSLOC("Server"), Pointer, true, false);
-		BSUIPaintButton(Paint, FBox2f(FVector2f(Back.Min.X - 360.f, Back.Min.Y), FVector2f(Back.Min.X - 196.f, Back.Max.Y)), BSLOC("News"), Pointer, true, false);
-		DrawTitleNews(Paint, Model, Screen);
+		BSUIPaintButton(Paint, MirrorFooterButton(SettingsBesideBack(Back), Screen), BSLOC("Server"), Pointer, true, false);
+		BSUIPaintButton(Paint, MirrorFooterButton(Back, Screen), BSLOC("News"), Pointer, true, false);
+		PaintReader(Paint, Model.Account, Screen, Pointer);
 		return Paint.GetLayer();
 	}
 
@@ -1295,7 +1496,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		}
 		Paint.Text(Name, Style.Type(TEXT("body.bold")), FBox2f(FVector2f(Row.Min.X + 62.f, Row.Min.Y + 6.f), FVector2f(Row.Max.X - 8.f, Row.Min.Y + 27.f)), Style.Color(bChosen ? TEXT("ivory") : TEXT("ivory.dim")), EBSUIAlign::Left);
 		const FString RoleWords = FBSText::Tr(Role);
-		Paint.Text(BSFMT("{Role} · {Weapon}", FBSArg::Typed(TEXT("Role"), RoleWords.Left(1).ToUpper() + RoleWords.Mid(1)), { TEXT("Weapon"), Weapon }), Style.Type(TEXT("small")),
+		Paint.Text(BSFMT("{Role} · {Weapon}", FBSArg::Typed(TEXT("Role"), FBSText::Upper(RoleWords.Left(1)) + RoleWords.Mid(1)), { TEXT("Weapon"), Weapon }), Style.Type(TEXT("small")),
 			FBox2f(FVector2f(Row.Min.X + 62.f, Row.Min.Y + 28.f), FVector2f(Row.Max.X - 8.f, Row.Min.Y + 46.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 	}
 
@@ -1434,7 +1635,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	// capitalisation before fitting a long race and class to the inset.
 	const FString HeroLine = BSFMT("Level {Level} {Race} {Class}", { TEXT("Level"), 1 }, { TEXT("Race"), TitleRaceWords[Race] }, { TEXT("Class"), ClassName });
 	FBSUITypeStyle CaptionStyle = Style.Type(TEXT("banner.sub"));
-	const FString Display = CaptionStyle.bUpper ? HeroLine.ToUpper() : HeroLine;
+	const FString Display = CaptionStyle.bUpper ? FBSText::Upper(HeroLine) : HeroLine;
 	const float Mid = NameBox.GetCenter().X;
 	const float Gap = FMath::Min(Mid - Panel.Max.X, Info.Min.X - Mid);
 	const float Limit = FMath::Max(NameBox.GetSize().X, 2.f * (Gap - 16.f));
@@ -1463,7 +1664,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			FBox2f(FVector2f(Mid - 260.f, NameBox.Max.Y + 4.f), FVector2f(Mid + 260.f, NameBox.Max.Y + 22.f)),
 			Style.Color(A.bError ? TEXT("danger") : TEXT("ivory.soft")), EBSUIAlign::Centre);
 		BSUIPaintButton(Paint, Enter, BSLOC("Enter the World"), Pointer, A.bFree && !A.bBusy && Model.Now >= A.RetryAt, true);
-		BSUIPaintButton(Paint, CreateBackRect(Back, Screen), BSLOC("Back"), Pointer, !A.bBusy, false);
+		BSUIPaintButton(Paint, MirrorFooterButton(Back, Screen), BSLOC("Back"), Pointer, !A.bBusy, false);
 		return Paint.GetLayer();
 	}
 	// Under it: what a name is, until one will do; red only for a name typed that will not do.
@@ -1473,7 +1674,7 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	FString SavedButton, SavedLine, SavedSecond;
 	Subsystem->GetSavedHeroWords(bSavedHero, SavedButton, SavedLine, SavedSecond);
 	BSUIPaintButton(Paint, Enter, Subsystem->IsReplaceAsked() ? BSLOC("Click again to replace") : BSLOC("Enter the World"), Pointer, bNameGood, true);
-	BSUIPaintButton(Paint, CreateBackRect(Back, Screen), BSLOC("Back"), Pointer, true, false);
+	BSUIPaintButton(Paint, MirrorFooterButton(Back, Screen), BSLOC("Back"), Pointer, true, false);
 	if (bSavedHero)
 	{
 		// One hero is kept: say who would go.

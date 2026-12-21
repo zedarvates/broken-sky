@@ -51,12 +51,18 @@ import loc  # noqa: E402
 
 FONTS = os.path.join(GAME, "SourceArt", "UI", "Fonts")
 # The faces that draw a language's text: the Latin faces for every language (the text face and the display face, whose
-# companion draws the second alphabet), and for Chinese and Japanese their CJK face in the CJK ranges.
+# companion draws the second alphabet), the CJK face in the CJK ranges for Chinese and Japanese, and the Korean and
+# Arabic companions for Hangul and Arabic (BSUIStyle.cpp: BuildFonts).
 LATIN = ["AlegreyaSans-Regular.ttf", "AlegreyaSans-Bold.ttf", "Cinzel-Bold.ttf"]
 SECOND = ["CormorantSC-Bold.ttf"]
 CJK_FACE = {"zh-Hans": ["NotoSansSC-Regular-Subset.otf", "NotoSansSC-Bold-Subset.otf"],
             "ja": ["NotoSansJP-Regular-Subset.otf", "NotoSansJP-Bold-Subset.otf"]}
+SCRIPT_FACE = {"ko": ["NotoSansKR-Regular-Subset.ttf", "NotoSansKR-Bold-Subset.ttf"],
+               "ar": ["NotoSansArabic-Regular-Subset.ttf", "NotoSansArabic-Bold-Subset.ttf"]}
 CJK_RANGES = [(0x3000, 0x30FF), (0x31F0, 0x31FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xFF00, 0xFFEF)]   # BSUIStyle.cpp's companions
+HANGUL_RANGES = [(0x1100, 0x11FF), (0x3130, 0x318F), (0xA960, 0xA97F), (0xAC00, 0xD7A3), (0xD7B0, 0xD7FF)]
+ARABIC_RANGES = [(0x0600, 0x06FF), (0x0750, 0x077F), (0x0870, 0x089F), (0x08A0, 0x08FF),
+                 (0xFB50, 0xFDFF), (0xFE70, 0xFEFF)]
 # A translation longer than its English by this much (in widths of a Latin letter; a CJK character counts as two) is
 # listed to look at in the game.
 LONG_RATIO, LONG_MORE = 1.4, 12
@@ -86,12 +92,34 @@ def is_cjk(cp):
     return any(lo <= cp <= hi for lo, hi in CJK_RANGES)
 
 
+def in_ranges(cp, ranges):
+    return any(lo <= cp <= hi for lo, hi in ranges)
+
+
+def script_face(culture, cp):
+    """The companion face files that draw cp for this culture, or None for the Latin faces."""
+    if culture in ("zh-Hans", "ja") and is_cjk(cp):
+        return CJK_FACE[culture]
+    if culture == "ko" and (is_cjk(cp) or in_ranges(cp, HANGUL_RANGES)):
+        return SCRIPT_FACE["ko"]
+    if culture == "ar" and in_ranges(cp, ARABIC_RANGES):
+        return SCRIPT_FACE["ar"]
+    return None
+
+
 def width(text):
-    return sum(2 if is_cjk(ord(c)) else 1 for c in text)
+    return sum(2 if (is_cjk(ord(c)) or in_ranges(ord(c), HANGUL_RANGES)) else 1 for c in text)
+
+
+# Leave non-Latin particles outside the literal command (e.g. /accept guildか).
+INVITE_COMMAND = re.compile(r"/(?:accept(?: (?:group|guild))?|decline)(?![A-Za-z])")
 
 
 def argument_faults(english, translation, culture):
     found = []
+    commands = sorted(INVITE_COMMAND.findall(english))
+    if commands != sorted(INVITE_COMMAND.findall(translation)):
+        found.append(f"invitation commands must match {commands}")
     if sorted(ARGUMENT.findall(english)) != sorted(ARGUMENT.findall(translation)):
         lost = sorted(set(ARGUMENT.findall(english)) - set(ARGUMENT.findall(translation)))
         new = sorted(set(ARGUMENT.findall(translation)) - set(ARGUMENT.findall(english)))
@@ -195,12 +223,12 @@ def measure(text, culture, type_style):
     if type_style.get("case") == "upper":
         text = text.upper()
     main = face("Cinzel-Bold.ttf" if display else ("AlegreyaSans-Bold.ttf" if bold else "AlegreyaSans-Medium.ttf"))
-    cjk = CJK_FACE.get(culture)
     total = 0.0
     for ch in text:
         cp = ord(ch)
-        if cjk and is_cjk(cp):
-            drawn = face(cjk[1] if bold else cjk[0])
+        companion = script_face(culture, cp)
+        if companion:
+            drawn = face(companion[1] if bold else companion[0])
         elif display and 0x0400 <= cp <= 0x052F:
             drawn = face(SECOND[0])
         else:
@@ -240,10 +268,26 @@ def plural_form(culture, count, forms):
     if culture == "ru":
         last, last2 = count % 10, count % 100
         want = "one" if last == 1 and last2 != 11 else ("few" if 2 <= last <= 4 and not 12 <= last2 <= 14 else "many")
-    elif culture in ("zh-Hans", "ja"):
+    elif culture in ("zh-Hans", "ja", "ko"):
         want = "other"
     elif culture == "pt-BR":
         want = "one" if count in (0, 1) else "other"
+    elif culture == "fr":
+        want = "one" if count in (0, 1) else "other"
+    elif culture == "ar":
+        last2 = count % 100
+        if count == 0:
+            want = "zero"
+        elif count == 1:
+            want = "one"
+        elif count == 2:
+            want = "two"
+        elif 3 <= last2 <= 10:
+            want = "few"
+        elif 11 <= last2 <= 99:
+            want = "many"
+        else:
+            want = "other"
     else:
         want = "one" if count == 1 else "other"
     return named.get(want, named.get("other", ""))
@@ -471,7 +515,7 @@ def check(culture, texts, latin, faces):
             cp = ord(ch)
             if cp < 0x20 or ch in "\n\t":
                 continue
-            drawn_by = face if (face is not None and is_cjk(cp)) else latin
+            drawn_by = face if (face is not None and script_face(culture, cp)) else latin
             if cp not in drawn_by:
                 glyphs.setdefault(ch, []).append(english)
     out_dir = os.path.join(GAME, "Saved", "Lang")
@@ -509,7 +553,7 @@ def main():
     latin = cmap_of(LATIN[:1]) & cmap_of(LATIN[1:2])   # the text face, regular and bold (the display face is checked below)
     # The display face, and its companion only in the range it is given (BSUIStyle.cpp: the second alphabet, U+0400-U+052F).
     display = cmap_of(LATIN[2:]) | {cp for cp in cmap_of(SECOND) if 0x0400 <= cp <= 0x052F}
-    faces = {c: cmap_of(files[:1]) & cmap_of(files[1:]) for c, files in CJK_FACE.items()}   # regular and bold
+    faces = {c: cmap_of(files[:1]) & cmap_of(files[1:]) for c, files in {**CJK_FACE, **SCRIPT_FACE}.items()}   # regular and bold
     bad = 0
     for culture in cultures:
         if culture not in loc.CULTURES:
@@ -517,12 +561,13 @@ def main():
             bad += 1
             continue
         r = check(culture, texts, latin, faces)
-        # The display face (titles, buttons) must have the language's letters and marks too, outside the CJK ranges.
+        # The display face (titles, buttons) must have the language's letters and marks too, outside the script
+        # ranges (those are drawn by the companion faces checked above).
         # Only the texts the game has now, and only letters and punctuation (what titles and buttons are made of; a symbol
         # such as an arrow is drawn by the text face, which the glyph check above reads; a space or control draws nothing).
         have = loc.translations(culture)
         no_display = sorted({ch for text in texts for ch in have.get(text, "") + have.get(text, "").upper()
-                             if not is_cjk(ord(ch)) and unicodedata.category(ch)[0] in "LP" and ord(ch) not in display})
+                             if not script_face(culture, ord(ch)) and unicodedata.category(ch)[0] in "LP" and ord(ch) not in display})
         findings = len(r["missing"]) + len(r["faults"]) + len(r["glyphs"]) + len(no_display) + len(r["fit"]) + len(r["cut"])
         bad += findings
         print(f"{culture}: {r['texts']} texts, {r['translated']} translated, {len(r['missing'])} untranslated, {len(r['faults'])} argument "

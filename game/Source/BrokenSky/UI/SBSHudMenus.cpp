@@ -40,8 +40,37 @@ namespace
 	}
 
 	// The menu: its buttons from the top down. "Return to the village" (4 Dec 2026, hud-001) stands under "Return to
-	// the game"; the rows under it moved down by its height (the tests' clicks with them). The Language row is the last.
-	enum EMenuButton { MenuReturn, MenuVillage, MenuSettings, MenuTitle, MenuQuit, MenuLanguage, MenuButtonCount };
+	// the game"; the original rows keep their click targets. The guide fits just above the footer.
+	enum EMenuButton { MenuReturn, MenuVillage, MenuSettings, MenuTitle, MenuQuit, MenuGuide, MenuButtonCount };
+
+	struct FGuideEntry
+	{
+		const TCHAR* Label;
+		const TCHAR* Window;
+	};
+
+	const FGuideEntry GuideEntries[] = {
+		{ BSLOC("Character"), TEXT("character") }, { BSLOC("Bag"), TEXT("bag") },
+		{ BSLOC("Skills"), TEXT("skills") }, { BSLOC("Quest log"), TEXT("log") },
+		{ BSLOC("Map"), TEXT("map") }, { BSLOC("Settings"), TEXT("settings") },
+		{ BSLOC("Achievements"), nullptr }, { BSLOC("Collections"), nullptr },
+		{ BSLOC("Group finder"), nullptr }, { BSLOC("Calendar"), nullptr },
+		{ BSLOC("Friends"), nullptr }, { BSLOC("Raid roster"), nullptr },
+		{ BSLOC("Professions"), nullptr }, { BSLOC("Add-ons"), nullptr },
+	};
+
+	FBox2f GuideRect(const FBox2f& Window, int32 I)
+	{
+		const float W = (Window.GetSize().X - 72.f) * .5f;
+		const FVector2f P = Window.Min + FVector2f(30.f + (W + 12.f) * (I % 2), 68.f + 46.f * (I / 2) + (I >= 6 ? 16.f : 0.f));
+		return FBox2f(P, P + FVector2f(W, 39.f));
+	}
+
+	FBox2f GuideBack(const FBox2f& Window)
+	{
+		const FVector2f P(Window.GetCenter().X - 100.f, Window.Max.Y - 62.f);
+		return FBox2f(P, P + FVector2f(200.f, 40.f));
+	}
 
 	/** The village's row is taller than the others: a small line under its words says why it is dim, or when it is ready. */
 	const float MenuVillageExtra = 14.f;
@@ -101,6 +130,20 @@ namespace
 	{
 		const float Top = Window.Min.Y + 108.f + 44.f * static_cast<float>(Index) + (Index >= FirstSoundRow ? 56.f : 0.f) + (Index >= FirstGameRow ? 56.f : 0.f);
 		return FBox2f(FVector2f(Window.Min.X + 40.f, Top), FVector2f(Window.Max.X - 40.f, Top + 44.f));
+	}
+
+	// The language selector shares the Interface heading, above the first slider.
+	FBox2f SettingsLanguageRect(const FBox2f& Window)
+	{
+		const FVector2f Start(Window.Max.X - 340.f, Window.Min.Y + 62.f);
+		return FBox2f(Start, Start + FVector2f(300.f, 36.f));
+	}
+
+	FBox2f LanguageChoiceRect(const FBox2f& Window, int32 Index)
+	{
+		const float Width = (Window.GetSize().X - 140.f) * 0.5f;
+		const FVector2f Start = Window.Min + FVector2f(60.f + (Index % 2) * (Width + 20.f), 130.f + (Index / 2) * 68.f);
+		return FBox2f(Start, Start + FVector2f(Width, 54.f));
 	}
 
 	/** A tick box's switch as it stands. */
@@ -924,7 +967,9 @@ FBox2f SBSPauseLayer::WindowRect(const FGeometry& Geometry) const
 	const UBSUISubsystem* Subsystem = Owner.Get();
 	const FVector2f Screen(Geometry.GetLocalSize());
 	const bool bSettings = Subsystem && Subsystem->GetModel().bSettingsOpen;
+	const bool bGuide = Subsystem && !bSettings && GuideOpenedFor == Subsystem->GetModel().MenuChanged;
 	const FVector2f Size = BSQuitWindow::IsOpen(Subsystem) ? BSQuitWindow::Size
+		: bGuide ? FVector2f(FMath::Min(600.f, Screen.X - 32.f), 510.f)
 		: Subsystem ? Subsystem->GetStyle().Group(bSettings ? TEXT("win.settings") : TEXT("win.pause")).Size : FVector2f(360.f, 498.f);
 	const FVector2f Min = (Screen - Size) * 0.5f;
 	return FBox2f(Min, Min + Size);
@@ -1043,6 +1088,23 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		}
 		return FReply::Handled();
 	}
+	if (!bSettings && GuideOpenedFor == Subsystem->GetModel().MenuChanged)
+	{
+		if (MenuInBox(GuideBack(Window), Local) || MenuInBox(BSUIWindowCloseButton(Window), Local))
+		{
+			GuideOpenedFor = -1.;
+			Subsystem->PlaySound(TEXT("click"));
+		}
+		for (int32 I = 0; I < UE_ARRAY_COUNT(GuideEntries); ++I)
+		{
+			if (!GuideEntries[I].Window || !MenuInBox(GuideRect(Window, I), Local)) continue;
+			GuideOpenedFor = -1.;
+			Subsystem->SetWindowOpen(TEXT("menu"), false);
+			Subsystem->SetWindowOpen(FName(GuideEntries[I].Window), true);
+			break;
+		}
+		return FReply::Handled();
+	}
 	if (MenuInBox(BSUIWindowCloseButton(Window), Local))
 	{
 		Subsystem->PlaySound(TEXT("click"));
@@ -1051,10 +1113,13 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	}
 	if (bSettings)
 	{
+		const FBSUIModel& Model = Subsystem->GetModel();
+		const bool bLanguages = Model.SettingsTab == TabGeneral && LanguagesOpenedFor == Model.MenuChanged;
 		if (MenuInBox(SettingsBackRect(Window), Local))
 		{
 			Subsystem->PlaySound(TEXT("click"));
-			Subsystem->SetWindowOpen(TEXT("settings"), false);
+			if (bLanguages) LanguagesOpenedFor = -1.;
+			else Subsystem->SetWindowOpen(TEXT("settings"), false);
 			return FReply::Handled();
 		}
 		for (int32 Tab = 0; Tab < SettingsTabCount; ++Tab)
@@ -1062,6 +1127,7 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 			if (MenuInBox(SettingsTabRect(Window, Tab), Local))
 			{
 				Subsystem->PlaySound(TEXT("click"));
+				LanguagesOpenedFor = -1.;
 				Subsystem->SetSettingsTab(Tab);
 				ResetAsked = -1000.0;
 				return FReply::Handled();
@@ -1075,6 +1141,25 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		if (Subsystem->GetModel().SettingsTab == TabControls)
 		{
 			return ControlsMouseDown(Window, Local, EKeys::LeftMouseButton);
+		}
+		if (bLanguages)
+		{
+			const TArray<FString>& Cultures = FBSText::Languages();
+			for (int32 I = 0; I < Cultures.Num(); ++I)
+			{
+				if (!MenuInBox(LanguageChoiceRect(Window, I), Local)) continue;
+				const bool bChanged = FBSText::SetLanguage(Cultures[I]);
+				Subsystem->PlaySound(bChanged ? TEXT("click") : TEXT("error"));
+				if (bChanged) LanguagesOpenedFor = -1.;
+				break;
+			}
+			return FReply::Handled();
+		}
+		if (MenuInBox(SettingsLanguageRect(Window), Local))
+		{
+			Subsystem->PlaySound(TEXT("click"));
+			LanguagesOpenedFor = Model.MenuChanged;
+			return FReply::Handled();
 		}
 		for (int32 Row = 0; Row < SettingRowCount; ++Row)
 		{
@@ -1116,6 +1201,9 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		Subsystem->PlaySound(TEXT("click"));
 		switch (Index)
 		{
+		case MenuGuide:
+			GuideOpenedFor = Subsystem->GetModel().MenuChanged;
+			break;
 		case MenuReturn:
 			Subsystem->SetWindowOpen(TEXT("menu"), false);
 			break;
@@ -1129,10 +1217,6 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 			break;
 		case MenuSettings:
 			Subsystem->SetWindowOpen(TEXT("settings"), true);
-			break;
-		case MenuLanguage:
-			// The next language the game ships: everything drawn changes with the next frame, and it is remembered.
-			FBSText::NextLanguage();
 			break;
 		case MenuTitle:
 			// Back to the title: the hero is saved first (ShowTitle does it).
@@ -1233,7 +1317,20 @@ int32 SBSPauseLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	}
 	if (!Model.bSettingsOpen)
 	{
+		if (GuideOpenedFor == Model.MenuChanged)
+		{
+			BSUIPaintWindowFrame(Paint, Window, BSLOC("Adventure guide"), Pointer);
+			for (int32 I = 0; I < UE_ARRAY_COUNT(GuideEntries); ++I)
+			{
+				PaintButton(Paint, GuideRect(Window, I), GuideEntries[I].Label, Pointer, GuideEntries[I].Window != nullptr);
+			}
+			Paint.Text(BSLOC("Grey buttons are unavailable."), Style.Type(TEXT("small")),
+				FBox2f(Window.Min + FVector2f(24.f, 411.f), Window.Max - FVector2f(24.f, 73.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Centre);
+			PaintButton(Paint, GuideBack(Window), BSLOC("Back"), Pointer, true, true);
+			return Paint.GetLayer();
+		}
 		BSUIPaintWindowFrame(Paint, Window, BSLOC("Menu"), Pointer);
+		PaintButton(Paint, MenuButtonRect(Window, MenuGuide), BSLOC("Adventure guide"), Pointer, true);
 		PaintButton(Paint, MenuButtonRect(Window, MenuReturn), BSLOC("Return to the game"), Pointer, true, true);
 		{
 			// The way back to the village: dim while he may not use it, with a small line under its words that says why
@@ -1257,8 +1354,6 @@ int32 SBSPauseLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			}
 		}
 		PaintButton(Paint, MenuButtonRect(Window, MenuSettings), BSLOC("Settings"), Pointer, true);
-		// The language's own name for itself, so a player who cannot read the language now still finds his own.
-		PaintButton(Paint, MenuButtonRect(Window, MenuLanguage), BSFMT("Language: {Language}", FBSArg::Typed(TEXT("Language"), FBSText::LanguageName(FBSText::GetLanguage()))), Pointer, true);
 		PaintButton(Paint, MenuButtonRect(Window, MenuTitle), BSLOC("Title screen"), Pointer, true);
 		PaintButton(Paint, MenuButtonRect(Window, MenuQuit), BSLOC("Quit the game"), Pointer, true);
 		// The expansion's small mark (UBSUISettings::LogoChoice, D043), gold on the menu's own cloth between the last
@@ -1275,7 +1370,7 @@ int32 SBSPauseLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			const FVector2f Size = Style.Piece(Mark).Size;
 			float Width = FMath::Min(Config->MenuMarkWidth, Window.GetSize().X - 80.f);
 			float Height = Width * Size.Y / FMath::Max(Size.X, 1.f);
-			const float Above = MenuButtonRect(Window, MenuLanguage).Max.Y;
+			const float Above = MenuButtonRect(Window, MenuGuide).Max.Y;
 			const float Below = Window.Max.Y - 50.f;
 			const float Room = Below - Above - 2.f * Config->MenuMarkGap;
 			float CentreY = (Above + Below) * 0.5f;
@@ -1324,6 +1419,22 @@ int32 SBSPauseLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		PaintButton(Paint, SettingsBackRect(Window), BSLOC("Back"), Pointer, true);
 		return Paint.GetLayer();
 	}
+	const FString Culture = FBSText::GetLanguage();
+	const FString Language = BSFMT("Language: {Language}", FBSArg::Typed(TEXT("Language"), FBSText::LanguageName(Culture)));
+	if (LanguagesOpenedFor == Model.MenuChanged)
+	{
+		Paint.Text(Language, Style.Type(TEXT("body.bold")),
+			FBox2f(Window.Min + FVector2f(40.f, 70.f), Window.Min + FVector2f(Window.GetSize().X - 40.f, 112.f)),
+			Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
+		const TArray<FString>& Cultures = FBSText::Languages();
+		for (int32 I = 0; I < Cultures.Num(); ++I)
+		{
+			PaintButton(Paint, LanguageChoiceRect(Window, I), FBSText::Raw(FBSText::LanguageName(Cultures[I])), Pointer, true, Cultures[I] == Culture);
+		}
+		PaintButton(Paint, SettingsBackRect(Window), BSLOC("Back"), Pointer, true);
+		return Paint.GetLayer();
+	}
+	PaintButton(Paint, SettingsLanguageRect(Window), Language, Pointer, true);
 	const FBSUITypeStyle& Label = Style.Type(TEXT("label"));
 	for (int32 Row = 0; Row < SettingRowCount; ++Row)
 	{

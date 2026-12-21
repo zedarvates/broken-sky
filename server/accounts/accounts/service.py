@@ -45,7 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psycopg
 from psycopg.types.json import Jsonb
 
-from . import auth, limits, names
+from . import auth, limits, names, news, terms
 from .auth import Refused
 from .host import system
 from .pg import Home, REALMS
@@ -58,7 +58,7 @@ from odycer.gateway import Gateway
 
 LOOPBACK = LOCAL_IPV4
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 6
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS schema_version (version int NOT NULL);
 CREATE TABLE IF NOT EXISTS accounts (
@@ -68,6 +68,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   created timestamptz NOT NULL DEFAULT now(),
   UNIQUE (kind, login)
 );
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_revision text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_edition text;
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS terms_at timestamptz;
 CREATE TABLE IF NOT EXISTS sessions (
   token text PRIMARY KEY,
   account bigint NOT NULL REFERENCES accounts(id),
@@ -149,7 +152,7 @@ CREATE INDEX IF NOT EXISTS guild_members_by_guild ON guild_members (guild);
 # a copy brought back an older counter.
 VISITS_FROM_CLOCK = "floor(extract(epoch from clock_timestamp()) * 1000)::bigint"
 
-PLAYER_PATHS = ("/login", "/realms", "/heroes", "/name", "/heroes/create", "/enter", "/logout") + auth.PATHS + Gateway.paths
+PLAYER_PATHS = ("/login", "/news", "/terms", "/terms/accept", "/realms", "/heroes", "/name", "/heroes/create", "/enter", "/logout") + auth.PATHS + Gateway.paths
 GUILD_ROUTES = (
     "/realm/guild/create", "/realm/guild/join", "/realm/guild/leave",
     "/realm/guild/kick", "/realm/guild/rank", "/realm/guild/info",
@@ -218,6 +221,7 @@ class App:
         self.back = {}                                            # hero: (visit, when his player last asked to come in again)
         self.back_lock = threading.Lock()
         self.routes = {
+            "/news": self.read_news, "/terms": self.read_terms, "/terms/accept": self.accept_terms,
             "/login": self.login, "/realms": self.realms, "/heroes": self.heroes, "/name": self.name,
             "/heroes/create": self.create, "/enter": self.enter, "/logout": self.logout,
             "/realm/hello": self.realm_hello, "/realm/beat": self.realm_beat, "/realm/line": self.realm_line,
@@ -346,17 +350,31 @@ class App:
         if want is None or not hmac.compare_digest(key.encode(), want.encode()):
             raise Refused("realm_refused")
 
-    def account_of(self, c, body):
+    def read_news(self, body, address):
+        return news.current(body.get("language"))
+
+    def read_terms(self, body, address):
+        return terms.current(body.get("language"))
+
+    def accept_terms(self, body, address):
+        with self.db() as c, c.transaction():
+            account = self.account_of(c, body, accepting=True)
+            return terms.accept(c, account, body.get("revision"))
+
+    def account_of(self, c, body, *, accepting=False):
         s = body.get("session")
         if not isinstance(s, str):
             raise Refused("session_unknown")
         row = c.execute(
             "SELECT account, (last_used < clock_timestamp() - make_interval(secs => %s)) "
-            "FROM sessions WHERE token = %s AND last_used > clock_timestamp() - make_interval(secs => %s)",
+            ", a.kind, a.terms_revision FROM sessions JOIN accounts a ON a.id=sessions.account "
+            "WHERE token = %s AND last_used > clock_timestamp() - make_interval(secs => %s)",
             (limits.SESSION_TOUCH_SECONDS, s, limits.IDLE_SECONDS),
         ).fetchone()
         if row is None:
             raise Refused("session_unknown")
+        if not accepting and row[2] != "test":
+            terms.require(row[3])
         if row[1]:
             c.execute("UPDATE sessions SET last_used = clock_timestamp() WHERE token = %s", (s,))
         return row[0]

@@ -69,7 +69,8 @@ namespace
 			{
 				return false;   // (the window's own size and its end)
 			}
-			if (!InKeyEvent.IsRepeat() && (Key == EKeys::Enter || Key == EKeys::SpaceBar || Key == EKeys::Escape || Key == EKeys::Virtual_Accept || Key == EKeys::Virtual_Back))
+			if (!InKeyEvent.IsRepeat() && (Key == EKeys::Enter || Key == EKeys::SpaceBar || Key == EKeys::Escape ||
+				Key == EKeys::Virtual_Gamepad_Accept.GetVirtualKey() || Key == EKeys::Virtual_Gamepad_Back.GetVirtualKey()))
 			{
 				Closing = Key;
 			}

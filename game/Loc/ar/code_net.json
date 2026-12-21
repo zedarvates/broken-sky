@@ -1,0 +1,20 @@
+{
+ "No player named {Name} is in the zone.": "لا يوجد لاعب اسمه {Name} في المنطقة.",
+ "You cannot whisper to yourself.": "لا يمكنك أن تهمس لنفسك.",
+ "You are not in a group.": "أنت لست في مجموعة.",
+ "You are not in a guild.": "أنت لست في نقابة.",
+ "That message is too long.": "هذه الرسالة طويلة جدًا.",
+ "You are speaking too quickly. Wait a moment.": "أنت تتحدث بسرعة كبيرة. انتظر لحظة.",
+ "You cannot speak in that channel.": "لا يمكنك التحدث في تلك القناة.",
+ "Your message was not sent.": "لم يتم إرسال رسالتك.",
+ "The server closes in {Time}. Your hero will be saved.": "يتم إغلاق الخادم في {Time}. سيتم حفظ بطلك.",
+ "Custom layout": "تخطيط مخصص",
+ "Default layout": "التخطيط الافتراضي",
+ "Administration  /  Plugins": "الإدارة / الإضافات",
+ "Quest tracker": "تعقب السعي",
+ "Quest limit: {Limit}": "حد المهمة: {Limit}",
+ "No extra quest limit": "لا يوجد حد إضافي للسعي",
+ "Spacing: {Gap}": "التباعد: {Gap}",
+ "Offline preview  /  F10 to close": "معاينة دون اتصال / F10 للإغلاق",
+ "Read only  /  F10 to close": "للقراءة فقط / F10 للإغلاق"
+}

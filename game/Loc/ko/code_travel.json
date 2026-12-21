@@ -1,0 +1,11 @@
+{
+ "Fast travel: {Place} is on your map now.": "빠른 여행: {Place}이(가) 지금 지도에 있습니다.",
+ "You cannot travel while you are dead.": "죽은 동안에는 여행할 수 없습니다.",
+ "You cannot travel during a fight.": "전투 중에는 이동할 수 없습니다.",
+ "Fast travel starts at a signpost.": "빠른 여행은 이정표에서 시작됩니다.",
+ "You have not been there yet. Reach its signpost first.": "당신은 아직 거기에 가본 적이 없습니다. 먼저 표지판에 도달하세요.",
+ "You are already here.": "당신은 이미 여기에 있습니다.",
+ "You are already travelling.": "당신은 이미 여행 중입니다.",
+ "Land first.": "먼저 착륙하세요.",
+ "You cannot travel there.": "거기로는 여행할 수 없습니다."
+}

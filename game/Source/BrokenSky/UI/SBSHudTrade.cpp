@@ -219,7 +219,7 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 	const FString Note = Subsystem->GetShopNote();
 	const FString Help = FBSText::Tr(Note.IsEmpty() ? FString(BSLOC("Right click buys one. Bag: click sells one, hold sells all.")) : Note);
 	TArray<FString> HelpRows;
-	FBSUIPaint::WrapText(FBSText::Raw(Small.bUpper ? Help.ToUpper() : Help), Small.Font, Right - Left, Paint.GetScale(), 2, HelpRows);
+	FBSUIPaint::WrapText(FBSText::Raw(Small.bUpper ? FBSText::Upper(Help) : Help), Small.Font, Right - Left, Paint.GetScale(), 2, HelpRows);
 	const bool bTwoRows = HelpRows.Num() > 1;
 	const float PurseMiddle = bTwoRows ? 560.f : 566.f;
 	Paint.Text(BSLOC("Your purse"), Small, FBox2f(FVector2f(Left, PurseMiddle - 10.f), FVector2f(Left + 160.f, PurseMiddle + 10.f)), Style.Color(TEXT("ivory.dim")), EBSUIAlign::Left);

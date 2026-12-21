@@ -1,0 +1,11 @@
+{
+ "Fast travel: {Place} is on your map now.": "السفر السريع: {Place} موجود على خريطتك الآن.",
+ "You cannot travel while you are dead.": "لا يمكنك السفر وأنت ميت.",
+ "You cannot travel during a fight.": "لا يمكنك السفر أثناء القتال.",
+ "Fast travel starts at a signpost.": "يبدأ السفر السريع عند إشارة المرور.",
+ "You have not been there yet. Reach its signpost first.": "لم تكن هناك بعد. الوصول إلى علامتها أولا.",
+ "You are already here.": "أنت هنا بالفعل.",
+ "You are already travelling.": "أنت مسافر بالفعل.",
+ "Land first.": "الأرض أولا.",
+ "You cannot travel there.": "لا يمكنك السفر إلى هناك."
+}

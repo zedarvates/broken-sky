@@ -4,8 +4,8 @@
 #include "BSUITypes.h"
 
 enum class EBSAccountPage : uint8 { Local, Login, Register, Confirm, Forgot, Reset, Realms, Heroes, Servers, Retry };
-enum class EBSAccountAction : uint8 { Submit, Register, Forgot, Resend, Back, Solo, Refresh, Choose, NewHero, Move, Servers, ConnectServer };
-enum class EBSAccountCall : uint8 { Login, Register, Confirm, RequestReset, Reset, Resend, Realms, Heroes, Name, Create, Enter };
+enum class EBSAccountAction : uint8 { Submit, Register, Forgot, Resend, Back, Solo, Refresh, Choose, NewHero, Move, Servers, ConnectServer, Terms, Accept, Decline };
+enum class EBSAccountCall : uint8 { Login, Register, Confirm, RequestReset, Reset, Resend, Realms, Heroes, Name, Create, Enter, Terms, Accept };
 
 struct FBSRealmRow
 {
@@ -47,6 +47,14 @@ struct FBSAccountTitle
 	bool bError = false;
 	bool bBusy = false;
 	bool bJoining = false;
+	bool bReadingTerms = false;
+	bool bTermsRequired = false;
+	bool bLaunchTerms = false;
+	/** One explicit click for the next login attempt only. Never restored from disk. */
+	FString PendingTerms;
+	FString TermsRevision;
+	FString TermsEdition;
+	FString TermsText;
 	FBSUIHeroChoice DefaultChoice;
 	bool bChecking = false;
 	bool bFree = false;

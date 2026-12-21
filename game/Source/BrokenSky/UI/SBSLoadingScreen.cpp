@@ -297,7 +297,7 @@ int32 SBSLoadingScreen::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 			auto Heading = [&](const FString& Text, FBSUITypeStyle Type, float Bottom, FLinearColor Tint)
 			{
 				const FString Shown = FBSText::Tr(Text);
-				const float Width = Name.Measure(Type.bUpper ? Shown.ToUpper() : Shown, Type.Font);
+				const float Width = Name.Measure(Type.bUpper ? FBSText::Upper(Shown) : Shown, Type.Font);
 				if (Width > Screen.X - 112.f)
 				{
 					Type = Style.Scaled(Type, (Screen.X - 112.f) / Width);

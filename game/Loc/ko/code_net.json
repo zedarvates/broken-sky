@@ -1,0 +1,20 @@
+{
+ "No player named {Name} is in the zone.": "해당 구역에는 {Name}이라는 이름의 플레이어가 없습니다.",
+ "You cannot whisper to yourself.": "자신에게 속삭일 수는 없습니다.",
+ "You are not in a group.": "귀하는 그룹에 속해 있지 않습니다.",
+ "You are not in a guild.": "당신은 길드에 있지 않습니다.",
+ "That message is too long.": "메시지가 너무 깁니다.",
+ "You are speaking too quickly. Wait a moment.": "당신은 너무 빨리 말하고 있습니다. 잠시만 기다려주세요.",
+ "You cannot speak in that channel.": "그 채널에서는 말할 수 없습니다.",
+ "Your message was not sent.": "귀하의 메시지가 전송되지 않았습니다.",
+ "The server closes in {Time}. Your hero will be saved.": "서버는 {Time}에서 종료됩니다. 당신의 영웅이 저장됩니다.",
+ "Custom layout": "맞춤 레이아웃",
+ "Default layout": "기본 레이아웃",
+ "Administration  /  Plugins": "관리/플러그인",
+ "Quest tracker": "퀘스트 추적기",
+ "Quest limit: {Limit}": "퀘스트 제한: {Limit}",
+ "No extra quest limit": "추가 퀘스트 제한 없음",
+ "Spacing: {Gap}": "간격: {Gap}",
+ "Offline preview  /  F10 to close": "오프라인 미리보기/F10을 눌러 닫습니다.",
+ "Read only  /  F10 to close": "읽기 전용 / 닫기는 F10"
+}

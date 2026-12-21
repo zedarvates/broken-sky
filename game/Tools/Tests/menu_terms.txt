@@ -1,0 +1,15 @@
+# Isolated simulated account endpoint only. Use with a fresh 1280x720 offscreen test profile.
+0.5 BSUIScale 1.0
+1.0 BSUITitle 1
+3.0 shot agreement
+3.2 BSUIKey Enter
+3.4 BSUIKey Right
+3.7 BSUIClick screen 0.555 0.766
+4.3 shot login
+4.5 BSUIType Sample
+4.9 BSUIKey Enter
+6.2 shot renewal
+6.5 BSUIKey Right
+6.7 BSUIClick screen 0.555 0.766
+8.5 shot realms
+9.0 quit

@@ -1,0 +1,12 @@
+{
+ "Returning to the village": "마을로 돌아가기",
+ "Return to the village": "마을로 돌아가기",
+ "Not during a fight": "싸우는 도중이 아니라",
+ "Not while dead": "죽은 동안은 아니지",
+ "Ready in {Minutes} min {Seconds} s": "{Minutes}분 {Seconds}초 내에 준비됨",
+ "Ready in {Seconds} s": "{Seconds}초 후에 준비됨",
+ "The return to the village was broken.": "마을로의 복귀가 중단되었습니다.",
+ "There is no free place in the village now.": "이제 마을에는 여유 공간이 없습니다.",
+ "You cannot return to the village during a fight.": "전투 중에는 마을로 돌아갈 수 없습니다.",
+ "You cannot return to the village yet.": "아직은 마을로 돌아갈 수 없습니다."
+}

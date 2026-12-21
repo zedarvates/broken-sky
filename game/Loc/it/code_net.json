@@ -1,0 +1,20 @@
+{
+ "No player named {Name} is in the zone.": "Nessun giocatore chiamato {Name} è nella zona.",
+ "You cannot whisper to yourself.": "Non puoi sussurrare a te stesso.",
+ "You are not in a group.": "Non sei in un gruppo.",
+ "You are not in a guild.": "Non sei in un gilda.",
+ "That message is too long.": "Quel messaggio è troppo lungo.",
+ "You are speaking too quickly. Wait a moment.": "Stai parlando troppo velocemente. Aspetta un momento.",
+ "You cannot speak in that channel.": "Non puoi parlare in quel canale.",
+ "Your message was not sent.": "Il tuo messaggio non è stato inviato.",
+ "The server closes in {Time}. Your hero will be saved.": "Il server chiude in {Time}. Il tuo eroe sarà salvato.",
+ "Custom layout": "Disposizione personalizzata",
+ "Default layout": "Disposizione predefinita",
+ "Administration  /  Plugins": "Amministrazione/Plugin",
+ "Quest tracker": "Tracciatore di missioni",
+ "Quest limit: {Limit}": "Limite delle missioni: {Limit}",
+ "No extra quest limit": "Nessun limite di missione extra",
+ "Spacing: {Gap}": "Spaziatura: {Gap}",
+ "Offline preview  /  F10 to close": "Anteprima offline/F10 per chiudere",
+ "Read only  /  F10 to close": "Sola lettura / F10 per chiudere"
+}

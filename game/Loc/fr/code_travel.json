@@ -1,0 +1,11 @@
+{
+ "Fast travel: {Place} is on your map now.": "Voyage rapide : {Place} est maintenant sur votre carte.",
+ "You cannot travel while you are dead.": "Vous ne pouvez pas voyager tant que vous êtes mort.",
+ "You cannot travel during a fight.": "Vous ne pouvez pas voyager pendant un combat.",
+ "Fast travel starts at a signpost.": "Le voyage rapide commence à un panneau indicateur.",
+ "You have not been there yet. Reach its signpost first.": "Vous n’y êtes pas encore allé. Atteignez d’abord son panneau.",
+ "You are already here.": "Vous êtes déjà là.",
+ "You are already travelling.": "Vous voyagez déjà.",
+ "Land first.": "Atterrissez en premier.",
+ "You cannot travel there.": "Vous ne pouvez pas y voyager."
+}

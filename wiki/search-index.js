@@ -7,32 +7,32 @@ window.WIKI_SEARCH = [
 "places": [
 [
 "your-first-journey",
-107,
+108,
 "Your first journey"
 ],
 [
 "where-to-begin",
-454,
+455,
 "Where to begin"
 ],
 [
 "choose-a-hero",
-469,
+604,
 "Choose a hero"
 ],
 [
 "learn-the-controls",
-541,
+676,
 "Learn the controls"
 ],
 [
 "explore-the-valley",
-629,
+764,
 "Explore the valley"
 ],
 [
 "the-game-today",
-710,
+845,
 "The game today"
 ]
 ],
@@ -42,6 +42,7 @@ window.WIKI_SEARCH = [
 " Choose from 6 races and 5 classes. The journey from Dawnglade to Highcrown and back takes in 16 quests. Another 21 side quests and 5 notice boards give you reasons to leave the road.",
 " Start at Valley Gate. Talk to Hegga with F, meet the Reeve by the fountain and open your quest log with L. If you get lost, press M for the map.",
 " Where to begin",
+" At the title screen, choose Play solo or sign in to a realm. You can change language in Settings and read the news before signing in.",
 " Choose a hero",
 " Compare race abilities, starting gear and class trainers.",
 " Learn the controls",
@@ -2283,23 +2284,62 @@ window.WIKI_SEARCH = [
 "id": "title",
 "title": "The title screen",
 "section": "Interface & controls",
-"lead": "The opening view looks towards Highcrown. Choose Login, select a saved hero or make a new one, then choose Enter the World.",
+"lead": "Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
 "places": [
 [
+"play-solo",
+237,
+"Play solo"
+],
+[
+"terms-of-use",
+564,
+"Terms of use and renewal"
+],
+[
+"choose-a-realm",
+1163,
+"Choose a realm"
+],
+[
+"title-links",
+1551,
+"News, help and credits"
+],
+[
 "creating-a-hero",
-460,
+1863,
 "Creating a hero"
 ],
 [
 "entering-the-valley",
-825,
+2228,
 "Entering the valley"
+],
+[
+"earlier-layout",
+2535,
+"Earlier menu layout"
 ]
 ],
 "text": [
-"Interface The title screen The opening view looks towards Highcrown. Choose Login, select a saved hero or make a new one, then choose Enter the World.",
-" Open Sky above the road to Highcrown Build 3.11",
-" In the opening view, a sheaf of wheat is painted on the windmill sign. The Open Sky title shows a small gold WoO above the break in the clouds. Look for the same design on the loading screen. Open the menu with Escape in the valley to see the smaller gold mark.",
+"Interface The title screen Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
+" The account login screen Use Settings at the lower left to change language.",
+" Play solo",
+" Choose Play solo under the login form to open the heroes saved on this computer. Leave the email and password fields empty. If the game starts with the local login form instead, use the local account name to continue.",
+" An empty hero list Choose New Hero. With a saved hero, select the name and choose Enter the World.",
+" Terms of use and renewal",
+" When a realm asks you to review its terms, check the edition under the heading. Use the wheel or Page Down to reach the last page. Click Accept there to continue. Enter alone cannot accept. Decline or Escape takes you back to login, where you can still play solo.",
+" Before login The choice applies to the next login attempt.",
+" After an update If the edition changes during login, review the new one.",
+" You can reread the current edition with Terms of use on the right. The screenshots use a test account service and sample terms. A new news bulletin does not renew the agreement.",
+" Choose a realm",
+" Sign in with the account you used for your online hero. If several realms appear, select the one where you created that hero. Refresh updates the list. With one available realm, the hero list can open directly. See online play for registration and reconnecting.",
+" Choosing a realm The hero count belongs to your account. The fraction on the right shows players and capacity.",
+" News, help and credits",
+" Choose News on the right to read an announcement before signing in. Watch intro is grey because playback is unavailable in this build. The online terms link is also grey during local play.",
+" Help Find the first steps and where to change keys.",
+" Credits Use Back or Escape to close the reader.",
 " Creating a hero",
 " Start with a race and class. Drag across the hero to turn them, change individual pieces of clothing, and try a class ability in the preview. Choose a name before you enter the world.",
 " The Light Elf Mage on New Hero Build 3.11",
@@ -2307,56 +2347,128 @@ window.WIKI_SEARCH = [
 " Entering the valley",
 " Illustrated views and short stories introduce places along the road. A new arrival starts at Valley Gate. Talk to Hegga Roadmender and head for the fountain in Dawnglade.",
 " The illustrated loading screen for Valley Gate Build 3.11",
+" Once in the valley, press Escape for the Adventure guide.",
+" Earlier menu layout",
+" These two views show build 3.11. Use the screens above to locate the current account and news controls.",
+" Open Sky above the road to Highcrown Build 3.11",
 " The pause menu and its small gold mark Build 3.11"
+]
+},
+{
+"id": "news",
+"title": "News and languages",
+"section": "Interface & controls",
+"lead": "Read the server bulletin at login or from the hero list. Compare two editions and see the same announcement in all eleven languages.",
+"places": [
+[
+"read-news",
+162,
+"Read news before playing"
+],
+[
+"new-edition",
+515,
+"When the news changes"
+],
+[
+"languages",
+1077,
+"News in eleven languages"
+]
+],
+"text": [
+"Interface News and languages Read the server bulletin at login or from the hero list. Compare two editions and see the same announcement in all eleven languages.",
+" Read news before playing",
+" At the title screen, select News on the right. From the hero list, use News in the lower right, next to Server. Both buttons open the same reader. You can read it before signing in or choosing a hero.",
+" News from the hero list The line below the heading shows the edition and page number. Use Previous and Next for longer issues.",
+" When the news changes",
+" Close the reader with Back or Escape and reopen it to check for a new edition. You can stay in the game. These French examples show the same road before and after repairs on a test server.",
+" Edition A The cliff road is closed. Boats still reach the port.",
+" Edition B The road to the port has reopened.",
+" If the server cannot answer, you can still read the last bulletin received in that language during this session. Before the first successful request, the game displays the copy included with the installation. Offline play uses that copy too.",
+" News in eleven languages",
+" Open Settings → General → Language and choose a language by name. Reopen News to read it. The examples below show the same test issue. Select any picture to enlarge it, then use the arrows to compare languages.",
+" English Original bulletin",
+" Français French",
+" Deutsch German",
+" Español Spanish",
+" Italiano Italian",
+" Português (Brasil) Brazilian Portuguese",
+" Русский Russian",
+" العربية Arabic",
+" 简体中文 Simplified Chinese",
+" 日本語 Japanese",
+" 한국어 Korean"
 ]
 },
 {
 "id": "ui",
 "title": "The interface",
 "section": "Interface & controls",
-"lead": "Your hero’s portrait and health are at the top left, the minimap is at the top right, and the action bar sits along the bottom. Look just above the bar for the name of the person or object you can use.",
+"lead": "Find your hero, bag and map. Open the Adventure guide with the Escape menu, or change language, interface size and sound in Settings.",
 "places": [
 [
+"adventure-guide",
+502,
+"Escape menu and Adventure guide"
+],
+[
 "your-hero-and-bag",
-261,
+1059,
 "Your hero and bag"
 ],
 [
 "portraits",
-507,
+1305,
 "Portraits"
 ],
 [
 "skills-and-effects",
-803,
+1611,
 "Skills and effects"
 ],
 [
 "talking-and-travelling",
-1087,
+1895,
 "Talking and travelling"
 ],
 [
 "settings",
-1298,
+2106,
 "Settings"
+],
+[
+"language",
+2454,
+"Change language"
 ]
 ],
 "text": [
-"Interface The interface Your hero’s portrait and health are at the top left, the minimap is at the top right, and the action bar sits along the bottom. Look just above the bar for the name of the person or object you can use.",
+"Interface The interface Find your hero, bag and map. Open the Adventure guide with the Escape menu, or change language, interface size and sound in Settings.",
 " A hero enters the valley Build 3.11",
+" Health and your portrait are in the upper left. The minimap is opposite. Look above the action bar for the name of the person or object you can use.",
+" The round buttons at the bottom right open Character, Skills, Quest log, Map, Bag and the game menu. Administrators may also see a button for the admin panel.",
+" Escape menu and Adventure guide",
+" Press Escape to close the active window. With nothing left to close, press it again to open the menu. Choose Adventure guide at the bottom. Check the message below the buttons before stepping away. In the example, the world keeps running while the menu is open.",
+" The Escape menu Choose Return to the game to resume.",
+" Adventure guide Choose Character, Bag, Skills, Quest log, Map or Settings. Grey entries are unavailable.",
+" Character from the guide The same window opens with C. The plain background here is the development map.",
 " Your hero and bag",
 " Press C to inspect your hero. The window leaves the character in view so you can compare outfits. Press B to open the bag. Hover over an item for its stats and class restrictions.",
 " The character window beside the hero Build 3.11",
 " Portraits",
-" Open Settings and look under Game. Painted portraits starts on. Switch it off for a studio view of the same face. The choice also changes the portraits of townspeople and creatures when you select them. The game remembers your choice.",
+" Open Settings → General and look under Game. Painted portraits starts on. Switch it off for a studio view of the same face. The choice also changes the portraits of townspeople and creatures when you select them. The game remembers your choice.",
 " The Light Elf Mage in the player frame 12 December",
 " Skills and effects",
 " Press P for skills and talents. Drag a skill or usable item onto the bar. Watch the target’s health beside your own. Your status icons sit below your portrait and the target’s sit below its frame. Hover over an icon to read the effect. A notch marks a harmful one.",
 " Talking and travelling",
 " Press F at a person, sign or object. Press L to read your quests. Select a quest to show its route, then press M to open the map. Press Enter for chat or hold X and release over an emote.",
 " Settings",
-" Press Escape to close what is open and reach the menu. Change graphics, adjust sound or choose your own controls."
+" Choose Settings on the title screen or in the Escape menu. Use General for interface size, sound and camera shake. Release the size slider to apply the change. Use Graphics for display options and Controls to change keys.",
+" General settings The upper-right button shows the current language. In French, follow Paramètres → Général → Langue.",
+" Change language",
+" Select Language at the top right of General. Choose the name of your language in the list. The highlighted entry is the current selection. The interface changes immediately and remembers your choice. Return to the title to see the bulletin in that language.",
+" Choose a language Use the first tab in Settings to find this list even if you cannot read the current language."
 ]
 },
 {
@@ -2417,22 +2529,22 @@ window.WIKI_SEARCH = [
 "places": [
 [
 "choosing-a-target",
-227,
+228,
 "Choosing a target"
 ],
 [
 "default-keys",
-452,
+453,
 "Default keys"
 ],
 [
 "fixed-shortcuts",
-1665,
+1676,
 "Fixed shortcuts"
 ],
 [
 "landings",
-1899,
+2166,
 "Landings"
 ]
 ],
@@ -2470,16 +2582,17 @@ window.WIKI_SEARCH = [
 " Talking and using Decline a quest N",
 " Mount and glider Call or send off the mount H",
 " Mount and glider Gallop (hold, riding) Left Shift or Right Shift",
-" Windows Bag B",
+" Windows Bag B or I",
 " Windows Map M",
 " Windows Character C",
-" Windows Quest log L",
+" Windows Quest log L or J",
 " Windows Skills and talents P",
 " Chat and emotes Open the chat line Enter",
 " Chat and emotes Open the chat line with / /",
 " Chat and emotes Emote wheel (hold) X",
 " Fixed shortcuts",
-" Escape backs out of a window, interrupts a cast or clears your target. With nothing to close it opens the menu. Alt + Z hides or shows the interface. In the single-player recording build, F1 opens the recording panel.",
+" Escape backs out of a window, interrupts a cast or clears your target. With nothing to close it opens the menu. Select Adventure guide for window shortcuts or Settings → General → Language to change language. Alt + Z hides or shows the interface. In the single-player recording build, F1 opens the recording panel.",
+" In the news reader and terms of use, turn pages with the wheel, arrow keys or Page Up and Page Down. Escape closes the reader or declines a pending agreement.",
 " Landings",
 " The drop at the waterfall Build 3.11",
 " A drop of more than 3 m onto hard ground costs health. The game measures from the top of your fall. Damage rises with the distance, up to your full health at 25 m. Water deep enough to swim in cushions the landing. Shallows can still hurt. The recording panel’s Story scenes protect you from fall damage."
@@ -3876,27 +3989,27 @@ window.WIKI_SEARCH = [
 ],
 [
 "returning-to-a-realm",
-1888,
+2142,
 "Returning to a realm"
 ],
 [
 "the-first-linux-realm",
-2336,
+2590,
 "The first Linux realm"
 ],
 [
 "back-to-the-same-hero",
-3428,
+3682,
 "Back to the same hero"
 ],
 [
 "what-the-tests-establish",
-4409,
+4663,
 "What the tests establish"
 ]
 ],
 "text": [
-"How the game works Online play Online play runs on a dedicated server. The Windows recording build lets a single player explore the valley with AI adventurers. The first public realm is an early test.",
+"Tech Online play Online play runs on a dedicated server. The Windows recording build lets a single player explore the valley with AI adventurers. The first public realm is an early test.",
 " Two players see the same gesture Server test · 12 December",
 " Two views of the same world",
 " In the first test, two heroes could see one another. A packaged server then ran fights that both players could see. The server checks requests to use a skill, take a reward, trade or mount up. Each hero keeps separate equipment and quest progress. When a player calls a mount, the server checks whether that hero has earned the right to ride.",
@@ -3905,9 +4018,10 @@ window.WIKI_SEARCH = [
 " A player arriving late can see who is sitting down. The other players can also see an AI adventurer’s choice of mount and when the rider gets off. The quest tests include the main journey, the side quests and the notice boards.",
 " A new arrival sees an occupied seat Server test · 12 December",
 " From the title to a realm",
-" The accounts service went live on 13 December. In a game configured to use it, choose Create account A new code replaces the old one. That ends earlier sessions.",
+" The accounts service went live on 13 December. On the account login screen, choose Create account and follow the email confirmation steps. If you request a new code, use the most recent one. For an existing account, sign in with your email and password.",
+" The realm may ask you to read and accept the current terms. If the edition changes while you sign in, you will see the new one before the realm list opens. Reading News requires no login.",
 " One realm opens its hero list straight away. With several realms, choose one first. New Hero checks the name as you type. If another player claims it first, you can change the name and keep your other choices. Enter the World requests a ticket for the selected hero. A full or stopped realm leaves the hero in the list for another try.",
-" Play alone on this PC opens the local hero. With no service address configured, the original local login appears. The recording builds use that screen.",
+" Play solo opens local heroes without signing in to a realm. With no service address configured, the local login form appears.",
 " Game test on 13 December. Follow both players through the title and into the realm.",
 " Returning to a realm",
 " Two players joined the same local realm from the title. Each saw the other’s hero. When Ilyra’s player returned, the hero stood on the stage and the realm loaded the time played on the first visit. The local save stayed unchanged.",

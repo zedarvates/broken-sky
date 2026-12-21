@@ -14,7 +14,7 @@ This fork of Stefan Vaskevich’s Unreal Engine 5.9 MMO adds a choice of servers
 |---|---|
 | [Original project](https://github.com/witnesstodark/broken-sky/tree/6d76844bbeaf478773c5150b855a810da20c7813) | Solo play, multiplayer realms and six interface languages. This fork’s `main` keeps that game code. |
 | [`ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) | Build this branch for the server picker, optional Odycer login, micro menu, admin tools, news panel and experimental Zig integration. The comparison above covers 81 commits up to `69fc9fd`. |
-| **Local preview** | The redesigned title, language picker, five additional languages, editable news and versioned terms shown below are under test. These changes are still outside both public branches. |
+| **Menus and 11 languages** | Also on `ultimate-odycer`, the title and settings update adds the language picker, five more translations, editable announcements and versioned terms. [Illustrated guide](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/MENU_INVENTORY.md) · [Server editing guide](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/server/accounts/README.md) |
 
 ## Playing and hosting
 
@@ -32,7 +32,7 @@ This fork of Stefan Vaskevich’s Unreal Engine 5.9 MMO adds a choice of servers
 
 **Time on the server’s simulation thread.** In a [single-client selection test](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/evidence/prefetch_43b_proof.json), the external Zig server spent **4.9282 ms → 0.009 ms** claiming the character reference during a tick with prefetch enabled. That freed **4.9192 ms** in this step. Background work took about 11.085 ms. This sample measures neither total login time nor client frame rate. [Test conditions](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_AUTHORITY.md)
 
-## Local preview · from launch to play
+## In-game menus · from launch to play
 
 ### A shorter route to solo play
 
@@ -46,7 +46,7 @@ Open **Settings → General → Language** from the title, or press **Esc** in g
 
 ![General settings and the open language list in French, then settings in English](docs/media/odycer/languages.webp)
 
-The preview adds **French, Italian, German, Korean and Arabic** to English, Russian, Spanish (Spain), Portuguese (Brazil), Simplified Chinese and Japanese. Automated checks cover 4,710 source entries in each of the ten translated catalogs, including formatting arguments and font coverage. Native-speaker review remains open.
+The development branch adds **French, Italian, German, Korean and Arabic** to English, Russian, Spanish (Spain), Portuguese (Brazil), Simplified Chinese and Japanese. Automated checks cover 4,710 source entries in each of the ten translated catalogs, including formatting arguments and font coverage. Native-speaker review remains open.
 
 ### Update announcements and terms without rebuilding the game
 
@@ -54,6 +54,8 @@ The preview adds **French, Italian, German, Korean and Arabic** to English, Russ
 |---|---|
 | ![Successive French announcements and a Japanese announcement from a test service](docs/media/odycer/bulletins.webp) | ![Initial agreement, revised terms and the realm list on a test account](docs/media/odycer/terms.webp) |
 | The accounts service supplies announcements in all 11 languages. Reopen News to fetch changes. If the service is unavailable, the client can reuse the last valid response for that language or bundled text. | The service publishes a revision. Online players read to the last page before accepting. A new revision asks again. Solo play remains available if they decline. |
+
+News covers all 11 languages. The sample terms include English and French test text. Supply your own terms before opening a public realm.
 
 ### Find your way in game
 
@@ -75,7 +77,7 @@ python game/Tools/setup.py
 pwsh -File game/Tools/build.ps1
 ```
 
-[Build and run](docs/BUILDING.md) · [Local wiki](wiki/index.html) · [Contributing](CONTRIBUTING.md) · [Server migration](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hosting notes](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
+[Build and run](docs/BUILDING.md) · [Wiki · open `wiki/index.html` locally](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer/wiki) · [Contributing](CONTRIBUTING.md) · [Server migration](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hosting notes](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
 
 ## Hostinger prompt for the private Zig world
 

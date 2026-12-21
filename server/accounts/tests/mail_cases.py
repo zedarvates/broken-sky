@@ -135,6 +135,10 @@ class MailCases:
             self.refused(player("/register", ip, **self.details), "bad_request")
         self.refused(player("/login", kind="steam"), "login_refused")
         session = self.confirmed()["session"]
+        self.refused(player("/realms", session=session), "terms_required")
+        document = player("/terms", language="fr")
+        self.refused(player("/terms/accept", session=session, revision="stale"), "terms_required")
+        self.assertTrue(player("/terms/accept", session=session, revision=document["revision"])["ok"])
         self.assertTrue(player("/realms", session=session)["ok"])
         self.assertTrue(player("/logout", session=session)["ok"])
         self.refused(player("/realms", session=session), "session_unknown")
@@ -207,6 +211,7 @@ class MailCases:
 
     def test_reset_and_idle_sessions(self):
         account = self.confirmed()
+        self.assertTrue(player("/terms/accept", session=account["session"], revision=player("/terms")["revision"])["ok"])
         login = player("/login", **self.details, kind="email")
         self.assertEqual(account["account"], login["account"])
         self.sql("UPDATE sessions SET last_used=now()-interval '23 hours'")

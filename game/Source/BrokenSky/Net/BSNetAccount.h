@@ -38,6 +38,8 @@ public:
 
 	/** Empty means the ordinary local title. A bad address must never fall back to a different service. */
 	bool HasService() const { return !Origin.IsEmpty(); }
+	/** Public bulletin. Never attaches a session or changes the account state. */
+	void ReadNews(const FString& Language, TFunction<void(const FBSNetAnswer&)> Done) const;
 	void Logout();
 	bool IsLoggedIn() const { return !Session.IsEmpty(); }
 

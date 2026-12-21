@@ -1,0 +1,30 @@
+# 1280x720, 1.0 interface, isolated Test_Visual slot. Capture on both builds.
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+2.2 BSUIExpect titlepage title
+2.4 shot launch
+2.8 BSUIClick screen 0.893 0.698
+3.1 BSUIClick screen 0.893 0.751
+3.6 shot credits
+4.0 BSUIKey Escape
+4.4 BSUIClick screen 0.893 0.804
+5.0 shot help
+5.4 BSUIKey Escape
+5.8 BSUIClick screen 0.893 0.644
+6.4 shot news
+6.8 BSUIKey Escape
+7.2 BSUIClick screen 0.17 0.769
+7.8 shot general
+8.1 BSUIClick settings 0.789 0.125
+8.6 shot languages
+9.0 BSUIKey Escape
+9.4 BSUITitle 0
+10.0 BSUIWindow menu 1
+10.6 shot pause
+11.0 BSUIClick pause 0.5 0.771
+11.4 BSUIClick screen 0.412 0.485
+11.8 shot guide
+12.2 BSUIClick screen 0.412 0.314
+12.8 shot character
+13.4 quit

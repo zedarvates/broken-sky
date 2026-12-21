@@ -35,6 +35,8 @@
 
 ![The rider on the chosen mount](../wiki/media/f6067814ecb21716.webp)
 
+For the first launch, see the [illustrated menu guide](MENU_INVENTORY.md#find-a-screen). The login form depends on whether an accounts service is configured. Choose **Settings → General → Language** to [change language](../wiki/pages/ui.html#language) before playing.
+
 Start at Valley Gate. Press **F** to talk to Hegga and **Y** to accept the first quest. See [controls](../wiki/pages/controls.html), [quests](../wiki/pages/quests.html) and [riding and gliding](../wiki/pages/mounts.html).
 
 ## Test and package

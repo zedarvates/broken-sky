@@ -14,6 +14,24 @@ namespace
 {
 	constexpr int32 DiscSegments = 56;
 
+	// MakeText draws isolated glyphs. Arabic needs contextual forms and bidirectional ordering,
+	// including when a line contains a Latin game name or a date.
+	bool NeedsArabicShaping(const FString& Words)
+	{
+		for (const TCHAR Ch : Words)
+		{
+			if (Ch >= 0x0600 && Ch <= 0x06ff) return true;
+		}
+		return false;
+	}
+
+	FShapedGlyphSequenceRef ShapeArabic(const FString& Words, FSlateFontInfo Font, float Scale)
+	{
+		Font.LetterSpacing = 0;
+		return FSlateApplication::Get().GetRenderer()->GetFontCache()->ShapeBidirectionalText(
+			Words, Font, Scale, TextBiDi::ComputeBaseDirection(Words), ETextShapingMethod::FullShaping);
+	}
+
 	/**
 	 * The widths measured lately (piece TT). A frame asks for some 160 widths, nearly all of them the same texts in the
 	 * same type as the frame before; the engine's own table costs a microsecond an answer. An answer is asked for anew
@@ -661,7 +679,7 @@ void FBSUIPaint::WindowHeader(const FBox2f& Frame, const FString& Title, float C
 	FBox2f TitleRect(FVector2f(Frame.Min.X + 44.f, Frame.Min.Y + 14.f), FVector2f(Frame.Max.X - 44.f, Frame.Min.Y + 38.f));
 	if (ClearOf > 0.f && ClearOf > TitleRect.Min.X && ClearOf < TitleRect.Max.X)
 	{
-		const float Half = 0.5f * MeasureRaw(Type.bUpper ? Words.ToUpper() : Words, Type.Font, Scale);
+		const float Half = 0.5f * MeasureRaw(Type.bUpper ? FBSText::Upper(Words) : Words, Type.Font, Scale);
 		if (Frame.GetCenter().X - Half < ClearOf)
 		{
 			TitleRect.Min.X = ClearOf;
@@ -807,7 +825,7 @@ void FBSUIPaint::Button(const FBox2f& Rect, const FString& Words, bool bHover, b
 	if (bShrink)
 	{
 		const FString Said = FBSText::Tr(Words);
-		const float Wide = MeasureRaw(Type.bUpper ? Said.ToUpper() : Said, Type.Font, Scale);
+		const float Wide = MeasureRaw(Type.bUpper ? FBSText::Upper(Said) : Said, Type.Font, Scale);
 		const float Room = Size.X - 20.f;
 		if (Wide > Room && Wide > 0.f)
 		{
@@ -1208,6 +1226,10 @@ float FBSUIPaint::MeasureAnew(const FString& InText, const FSlateFontInfo& Font,
 		const FString Spaces = InText.Replace(*FString::Chr(FBSPrice::Coin), PriceSpace, ESearchCase::CaseSensitive);
 		return Measure->Measure(Spaces, Font, InScale).X / InScale;
 	}
+	if (NeedsArabicShaping(InText))
+	{
+		return ShapeArabic(InText, Font, InScale)->GetMeasuredWidth() / InScale;
+	}
 	const FVector2f Size = Measure->Measure(InText, Font, InScale);
 	return Size.X / InScale;
 }
@@ -1215,7 +1237,7 @@ float FBSUIPaint::MeasureAnew(const FString& InText, const FSlateFontInfo& Font,
 FBSUITypeStyle FBSUIPaint::FitType(const FBSUIStyle& InStyle, const FString& InText, const FBSUITypeStyle& Type, float Width, float InScale, float MinPx, bool& OutFits)
 {
 	const FString Words = FBSText::Tr(InText);
-	const FString Shown = Type.bUpper ? Words.ToUpper() : Words;
+	const FString Shown = Type.bUpper ? FBSText::Upper(Words) : Words;
 	FBSUITypeStyle Made = Type;
 	OutFits = Shown.IsEmpty() || MeasureRaw(Shown, Made.Font, InScale) <= Width;
 	// One pixel at a time from the whole pixel under its size (15.5 tries 15 first): the largest size that fits, then
@@ -1322,6 +1344,20 @@ void FBSUIPaint::TextAt(const FString& InSource, const FBSUITypeStyle& Type, con
 	const float Opacity = FMath::Clamp(Color.A * Alpha, 0.f, 1.f);
 	const FVector2f At = Position + Origin;
 	const FVector2f Box(4000.f, Type.LinePx + 8.f);
+	const bool bShape = NeedsArabicShaping(InText);
+	const auto DrawLine = [&](const FVector2f& Point, const FSlateFontInfo& LineFont, const FLinearColor& Tint)
+	{
+		const FPaintGeometry LineGeometry = Geometry.ToPaintGeometry(Box, FSlateLayoutTransform(Point));
+		if (bShape)
+		{
+			FSlateDrawElement::MakeShapedText(Elements, Layer, LineGeometry, ShapeArabic(InText, LineFont, Scale),
+				ESlateDrawEffect::None, Tint, LineFont.OutlineSettings.OutlineColor);
+		}
+		else
+		{
+			FSlateDrawElement::MakeText(Elements, Layer, LineGeometry, InText, LineFont, ESlateDrawEffect::None, Tint);
+		}
+	};
 
 	if (Type.Shadow > 0 && Type.ShadowAlpha > 0.f)
 	{
@@ -1330,15 +1366,13 @@ void FBSUIPaint::TextAt(const FString& InSource, const FBSUITypeStyle& Type, con
 		const float ShadowOpacity = Opacity * Type.ShadowAlpha * 0.75f;
 		const FLinearColor InkColor = Type.Font.OutlineSettings.OutlineColor;
 		const FVector2f Shift(static_cast<float>(Type.Font.OutlineSettings.OutlineSize), 0.f);
-		FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(Box, FSlateLayoutTransform(At + Type.ShadowOffset + Shift)), InText, Type.ShadowFont, ESlateDrawEffect::None,
-			FLinearColor(InkColor.R, InkColor.G, InkColor.B, ShadowOpacity));
+		DrawLine(At + Type.ShadowOffset + Shift, Type.ShadowFont, FLinearColor(InkColor.R, InkColor.G, InkColor.B, ShadowOpacity));
 		Layer += 1;
 	}
 
 	FSlateFontInfo Font = Type.Font;
 	Font.OutlineSettings.OutlineColor.A *= Opacity;
-	FSlateDrawElement::MakeText(Elements, Layer, Geometry.ToPaintGeometry(Box, FSlateLayoutTransform(At)), InText, Font, ESlateDrawEffect::None,
-		FLinearColor(Color.R, Color.G, Color.B, Opacity));
+	DrawLine(At, Font, FLinearColor(Color.R, Color.G, Color.B, Opacity));
 	Layer += 2;
 }
 
@@ -1349,7 +1383,7 @@ float FBSUIPaint::Text(const FString& InSource, const FBSUITypeStyle& Type, cons
 	{
 		return 0.f;
 	}
-	FString Shown = Type.bUpper ? InText.ToUpper() : InText;
+	FString Shown = Type.bUpper ? FBSText::Upper(InText) : InText;
 	float Width = MeasureRaw(Shown, Type.Font, Scale);
 	const float Room = Rect.GetSize().X;
 	if (bEllipsis && Room > 0.f && Width > Room)

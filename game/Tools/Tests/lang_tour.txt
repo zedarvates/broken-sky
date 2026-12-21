@@ -75,7 +75,7 @@
 60.2 BSUIState
 60.4 shot lang_tour_08_map
 61.0 BSUIWindow map 0
-# 09a. The settings window; 09b. the Esc menu with its Language row.
+# 09a. General settings with the language selector. 09b. The Esc menu.
 61.8 BSUIWindow settings 1
 62.8 BSUIExpect settings open
 63.0 BSUIState

@@ -687,6 +687,8 @@ public:
 	static FVector2f ControlsResetShare(const FVector2f& WindowSize);
 
 private:
+	double GuideOpenedFor = -1.;
+	double LanguagesOpenedFor = -1.;
 	FBox2f WindowRect(const FGeometry& Geometry) const;
 	/** A setting as a share of its slider, 0 to 1. */
 	float GetSetting(int32 Row) const;
@@ -742,6 +744,26 @@ public:
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 private:
+	enum class EReader : uint8 { Closed, News, Credits, Help };
+	EReader Reader = EReader::Closed;
+	struct FBulletin
+	{
+		FString Revision;
+		FString Edition;
+		FString Text;
+	};
+	TMap<FString, FBulletin> NewsByLanguage;
+	FString NewsLanguage;
+	uint64 NewsRequest = 0;
+	void OpenNews();
+	mutable int32 ReaderPage = 0;
+	mutable int32 ReaderPages = 1;
+	mutable FString ReaderRevision;
+	mutable TArray<FString> ReaderLines;
+	mutable float ReaderWidth = 0.f;
+	mutable float ReaderScale = 0.f;
+	void PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& Account, const FVector2f& Screen, const FVector2f& Pointer) const;
+	void CloseReader(UBSUISubsystem& UI);
 	TWeakObjectPtr<UBSUISubsystem> Owner;
 	/** The portrait under the pointer (race * 2 + row; none: INDEX_NONE) and since when, by the widget's clock. */
 	int32 RestOn = INDEX_NONE;

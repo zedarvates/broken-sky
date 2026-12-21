@@ -1,0 +1,133 @@
+# 1280x720. Fresh account fixture with launch terms. Decline, inspect all languages, then enter solo.
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+3.0 BSUIKey Escape
+3.4 BSUIExpect titlepage title
+4.0 BSLanguage en
+4.3 BSLanguageExpect en
+4.4 BSTextLookup Play_solo 0
+4.5 BSTextLookup Broken_Sky_alpha 0
+4.6 BSUICuts start 0 0
+5.0 shot login_en
+5.5 BSUIClick screen 0.893 0.644
+6.2 shot news_en
+6.7 BSUICuts list 0 0
+6.8 BSUICuts stop 0 0
+7.0 BSUIKey Escape
+7.4 BSLanguage ru
+7.7 BSLanguageExpect ru
+7.8 BSTextLookup Play_solo 1
+7.9 BSTextLookup Broken_Sky_alpha 1
+8.0 BSUICuts start 0 0
+8.4 shot login_ru
+8.9 BSUIClick screen 0.893 0.644
+9.6 shot news_ru
+10.1 BSUICuts list 0 0
+10.2 BSUICuts stop 0 0
+10.4 BSUIKey Escape
+10.8 BSLanguage es-ES
+11.1 BSLanguageExpect es-ES
+11.2 BSTextLookup Play_solo 1
+11.3 BSTextLookup Broken_Sky_alpha 1
+11.4 BSUICuts start 0 0
+11.8 shot login_es_ES
+12.3 BSUIClick screen 0.893 0.644
+13.0 shot news_es_ES
+13.5 BSUICuts list 0 0
+13.6 BSUICuts stop 0 0
+13.8 BSUIKey Escape
+14.2 BSLanguage pt-BR
+14.5 BSLanguageExpect pt-BR
+14.6 BSTextLookup Play_solo 1
+14.7 BSTextLookup Broken_Sky_alpha 1
+14.8 BSUICuts start 0 0
+15.2 shot login_pt_BR
+15.7 BSUIClick screen 0.893 0.644
+16.4 shot news_pt_BR
+16.9 BSUICuts list 0 0
+17.0 BSUICuts stop 0 0
+17.2 BSUIKey Escape
+17.6 BSLanguage zh-Hans
+17.9 BSLanguageExpect zh-Hans
+18.0 BSTextLookup Play_solo 1
+18.1 BSTextLookup Broken_Sky_alpha 1
+18.2 BSUICuts start 0 0
+18.6 shot login_zh_Hans
+19.1 BSUIClick screen 0.893 0.644
+19.8 shot news_zh_Hans
+20.3 BSUICuts list 0 0
+20.4 BSUICuts stop 0 0
+20.6 BSUIKey Escape
+21.0 BSLanguage ja
+21.3 BSLanguageExpect ja
+21.4 BSTextLookup Play_solo 1
+21.5 BSTextLookup Broken_Sky_alpha 1
+21.6 BSUICuts start 0 0
+22.0 shot login_ja
+22.5 BSUIClick screen 0.893 0.644
+23.2 shot news_ja
+23.7 BSUICuts list 0 0
+23.8 BSUICuts stop 0 0
+24.0 BSUIKey Escape
+24.4 BSLanguage it
+24.7 BSLanguageExpect it
+24.8 BSTextLookup Play_solo 1
+24.9 BSTextLookup Broken_Sky_alpha 1
+25.0 BSUICuts start 0 0
+25.4 shot login_it
+25.9 BSUIClick screen 0.893 0.644
+26.6 shot news_it
+27.1 BSUICuts list 0 0
+27.2 BSUICuts stop 0 0
+27.4 BSUIKey Escape
+27.8 BSLanguage de
+28.1 BSLanguageExpect de
+28.2 BSTextLookup Play_solo 1
+28.3 BSTextLookup Broken_Sky_alpha 1
+28.4 BSUICuts start 0 0
+28.8 shot login_de
+29.3 BSUIClick screen 0.893 0.644
+30.0 shot news_de
+30.5 BSUICuts list 0 0
+30.6 BSUICuts stop 0 0
+30.8 BSUIKey Escape
+31.2 BSLanguage ko
+31.5 BSLanguageExpect ko
+31.6 BSTextLookup Play_solo 1
+31.7 BSTextLookup Broken_Sky_alpha 1
+31.8 BSUICuts start 0 0
+32.2 shot login_ko
+32.7 BSUIClick screen 0.893 0.644
+33.4 shot news_ko
+33.9 BSUICuts list 0 0
+34.0 BSUICuts stop 0 0
+34.2 BSUIKey Escape
+34.6 BSLanguage ar
+34.9 BSLanguageExpect ar
+35.0 BSTextLookup Play_solo 1
+35.1 BSTextLookup Broken_Sky_alpha 1
+35.2 BSUICuts start 0 0
+35.6 shot login_ar
+36.1 BSUIClick screen 0.893 0.644
+36.8 shot news_ar
+37.3 BSUICuts list 0 0
+37.4 BSUICuts stop 0 0
+37.6 BSUIKey Escape
+38.0 BSLanguage fr
+38.3 BSLanguageExpect fr
+38.4 BSTextLookup Play_solo 1
+38.5 BSTextLookup Broken_Sky_alpha 1
+38.6 BSUICuts start 0 0
+39.0 shot login_fr
+39.5 BSUIClick screen 0.893 0.644
+40.2 shot news_fr
+40.7 BSUICuts list 0 0
+40.8 BSUICuts stop 0 0
+41.0 BSUIKey Escape
+42.0 BSUIClick screen 0.175 0.820
+44.5 shot solo
+45.0 BSUIClick screen 0.907 0.904
+45.8 shot solo_news
+46.3 BSUIKey Escape
+47.0 quit

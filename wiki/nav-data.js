@@ -237,6 +237,11 @@ window.WIKI_NAV = {
      "href": "pages/title.html"
     },
     {
+     "id": "news",
+     "title": "News and languages",
+     "href": "pages/news.html"
+    },
+    {
      "id": "ui",
      "title": "The interface",
      "href": "pages/ui.html"

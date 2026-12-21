@@ -1181,7 +1181,7 @@ bool UBSTravelSubsystem::PaintName(FName DestinationId, const FString& Words, UT
 	// long name (another language's) would be wider than its share of the width: never cut.
 	const FBSUITypeStyle& Type = Style->Type(Settings->NameType);
 	FSlateFontInfo Font = Type.Font;
-	const FString Shown = Type.bUpper ? Words.ToUpper() : Words;
+	const FString Shown = Type.bUpper ? FBSText::Upper(Words) : Words;
 	Font.Size = 100.f;
 	Font.OutlineSettings = FFontOutlineSettings();
 	const TSharedRef<FSlateFontMeasure> Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();

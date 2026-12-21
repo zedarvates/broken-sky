@@ -138,6 +138,9 @@ public:
 	 *  ideographic one after Chinese or Japanese, "." after anything else (an English line shown untranslated too), none
 	 *  when the text already ends in a stop, a question or an exclamation mark. */
 	static FString FullStopAfter(const FString& Text);
+	/** The words in capitals, for the display face: ASCII and the accented Latin letters the shipped languages use
+	 *  (FString::ToUpper turns ASCII only; "Clairière" is "CLAIRIÈRE", not "CLAIRIèRE"). */
+	static FString Upper(const FString& Words);
 	/** Change it now, for everything drawn from the next frame on; bRemember: for the next start too (a player's choice in a menu). False when the engine could not change. */
 	static bool SetLanguage(const FString& Culture, bool bRemember = true);
 	/** The next language of the list after the one now (the menus' "Language" row steps through them). */

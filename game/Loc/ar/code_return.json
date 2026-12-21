@@ -1,0 +1,12 @@
+{
+ "Returning to the village": "العودة إلى القرية",
+ "Return to the village": "العودة إلى القرية",
+ "Not during a fight": "ليس أثناء القتال",
+ "Not while dead": "ليس أثناء الموت",
+ "Ready in {Minutes} min {Seconds} s": "جاهز خلال {Minutes} دقيقة {Seconds} ثانية",
+ "Ready in {Seconds} s": "جاهز خلال {Seconds} ثانية",
+ "The return to the village was broken.": "تم كسر العودة إلى القرية.",
+ "There is no free place in the village now.": "لا يوجد مكان مجاني في القرية الآن.",
+ "You cannot return to the village during a fight.": "لا يمكنك العودة إلى القرية أثناء القتال.",
+ "You cannot return to the village yet.": "لا يمكنك العودة إلى القرية بعد."
+}

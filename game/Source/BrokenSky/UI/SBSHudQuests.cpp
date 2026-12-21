@@ -120,7 +120,7 @@ namespace
 	void QuestTitleRows(const FBSUITypeStyle& TitleType, float Scale, float Width, const FString& Title, TArray<FString>& OutRows)
 	{
 		const FString Shown = FBSText::Tr(Title);
-		FBSUIPaint::WrapText(FBSText::Raw(TitleType.bUpper ? Shown.ToUpper() : Shown), TitleType.Font, Width, Scale, 2, OutRows);
+		FBSUIPaint::WrapText(FBSText::Raw(TitleType.bUpper ? FBSText::Upper(Shown) : Shown), TitleType.Font, Width, Scale, 2, OutRows);
 		if (OutRows.Num() == 0)
 		{
 			OutRows.Add(FString());

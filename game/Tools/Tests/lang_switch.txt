@@ -2,8 +2,7 @@
 # and for every open window; a text is looked up in the language now; and back again. The game starts in English
 # (a test always does unless it is given -BSLanguage) and saves nothing.
 # Run: python Tools/run_batch.py --name lang --test lang_switch --zone --timeout 300 --keep "^BSLanguage|^BSTextLookup|^Language:|rror|recognized"
-# Pictures: Saved/Tests/lang_switch_*.png (the quest log, the character window and the bag, the Esc menu with its
-# Language row; each in the first language, in the second, and the menu in the first again).
+# Pictures: Saved/Tests/lang_switch_*.png (quest log, character, bag, Escape menu and General settings).
 0.5  BSUIScale 1.0
 0.6  BSAIClear
 1.0  BSCombatClass cl_knight
@@ -35,12 +34,21 @@
 8.7  BSUIWindow bag 0
 8.9  BSUIWindow menu 1
 9.9  shot lang_switch_4_menu_second
-# --- the menu's Language row is the fifth part of the menu; a click on it goes on to the next language (the first again)
-10.2 BSLanguage next
-10.4 BSLanguageExpect en
-10.5 BSTextLookup Knight 0
-11.5 shot lang_switch_5_menu_first_again
-11.8 BSUIWindow menu 0
-12.0 BSUIWindow log 1
-13.0 shot lang_switch_6_log_first_again
-14.0 quit
+# Choose French and then English directly from General settings.
+10.2 BSUIClick pause 0.5 0.446
+10.6 BSUIExpect settings open
+10.8 BSUIClick settings 0.789 0.110
+11.2 shot lang_switch_picker
+11.5 BSUIClick settings 0.278 0.496
+11.8 BSLanguageExpect fr
+12.0 shot lang_switch_general_fr
+12.3 BSUIClick settings 0.789 0.110
+12.6 BSUIClick settings 0.278 0.216
+12.9 BSLanguageExpect en
+13.0 BSTextLookup Knight 0
+13.3 BSUIWindow settings 0
+13.9 shot lang_switch_5_menu_first_again
+14.2 BSUIWindow menu 0
+14.4 BSUIWindow log 1
+15.4 shot lang_switch_6_log_first_again
+16.4 quit

@@ -206,9 +206,10 @@ FString FBSText::Fmt(const TCHAR* Pattern, std::initializer_list<FBSArg> Args)
 
 const TArray<FString>& FBSText::Languages()
 {
-	// English, the second language, then the four of lang-002: the same list as CULTURES in
-	// Tools/Loc/loc.py and CulturesToStage in Config/DefaultGame.ini.
-	static const TArray<FString> List = { TEXT("en"), TEXT("ru"), TEXT("es-ES"), TEXT("pt-BR"), TEXT("zh-Hans"), TEXT("ja") };
+	// English, the second language, then the four of lang-002, then the five of lang-003 (19 Dec 2026):
+	// the same list as CULTURES in Tools/Loc/loc.py and CulturesToStage in Config/DefaultGame.ini.
+	static const TArray<FString> List = { TEXT("en"), TEXT("ru"), TEXT("es-ES"), TEXT("pt-BR"), TEXT("zh-Hans"), TEXT("ja"),
+		TEXT("fr"), TEXT("it"), TEXT("de"), TEXT("ko"), TEXT("ar") };
 	return List;
 }
 
@@ -236,14 +237,34 @@ FString FBSText::LanguageName(const FString& Culture)
 	{
 		return FString(TEXT("日本語"));
 	}
+	if (Culture == TEXT("fr"))
+	{
+		return FString(TEXT("Français"));
+	}
+	if (Culture == TEXT("it"))
+	{
+		return FString(TEXT("Italiano"));
+	}
+	if (Culture == TEXT("de"))
+	{
+		return FString(TEXT("Deutsch"));
+	}
+	if (Culture == TEXT("ko"))
+	{
+		return FString(TEXT("한국어"));
+	}
+	if (Culture == TEXT("ar"))
+	{
+		return FString(TEXT("العربية"));
+	}
 	return TEXT("English");
 }
 
 FString FBSText::LanguageOfSystem()
 {
 	// The machine's own language, when the game ships it: Spanish and Portuguese of any country, Chinese written in
-	// simplified characters (zh-Hans, or a country that writes them: China, Singapore), Japanese, the second language
-	// and English; any other (Traditional Chinese among them) is English.
+	// simplified characters (zh-Hans, or a country that writes them: China, Singapore), Japanese, French, Italian,
+	// German, Korean, Arabic, the second language and English; any other (Traditional Chinese among them) is English.
 	FString Name = FInternationalization::Get().GetDefaultLanguage()->GetName();
 	if (Name.IsEmpty())
 	{
@@ -283,7 +304,8 @@ FString FBSText::LanguageOfSystem()
 		const bool bTraditional = Has(TEXT("Hant")) || Has(TEXT("TW")) || Has(TEXT("HK")) || Has(TEXT("MO"));
 		return bTraditional ? TEXT("en") : TEXT("zh-Hans");
 	}
-	if (Language == TEXT("ja") || Language == TEXT("ru"))
+	if (Language == TEXT("ja") || Language == TEXT("ru") || Language == TEXT("fr") || Language == TEXT("it")
+		|| Language == TEXT("de") || Language == TEXT("ko") || Language == TEXT("ar"))
 	{
 		return Language;
 	}
@@ -303,12 +325,34 @@ FString FBSText::FullStopAfter(const FString& Text)
 		return FString();
 	}
 	const TCHAR Last = Text[Text.Len() - 1];
-	if (Last == TEXT('.') || Last == TEXT('!') || Last == TEXT('?') || Last == 0x3002 || Last == 0xFF01 || Last == 0xFF1F || Last == 0xFF0E)
+	if (Last == TEXT('.') || Last == TEXT('!') || Last == TEXT('?') || Last == 0x061F || Last == 0x3002 || Last == 0xFF01 || Last == 0xFF1F || Last == 0xFF0E)
 	{
 		return FString();
 	}
 	const bool bCjk = (Last >= 0x3000 && Last <= 0x30FF) || (Last >= 0x3400 && Last <= 0x9FFF) || (Last >= 0xFF00 && Last <= 0xFFEF);
 	return bCjk ? FString(TEXT("\x3002")) : FString(TEXT("."));
+}
+
+FString FBSText::Upper(const FString& Words)
+{
+	FString Out = Words.ToUpper();
+	for (TCHAR& Ch : Out)
+	{
+		// Latin-1 small letters with their marks (à-þ, except ÷ and ß): their capitals are 0x20 lower.
+		if (Ch >= 0x00E0 && Ch <= 0x00FE && Ch != 0x00F7 && Ch != 0x00DF)
+		{
+			Ch = static_cast<TCHAR>(Ch - 0x20);
+		}
+		else if (Ch == 0x00FF)
+		{
+			Ch = 0x0178;   // ÿ -> Ÿ
+		}
+		else if (Ch == 0x0153)
+		{
+			Ch = 0x0152;   // œ -> Œ
+		}
+	}
+	return Out;
 }
 
 bool FBSText::SetLanguage(const FString& Culture, bool bRemember)

@@ -148,7 +148,7 @@ int32 SBSChatWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 		{
 			const FString Word = Tab == 0 ? BSLOC("General") : Tab == 1 ? BSLOC("Combat") : BSLOC("Group");
 			const bool bOpen = Tab == static_cast<int32>(Chat.GetTab());
-			const float Width = Paint.Measure(FBSText::Tr(Word).ToUpper(), TabType.Font) + 30.f;
+			const float Width = Paint.Measure(FBSText::Upper(FBSText::Tr(Word)), TabType.Font) + 30.f;
 			// The tab stands on the log's top edge.
 			const FBox2f Rect(FVector2f(TabX, Log.Min.Y - 28.f), FVector2f(TabX + Width, Log.Min.Y));
 			(Tab < 2 ? TabRects[Tab] : Chat.GroupTabRect) = Rect;

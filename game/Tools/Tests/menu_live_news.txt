@@ -1,0 +1,25 @@
+# Isolated accounts service. Serve A, B, delayed old, C, unavailable, then Japanese D.
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+3.0 BSUIKey Escape
+3.4 BSUIExpect titlepage title
+3.6 BSLanguage fr
+4.0 BSUIClick screen 0.893 0.644
+5.0 shot first
+5.4 BSUIKey Escape
+5.8 BSUIClick screen 0.893 0.644
+6.9 shot second
+7.3 BSUIKey Escape
+7.7 BSUIClick screen 0.893 0.644
+8.2 BSUIKey Escape
+8.6 BSUIClick screen 0.893 0.644
+11.3 shot current
+11.7 BSUIKey Escape
+12.1 BSUIClick screen 0.893 0.644
+13.2 shot cached
+13.6 BSLanguage ja
+14.6 BSLanguageExpect ja
+15.0 shot translated
+15.5 BSUIKey Escape
+16.0 quit

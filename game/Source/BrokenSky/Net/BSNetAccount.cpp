@@ -126,6 +126,18 @@ static bool IsAccountOrigin(FString Origin)
 	return !Host.IsEmpty() && (bTLS || Host == TEXT("127.0.0.1"));
 }
 
+void UBSNetAccount::ReadNews(const FString& Language, TFunction<void(const FBSNetAnswer&)> Done) const
+{
+	if (bGone || Origin.IsEmpty() || !IsAccountOrigin(Origin))
+	{
+		Done(FBSNetAnswer());
+		return;
+	}
+	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
+	Body->SetStringField(TEXT("language"), Language);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/news"), Body, MoveTemp(Done), 5.f, Origin);
+}
+
 void UBSNetAccount::Ask(const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done,
 	TFunction<bool()> Current)
 {

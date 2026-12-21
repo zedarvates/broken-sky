@@ -46,7 +46,7 @@ namespace
 
 	FString TipUpperStart(const FString& Text)
 	{
-		return Text.IsEmpty() ? Text : Text.Left(1).ToUpper() + Text.Mid(1);
+		return Text.IsEmpty() ? Text : FBSText::Upper(Text.Left(1)) + Text.Mid(1);
 	}
 
 	/** The design's kinds, as a player reads them. */

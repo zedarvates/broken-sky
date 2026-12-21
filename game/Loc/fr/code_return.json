@@ -1,0 +1,12 @@
+{
+ "Returning to the village": "Retour au village",
+ "Return to the village": "Retour au village",
+ "Not during a fight": "Pas pendant un combat",
+ "Not while dead": "Pas tant qu'il est mort",
+ "Ready in {Minutes} min {Seconds} s": "Prêt dans {Minutes} min {Seconds} s",
+ "Ready in {Seconds} s": "Prêt dans {Seconds} s",
+ "The return to the village was broken.": "Le retour au village fut interrompu.",
+ "There is no free place in the village now.": "Il n'y a plus de place libre dans le village actuellement.",
+ "You cannot return to the village during a fight.": "Vous ne pouvez pas retourner au village pendant un combat.",
+ "You cannot return to the village yet.": "Vous ne pouvez pas encore retourner au village."
+}

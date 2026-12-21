@@ -46,12 +46,14 @@ LOC = os.path.join(GAME, "Loc")
 TARGET = os.path.join(GAME, "Content", "Localization", "Game")
 NATIVE = "en"
 # Every language the game ships beside English: the same list as FBSText::Languages (Source/BrokenSky/Core/BSText.cpp)
-# and as CulturesToStage in Config/DefaultGame.ini. Its translations are in Loc/<culture>/ (none yet: every text in English).
+# and as CulturesToStage in Config/DefaultGame.ini. Its translations are in Loc/<culture>/.
 # The four languages of lang-002 (9 Dec 2026) follow the second language: Spanish (Spain), Portuguese (Brazil),
-# Chinese (Simplified) and Japanese.
-CULTURES = ["ru", "es-ES", "pt-BR", "zh-Hans", "ja"]
+# Chinese (Simplified) and Japanese. lang-003 (19 Dec 2026) adds French, Italian, German, Korean and Arabic.
+CULTURES = ["ru", "es-ES", "pt-BR", "zh-Hans", "ja", "fr", "it", "de", "ko", "ar"]
 # The plural forms a language's patterns must name (Unreal's, from CLDR).
-PLURALS = {"ru": ["one", "few", "many", "other"], "es-ES": ["one", "other"], "pt-BR": ["one", "other"], "zh-Hans": ["other"], "ja": ["other"]}
+PLURALS = {"ru": ["one", "few", "many", "other"], "es-ES": ["one", "other"], "pt-BR": ["one", "other"], "zh-Hans": ["other"], "ja": ["other"],
+           "fr": ["one", "many", "other"], "it": ["one", "many", "other"], "de": ["one", "other"], "ko": ["other"],
+           "ar": ["zero", "one", "two", "few", "many", "other"]}
 # The data fields that hold the names of people: each also gets an entry of its own as a name (FBSText::Name), so
 # that a name is never mistaken for a word of the interface.
 PEOPLE = {"ai_players.json": ["name"], "npcs.json": ["name"], "names.json": ["female", "male", "name", "people"]}
@@ -59,6 +61,7 @@ NAMESPACE = "BS"
 
 # The fields of each data file that hold a text a player can see. "key/*": every string below that key.
 DATA = {
+    "news.json": ["title", "lines"],  # Bulletin titles and paragraphs. Dates stay as published.
     "quests.json": ["title", "tracker", "offer", "progress", "completion", "log", "say", "text", "name", "shown_as", "ask", "label"],
     "lines.json": ["text", "you", "you_at", "other", "other_at_you"],
     "items.json": ["name", "description", "restores", "effect", "use", "slot"],

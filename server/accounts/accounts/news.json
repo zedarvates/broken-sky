@@ -1,0 +1,16 @@
+{
+  "edition": "2026-04",
+  "texts": {
+    "en": "2026-04 - Broken Sky alpha\n\nWelcome to Broken Sky (Ultimate Odyssey).\n\nServer selection and manual host/ports are available at login.\n\nAdmin tools, quests and combat are still in active development.",
+    "ru": "2026-04 - Альфа-версия Broken Sky\n\nДобро пожаловать в Broken Sky (Ultimate Odyssey).\n\nПри входе можно выбрать сервер или вручную указать его адрес и порты.\n\nМы продолжаем разрабатывать инструменты администрирования, задания и боевую систему.",
+    "es-ES": "2026-04 - Alfa de Broken Sky\n\nTe damos la bienvenida a Broken Sky (Ultimate Odyssey).\n\nAl iniciar sesión, puedes elegir un servidor o introducir la dirección y los puertos manualmente.\n\nSeguimos desarrollando las herramientas de administración, las misiones y el sistema de combate.",
+    "pt-BR": "2026-04 - Versão alfa de Broken Sky\n\nBoas-vindas a Broken Sky (Ultimate Odyssey).\n\nAo entrar, você pode escolher um servidor ou informar o endereço e as portas manualmente.\n\nContinuamos desenvolvendo as ferramentas de administração, as missões e o sistema de combate.",
+    "zh-Hans": "2026-04 - Broken Sky Alpha 版\n\n欢迎来到 Broken Sky（Ultimate Odyssey）。\n\n登录时，你可以选择服务器，也可以手动输入服务器地址和端口。\n\n管理工具、任务和战斗系统仍在开发中。",
+    "ja": "2026-04 - Broken Sky アルファ版\n\nBroken Sky（Ultimate Odyssey）へようこそ。\n\nログイン時にサーバーを選択するか、アドレスとポートを手動で入力できます。\n\n管理ツール、クエスト、戦闘システムは引き続き開発中です。",
+    "fr": "2026-04 - Alpha de Broken Sky\n\nBienvenue dans Broken Sky (Ultimate Odyssey).\n\nÀ la connexion, vous pouvez choisir un serveur ou saisir l’adresse et les ports manuellement.\n\nLe développement des outils d’administration, des quêtes et du système de combat se poursuit.",
+    "it": "2026-04 - Versione alfa di Broken Sky\n\nTi diamo il benvenuto in Broken Sky (Ultimate Odyssey).\n\nAll’accesso puoi scegliere un server o inserire manualmente l’indirizzo e le porte.\n\nProsegue lo sviluppo degli strumenti di amministrazione, delle missioni e del sistema di combattimento.",
+    "de": "2026-04 - Alphaversion von Broken Sky\n\nWillkommen bei Broken Sky (Ultimate Odyssey).\n\nBei der Anmeldung kannst du einen Server auswählen oder die Adresse und Ports manuell eingeben.\n\nWir entwickeln die Verwaltungswerkzeuge, die Quests und das Kampfsystem weiter.",
+    "ko": "2026-04 - Broken Sky 알파 버전\n\nBroken Sky(Ultimate Odyssey)에 오신 것을 환영합니다.\n\n로그인할 때 서버를 선택하거나 주소와 포트를 직접 입력할 수 있습니다.\n\n관리 도구와 퀘스트, 전투 시스템은 계속 개발 중입니다.",
+    "ar": "النسخة الأولية من Broken Sky - 2026-04\n\nمرحبًا بك في Broken Sky (Ultimate Odyssey).\n\nعند تسجيل الدخول، يمكنك اختيار خادم أو إدخال عنوانه وأرقام المنافذ يدويًا.\n\nنواصل تطوير أدوات الإدارة والمهام ونظام القتال."
+  }
+}
