@@ -1,8 +1,8 @@
 // The meadow's grass where the Landscape's own grass is held down (world-grass-001): see BSMeadowGrass.h.
+#include "BSMeadowGrass.h"
 #include "AIPlayers/BSAIPlayerController.h"
 #include "BrokenSky.h"
 #include "BSGameState.h"
-#include "BSMeadowGrass.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"

@@ -2935,7 +2935,7 @@ int32 UBSAIPlayerSubsystem::FloodWord(const FPlaceFlood& Flood, const FVector& G
 	// them is a fence, and a deck, a roof or a cellar over or under a cell reached is another layer, which the flood does not keep (nor
 	// does the way search: one height a cell).
 	const UWorld* World = GetWorld();
-	FVector Landing;
+	FVector Landing = FVector::ZeroVector;
 	// (With the step the flood was made with, taken once a reading: the judge's ninth read.)
 	if (!World || !StepIsOpen(World, Ground, At, Cell, Flood.Step, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(GroundTraceTag, false), Landing))
 	{

@@ -3739,9 +3739,12 @@ bool UBSQuestSubsystem::MayFeedAnimal(const UBSQuestServed& For, FName Animal, F
 	if (!bHeight)
 	{
 		const UBSNpcSubsystem* People = GetPeople();
-		FVector Ground;
-		bHeight = People && People->FindGroundAt(FVector2D(View.Feet), Ground);
-		AnimalZ = bHeight ? Ground.Z : AnimalZ;
+		FVector Ground = FVector::ZeroVector;
+		if (People && People->FindGroundAt(FVector2D(View.Feet), Ground))
+		{
+			AnimalZ = Ground.Z;
+			bHeight = true;
+		}
 	}
 	if (FVector::Dist2D(View.Feet, Feet) > UseRangeOf(ThingPaddockMount) + Slack || !bHeight || FMath::Abs(AnimalZ - Feet.Z) > Settings->UseHeight + Slack)
 	{

@@ -613,7 +613,7 @@
  "Interface": "Oberfläche",
  "Sound": "Ton",
  "Game": "Spiel",
- "The size changes when you let the slider go. Everything here is kept for the next time you play.": "Die Größe ändert sich, wenn Sie den Schieberegler loslassen. Alles hier wird für das nächste Mal aufbewahrt, wenn Sie spielen.",
+ "The size changes when you let the slider go. Everything here is kept for the next time you play.": "Die Größe ändert sich beim Loslassen. Alle Einstellungen bleiben gespeichert.",
  "The other player is too far away.": "Der andere Spieler ist zu weit entfernt.",
  "That player is already trading.": "Dieser Spieler handelt bereits.",
  "That item cannot be traded.": "Dieser Gegenstand kann nicht gehandelt werden.",
