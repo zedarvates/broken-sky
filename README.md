@@ -1,117 +1,86 @@
-<div align="center">
+# The Broken Sky · Ultimate Odycer
 
-<a href="https://witnesstodark.itch.io/the-broken-sky"><img src="docs/media/readme/film.webp" alt="The Broken Sky: riding into Hewnwood, gliding over the rift, a fight, the river, the city and the barley at sunset" width="100%"></a>
+**English** · [Français](README.fr.md) · [Development branch](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) · [Original game](https://github.com/witnesstodark/broken-sky) · [Compare the code](https://github.com/zedarvates/broken-sky/compare/6d76844bbeaf478773c5150b855a810da20c7813...69fc9fd9f0c364a50a8dd354f5d7237d1db077a6)
 
-<h1>World of Oldcraft: The Broken Sky</h1>
+This fork of Stefan Vaskevich’s Unreal Engine 5.9 MMO adds a choice of servers, in-game administration and a way to test multiplayer rules on Ultimate Odycer. Solo play and Unreal realms remain available.
 
-**Experimental fork · [Local setup](server/odycer/README.md) · [Migration guide](docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hostinger prompt](#hostinger-game-server-prompt)**
+![Opening the micro menu, administration dashboard and add-on manager](docs/media/odycer/admin.webp)
 
-Build this branch for optional Odycer login or the [private Zig world pilot](docs/ODYCER_CLIENT.md).
-The downloads below are from the original project.
+*From the character window to the admin dashboard and add-on controls in a development build. All six animations use in-game screenshots.*
 
-**An online MMO in Unreal Engine 5.9, built with AI agents.**
+## Which version should I use?
 
-[Watch the video](https://youtu.be/q_KPwp2OXBM) · [Play it on itch.io](https://witnesstodark.itch.io/the-broken-sky) · [How it was made](docs/HISTORY.md) · [Build the project](docs/BUILDING.md) · [Help out](#build-it-with-me)
-
-</div>
-
-You wake up in Dawnglade, a farming village at the edge of a rift. Learn to fight, find a mount and ride up to Highcrown, the city on the plateau. The fastest way back down is to jump off the wall with a glider.
-
-- **37 quests** in one valley, from level 1 to 10
-- **Six races and five classes**, with 56 weapons and armour you can swap piece by piece
-- **Multiplayer** on a dedicated server, with parties, chat and guilds. You can also play alone.
-- **Simulated adventurers** who quest, ride and sit in the inn next to you
-- **A demon** somewhere under the rocks. Finding him is your problem.
-
-## From 12.6 to 49.5 billion tokens
-
-In November 2026 I gave Claude Fable 5.2 a brief, a cloud PC and a target of 10 billion tokens. It worked almost alone for eight days and stopped at 12.66 billion. The result was playable, and also empty in places.
-
-The top comment under [that video](https://youtu.be/19bPFaUszM0) asked me to refine it for one more week. So I went on. Every build got played, every problem got written down, and teams of agents fixed it around the clock.
-
-These clips flip between the two versions on the same route.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/media/readme/light.webp" alt="The light, before and after" width="100%"><br><b>Light.</b> You can see your own hero in the shade now.</td>
-<td width="50%"><img src="docs/media/readme/road.webp" alt="The road and the woods, before and after" width="100%"><br><b>The road and the woods.</b> 8,339 trees became 26,074.</td>
-</tr>
-<tr>
-<td><img src="docs/media/readme/water.webp" alt="The river and the rift, before and after" width="100%"><br><b>Water and the rift.</b> Real banks, and a rope bridge.</td>
-<td><img src="docs/media/readme/villages.webp" alt="Three meadows that became hamlets" width="100%"><br><b>Villages.</b> Three empty meadows became hamlets with quests.</td>
-</tr>
-<tr>
-<td><img src="docs/media/readme/heroes.webp" alt="Heroes and armour, before and after" width="100%"><br><b>Heroes.</b> 16 armour sets you can mix, even on a War Pig.</td>
-<td><img src="docs/media/readme/fights.webp" alt="Fights, before and after" width="100%"><br><b>Fights.</b> Skills got new effects, so you can read what happens.</td>
-</tr>
-</table>
-
-| | Version one | Now |
-|---|---|---|
-| Tokens | 12.66 billion | 49.5 billion |
-| At API prices | $6,528 | about $22,000 |
-| Quests | 16 | 37 |
-| Trees | 8,339 | 26,074 |
-| Multiplayer | none | a real server |
-
-[The long version](docs/HISTORY.md) goes build by build.
-
-### The art
-
-The concept art, armour sheets, icons and painted loading screens started on Higgsfield. Most 3D models came out of Tripo and were fitted together in Blender. Every loading screen is a real place in the game, painted over a screenshot.
-
-<img src="docs/media/readme/art.webp" alt="Game screenshots turning into painted loading screens" width="100%">
-
-## How it's made
-
-1. **Somebody plays.** They send a screenshot and say what feels wrong.
-2. **An agent turns that into a task** with steps, and a place in the game where the fix can be checked.
-3. **Another agent builds it** in its own copy of the project, then films the spot before and after.
-4. **A second model reviews** the code and the pictures.
-5. **A person looks at the result** and decides.
-
-The agents read [AGENTS.md](AGENTS.md) first. It says where things live, how to build and how to test, and it works for Claude Code, Codex and most other coding agents. Feel free to point yours at it.
-
-## What's in here
-
-| Folder | What you'll find |
+| Version | What you get |
 |---|---|
-| [`game/`](game) | The Unreal project: C++ in `Source`, quests and tuning in `Content/BrokenSky/Data`, six languages in `Loc` |
-| [`game/Tools/`](game/Tools) | Scripts that build the game, run it and check it |
-| [`server/`](server) | The accounts service and how to run a local multiplayer test |
-| [`assets/`](assets) | Editable art and sound |
-| [`wiki/`](wiki/index.html) | The game's own wiki. Open `wiki/index.html` from disk. |
-| [`docs/`](docs) | The history and the build guide |
+| [Original project](https://github.com/witnesstodark/broken-sky/tree/6d76844bbeaf478773c5150b855a810da20c7813) | Solo play, multiplayer realms and six interface languages. This fork’s `main` keeps that game code. |
+| [`ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) | Build this branch for the server picker, optional Odycer login, micro menu, admin tools, news panel and experimental Zig integration. The comparison above covers 81 commits up to `69fc9fd`. |
+| **Local preview** | The redesigned title, language picker, five additional languages, editable news and versioned terms shown below are under test. These changes are still outside both public branches. |
 
-## Run it
+## Playing and hosting
 
-To play, get the build from [itch.io](https://witnesstodark.itch.io/the-broken-sky).
+- **Choose a server.** Enter the host and ports in the picker. Optional Odycer sign-in lets the accounts service handle login while Unreal continues to run the realm. See [account setup](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/server/odycer/README.md).
+- **Manage a test session.** The micro menu brings character tools together. In development builds, the admin panel lets you inspect server information, check add-on status and toggle modules.
+- **Test server rules.** A separate [private Zig world](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_FULL_AUTHORITY.md) prototype covers selected encounters in West Field, level and XP updates, party controls and faction standings. It needs a compatible external Zig Server V2. The full valley still runs in Unreal.
 
-To work on it you need Windows, Unreal Engine 5.9, Visual Studio 2022, Python 3.11 and Git LFS.
+## What the optimizations change
+
+| Change | Effect and limits |
+|---|---|
+| [Distant trees](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | The actor now ticks every 0.2 s. At 60 fps that schedules about 5 checks per second instead of 60, roughly 92% fewer. A tree update can wait until the next check. |
+| [Navigation](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | `DynamicModifiersOnly` reuses baked navigation geometry. Runtime modifiers can change paths, while new walkable geometry needs an updated bake. |
+| [Inventory replication](https://github.com/zedarvates/broken-sky/commit/12681e29cba911d073f8cbb9b66a02f72bed43cc) | Unreal’s Fast Array tracks changed bag slots. A sparse equipment list omits empty slots. The actual bandwidth saving depends on inventory activity. |
+
+**Time on the server’s simulation thread.** In a [single-client selection test](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/evidence/prefetch_43b_proof.json), the external Zig server spent **4.9282 ms → 0.009 ms** claiming the character reference during a tick with prefetch enabled. That freed **4.9192 ms** in this step. Background work took about 11.085 ms. This sample measures neither total login time nor client frame rate. [Test conditions](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_AUTHORITY.md)
+
+## Local preview · from launch to play
+
+### A shorter route to solo play
+
+The earlier local title screen put language selection below the main actions. The new one keeps **Play solo** next to the server picker when the accounts service is configured. The last two frames show that layout in English and French. Unavailable actions, including the intro video, appear dimmed.
+
+![Before and after the local title redesign, with the separate language button removed](docs/media/odycer/title.webp)
+
+### Change language in one place
+
+Open **Settings → General → Language** from the title, or press **Esc** in game and follow the same path. In French, look for **Paramètres → Général → Langue**.
+
+![General settings and the open language list in French, then settings in English](docs/media/odycer/languages.webp)
+
+The preview adds **French, Italian, German, Korean and Arabic** to English, Russian, Spanish (Spain), Portuguese (Brazil), Simplified Chinese and Japanese. Automated checks cover 4,710 source entries in each of the ten translated catalogs, including formatting arguments and font coverage. Native-speaker review remains open.
+
+### Update announcements and terms without rebuilding the game
+
+| News | Terms of use |
+|---|---|
+| ![Successive French announcements and a Japanese announcement from a test service](docs/media/odycer/bulletins.webp) | ![Initial agreement, revised terms and the realm list on a test account](docs/media/odycer/terms.webp) |
+| The accounts service supplies announcements in all 11 languages. Reopen News to fetch changes. If the service is unavailable, the client can reuse the last valid response for that language or bundled text. | The service publishes a revision. Online players read to the last page before accepting. A new revision asks again. Solo play remains available if they decline. |
+
+### Find your way in game
+
+Open the pause menu, choose the adventure guide and jump to a character panel. Dimmed entries identify features still in development.
+
+![Pause menu, adventure guide and character sheet on the Unreal test map](docs/media/odycer/guide.webp)
+
+## Build the public development branch
+
+Use Windows, Unreal Engine 5.9, Visual Studio 2022 with C++ game tools, PowerShell 7, Python 3.11 and Git LFS. Allow about 15 GB of free space. The asset downloader fetches about 4.3 GB and can resume.
 
 ```powershell
-git clone https://github.com/witnesstodark/broken-sky.git
-cd broken-sky
+git lfs install
+git clone --branch ultimate-odycer https://github.com/zedarvates/broken-sky.git broken-sky
+Set-Location broken-sky
 python game/Tools/get_assets.py
 $env:BROKEN_SKY_ENGINE = "C:\Program Files\Epic Games\UE_5.9"
 python game/Tools/setup.py
 pwsh -File game/Tools/build.ps1
 ```
 
-The clone is about 450 MB, mostly the wiki's pictures. `get_assets.py` then downloads the art, about 4.3 GB, from a separate file server and checks every file. Run it again if the connection breaks and it carries on where it stopped. The [build guide](docs/BUILDING.md) has every step, including packaging your own version.
-
-## Build it with me
-
-I'd like this to become a game people make together, so pull requests are open. You don't have to be an engine programmer.
-
-- **Found a bug?** Open an issue with the place, your hero and what happened. A short clip helps a lot.
-- **Want a small first task?** Fix a quest hint, add a missing sound or improve a translation.
-- **Have a bigger idea?** Open an issue before you start, so nobody else is building the same thing.
-- **Working with an agent?** Great. Tell me which one, and play the result yourself before you send it.
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change and what gets checked.
+[Build and run](docs/BUILDING.md) · [Local wiki](wiki/index.html) · [Contributing](CONTRIBUTING.md) · [Server migration](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hosting notes](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
 
 ## Hostinger prompt for the private Zig world
+
+<details>
+<summary>Show deployment instructions</summary>
 
 Use this prompt for the [Zig pilot](docs/ODYCER_AUTHORITY.md). You need
 compatible Linux server builds and permission to use them on the VPS.
@@ -149,7 +118,12 @@ instructions, recovery and rollback steps. Clearly label untested checks.
 Do not treat this pilot as a complete MMO or deploy a public service.
 ```
 
+</details>
+
 ## Hostinger game server prompt
+
+<details>
+<summary>Show deployment instructions</summary>
 
 For the separate Zig world experiment, read the [authority map](docs/ODYCER_AUTHORITY.md),
 [two-client Unreal development guide](docs/ODYCER_CLIENT.md) and
@@ -211,8 +185,10 @@ Trusted checksums, TLS materials and configuration: <secure references only>
    changes. Do not claim a playable deployment until a client joins the map.
 ```
 
-## Licence
+</details>
 
-The code is [MIT](LICENSE). My own art, text and sound are [CC BY 4.0](LICENSE-ART.md): use them for anything you like, and credit "Stefan Vaskevich, World of Oldcraft: The Broken Sky". Some parts came from other people or services and keep their own terms. [CREDITS.md](CREDITS.md) lists them.
+## Credits and licensing
 
-Made by [Stefan Vaskevich](https://www.youtube.com/@stefan_ai_3d). You can support the next version on [Patreon](https://www.patreon.com/Stefan3DAI).
+Original game by [Stefan Vaskevich](https://www.youtube.com/@stefan_ai_3d). The [itch.io build](https://witnesstodark.itch.io/the-broken-sky), [trailer](https://youtu.be/q_KPwp2OXBM) and [development history](docs/HISTORY.md) describe the original project.
+
+[MIT code](LICENSE) · [CC BY 4.0 for the original author’s art, writing and sound](LICENSE-ART.md). Credit **Stefan Vaskevich, World of Oldcraft: The Broken Sky**. [Third-party credits and terms](CREDITS.md).
