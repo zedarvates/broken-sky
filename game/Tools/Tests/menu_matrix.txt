@@ -1,0 +1,272 @@
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+1.4 BSUICuts start 0 0
+1.6 BSLanguage en
+2.1 BSLanguageExpect en
+2.3 shot title_en
+2.7 BSUIClick screen 0.893 0.804
+3.1 shot help_en
+3.4 BSUIKey Escape
+3.7 BSUIClick screen 0.893 0.751
+4.1 shot credits_en
+4.5 BSUIKey Escape
+4.8 BSUIClick screen 0.893 0.644
+5.2 shot news_en
+5.5 BSUIKey Escape
+5.8 BSUIClick screen 0.17 0.769
+6.2 BSUIExpect settings open
+6.4 BSUIClick settings 0.239 0.056
+6.8 shot graphics_en
+7.2 BSUIClick settings 0.367 0.056
+7.6 shot controls_en
+7.9 BSUIClick settings 0.13 0.056
+8.3 shot general_en
+8.7 BSUIKey Escape
+9.0 BSLanguage ru
+9.5 BSLanguageExpect ru
+9.7 shot title_ru
+10.0 BSUIClick screen 0.893 0.804
+10.4 shot help_ru
+10.8 BSUIKey Escape
+11.1 BSUIClick screen 0.893 0.751
+11.5 shot credits_ru
+11.8 BSUIKey Escape
+12.1 BSUIClick screen 0.893 0.644
+12.5 shot news_ru
+12.9 BSUIKey Escape
+13.2 BSUIClick screen 0.17 0.769
+13.6 BSUIExpect settings open
+13.8 BSUIClick settings 0.239 0.056
+14.2 shot graphics_ru
+14.5 BSUIClick settings 0.367 0.056
+14.9 shot controls_ru
+15.3 BSUIClick settings 0.13 0.056
+15.7 shot general_ru
+16.0 BSUIKey Escape
+16.3 BSLanguage es-ES
+16.8 BSLanguageExpect es-ES
+17.0 shot title_es_ES
+17.4 BSUIClick screen 0.893 0.804
+17.8 shot help_es_ES
+18.1 BSUIKey Escape
+18.4 BSUIClick screen 0.893 0.751
+18.8 shot credits_es_ES
+19.2 BSUIKey Escape
+19.5 BSUIClick screen 0.893 0.644
+19.9 shot news_es_ES
+20.2 BSUIKey Escape
+20.5 BSUIClick screen 0.17 0.769
+20.9 BSUIExpect settings open
+21.1 BSUIClick settings 0.239 0.056
+21.5 shot graphics_es_ES
+21.9 BSUIClick settings 0.367 0.056
+22.3 shot controls_es_ES
+22.6 BSUIClick settings 0.13 0.056
+23.0 shot general_es_ES
+23.4 BSUIKey Escape
+23.7 BSLanguage pt-BR
+24.2 BSLanguageExpect pt-BR
+24.4 shot title_pt_BR
+24.7 BSUIClick screen 0.893 0.804
+25.1 shot help_pt_BR
+25.5 BSUIKey Escape
+25.8 BSUIClick screen 0.893 0.751
+26.2 shot credits_pt_BR
+26.5 BSUIKey Escape
+26.8 BSUIClick screen 0.893 0.644
+27.2 shot news_pt_BR
+27.6 BSUIKey Escape
+27.9 BSUIClick screen 0.17 0.769
+28.3 BSUIExpect settings open
+28.5 BSUIClick settings 0.239 0.056
+28.9 shot graphics_pt_BR
+29.2 BSUIClick settings 0.367 0.056
+29.6 shot controls_pt_BR
+30.0 BSUIClick settings 0.13 0.056
+30.4 shot general_pt_BR
+30.7 BSUIKey Escape
+31.0 BSLanguage zh-Hans
+31.5 BSLanguageExpect zh-Hans
+31.7 shot title_zh_Hans
+32.1 BSUIClick screen 0.893 0.804
+32.5 shot help_zh_Hans
+32.8 BSUIKey Escape
+33.1 BSUIClick screen 0.893 0.751
+33.5 shot credits_zh_Hans
+33.9 BSUIKey Escape
+34.1 BSUIClick screen 0.893 0.644
+34.5 shot news_zh_Hans
+34.9 BSUIKey Escape
+35.2 BSUIClick screen 0.17 0.769
+35.6 BSUIExpect settings open
+35.8 BSUIClick settings 0.239 0.056
+36.2 shot graphics_zh_Hans
+36.5 BSUIClick settings 0.367 0.056
+36.9 shot controls_zh_Hans
+37.3 BSUIClick settings 0.13 0.056
+37.7 shot general_zh_Hans
+38.0 BSUIKey Escape
+38.3 BSLanguage ja
+38.8 BSLanguageExpect ja
+39.0 shot title_ja
+39.4 BSUIClick screen 0.893 0.804
+39.8 shot help_ja
+40.1 BSUIKey Escape
+40.4 BSUIClick screen 0.893 0.751
+40.8 shot credits_ja
+41.2 BSUIKey Escape
+41.5 BSUIClick screen 0.893 0.644
+41.9 shot news_ja
+42.2 BSUIKey Escape
+42.5 BSUIClick screen 0.17 0.769
+42.9 BSUIExpect settings open
+43.1 BSUIClick settings 0.239 0.056
+43.5 shot graphics_ja
+43.9 BSUIClick settings 0.367 0.056
+44.3 shot controls_ja
+44.6 BSUIClick settings 0.13 0.056
+45.0 shot general_ja
+45.4 BSUIKey Escape
+45.7 BSLanguage fr
+46.2 BSLanguageExpect fr
+46.4 shot title_fr
+46.7 BSUIClick screen 0.893 0.804
+47.1 shot help_fr
+47.5 BSUIKey Escape
+47.8 BSUIClick screen 0.893 0.751
+48.2 shot credits_fr
+48.5 BSUIKey Escape
+48.8 BSUIClick screen 0.893 0.644
+49.2 shot news_fr
+49.6 BSUIKey Escape
+49.9 BSUIClick screen 0.17 0.769
+50.3 BSUIExpect settings open
+50.5 BSUIClick settings 0.239 0.056
+50.9 shot graphics_fr
+51.2 BSUIClick settings 0.367 0.056
+51.6 shot controls_fr
+52.0 BSUIClick settings 0.13 0.056
+52.4 shot general_fr
+52.7 BSUIKey Escape
+53.0 BSLanguage it
+53.5 BSLanguageExpect it
+53.7 shot title_it
+54.1 BSUIClick screen 0.893 0.804
+54.5 shot help_it
+54.8 BSUIKey Escape
+55.1 BSUIClick screen 0.893 0.751
+55.5 shot credits_it
+55.9 BSUIKey Escape
+56.2 BSUIClick screen 0.893 0.644
+56.6 shot news_it
+56.9 BSUIKey Escape
+57.2 BSUIClick screen 0.17 0.769
+57.6 BSUIExpect settings open
+57.8 BSUIClick settings 0.239 0.056
+58.2 shot graphics_it
+58.6 BSUIClick settings 0.367 0.056
+59.0 shot controls_it
+59.3 BSUIClick settings 0.13 0.056
+59.7 shot general_it
+60.1 BSUIKey Escape
+60.4 BSLanguage de
+60.9 BSLanguageExpect de
+61.1 shot title_de
+61.4 BSUIClick screen 0.893 0.804
+61.8 shot help_de
+62.2 BSUIKey Escape
+62.5 BSUIClick screen 0.893 0.751
+62.9 shot credits_de
+63.2 BSUIKey Escape
+63.5 BSUIClick screen 0.893 0.644
+63.9 shot news_de
+64.3 BSUIKey Escape
+64.6 BSUIClick screen 0.17 0.769
+65.0 BSUIExpect settings open
+65.2 BSUIClick settings 0.239 0.056
+65.6 shot graphics_de
+65.9 BSUIClick settings 0.367 0.056
+66.3 shot controls_de
+66.7 BSUIClick settings 0.13 0.056
+67.1 shot general_de
+67.4 BSUIKey Escape
+67.7 BSLanguage ko
+68.2 BSLanguageExpect ko
+68.4 shot title_ko
+68.8 BSUIClick screen 0.893 0.804
+69.2 shot help_ko
+69.5 BSUIKey Escape
+69.8 BSUIClick screen 0.893 0.751
+70.2 shot credits_ko
+70.6 BSUIKey Escape
+70.9 BSUIClick screen 0.893 0.644
+71.3 shot news_ko
+71.6 BSUIKey Escape
+71.9 BSUIClick screen 0.17 0.769
+72.3 BSUIExpect settings open
+72.5 BSUIClick settings 0.239 0.056
+72.9 shot graphics_ko
+73.3 BSUIClick settings 0.367 0.056
+73.7 shot controls_ko
+74.0 BSUIClick settings 0.13 0.056
+74.4 shot general_ko
+74.8 BSUIKey Escape
+75.1 BSLanguage ar
+75.6 BSLanguageExpect ar
+75.8 shot title_ar
+76.1 BSUIClick screen 0.893 0.804
+76.5 shot help_ar
+76.9 BSUIKey Escape
+77.2 BSUIClick screen 0.893 0.751
+77.6 shot credits_ar
+77.9 BSUIKey Escape
+78.2 BSUIClick screen 0.893 0.644
+78.6 shot news_ar
+79.0 BSUIKey Escape
+79.3 BSUIClick screen 0.17 0.769
+79.7 BSUIExpect settings open
+79.9 BSUIClick settings 0.239 0.056
+80.3 shot graphics_ar
+80.6 BSUIClick settings 0.367 0.056
+81.0 shot controls_ar
+81.4 BSUIClick settings 0.13 0.056
+81.8 shot general_ar
+82.1 BSUIKey Escape
+82.4 BSUITitle 0
+83.0 BSUIWindow menu 1
+83.5 BSLanguage en
+83.9 BSLanguageExpect en
+84.1 shot pause_en
+84.5 BSLanguage ru
+84.9 BSLanguageExpect ru
+85.1 shot pause_ru
+85.4 BSLanguage es-ES
+85.8 BSLanguageExpect es-ES
+86.0 shot pause_es_ES
+86.4 BSLanguage pt-BR
+86.8 BSLanguageExpect pt-BR
+87.0 shot pause_pt_BR
+87.3 BSLanguage zh-Hans
+87.7 BSLanguageExpect zh-Hans
+87.9 shot pause_zh_Hans
+88.3 BSLanguage ja
+88.7 BSLanguageExpect ja
+88.9 shot pause_ja
+89.2 BSLanguage fr
+89.6 BSLanguageExpect fr
+89.8 shot pause_fr
+90.2 BSLanguage it
+90.6 BSLanguageExpect it
+90.8 shot pause_it
+91.1 BSLanguage de
+91.5 BSLanguageExpect de
+91.7 shot pause_de
+92.1 BSLanguage ko
+92.5 BSLanguageExpect ko
+92.7 shot pause_ko
+93.0 BSLanguage ar
+93.4 BSLanguageExpect ar
+93.6 shot pause_ar
+94.0 BSUICuts list 0 0
+94.3 quit

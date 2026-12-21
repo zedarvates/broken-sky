@@ -48,6 +48,14 @@ class Terms(unittest.TestCase):
     def publish(self, edition="1", text="Hello"):
         self.path.write_text(json.dumps(dict(edition=edition, texts=dict(en=text, fr="Bonjour"))), encoding="utf-8")
 
+    def test_bundled_terms_match_all_game_languages(self):
+        from accounts import news
+        with patch.dict(os.environ, BS_TERMS_FILE=str(Path(terms.__file__).with_name("terms.json"))):
+            documents = [terms.current(tag) for tag in news.LANGUAGES]
+            self.assertEqual({doc["language"] for doc in documents}, set(news.LANGUAGES))
+            self.assertEqual(len({doc["text"] for doc in documents}), len(documents))
+            self.assertEqual(len({doc["revision"] for doc in documents}), 1)
+
     def test_preview_and_language_fallback(self):
         self.assertIn("/terms", service.PLAYER_PATHS)
         self.assertIn("/terms/accept", service.PLAYER_PATHS)

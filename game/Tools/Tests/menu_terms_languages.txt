@@ -1,0 +1,64 @@
+# Isolated accounts service with all eleven terms and a fresh profile. Preview only.
+0.5 BSUIScale 1.0
+0.7 BSUIDebug 1
+1.0 BSUITitle 1
+3.0 BSUIKey Escape
+3.4 BSUIExpect titlepage title
+3.6 BSUICuts start 0 0
+4.0 BSLanguage en
+4.5 BSLanguageExpect en
+4.7 BSUIClick screen 0.893 0.857
+5.6 shot terms_en
+6.0 BSUIKey Escape
+6.5 BSLanguage ru
+7.0 BSLanguageExpect ru
+7.2 BSUIClick screen 0.893 0.857
+8.1 shot terms_ru
+8.5 BSUIKey Escape
+9.0 BSLanguage es-ES
+9.5 BSLanguageExpect es-ES
+9.7 BSUIClick screen 0.893 0.857
+10.6 shot terms_es_ES
+11.0 BSUIKey Escape
+11.5 BSLanguage pt-BR
+12.0 BSLanguageExpect pt-BR
+12.2 BSUIClick screen 0.893 0.857
+13.1 shot terms_pt_BR
+13.5 BSUIKey Escape
+14.0 BSLanguage zh-Hans
+14.5 BSLanguageExpect zh-Hans
+14.7 BSUIClick screen 0.893 0.857
+15.6 shot terms_zh_Hans
+16.0 BSUIKey Escape
+16.5 BSLanguage ja
+17.0 BSLanguageExpect ja
+17.2 BSUIClick screen 0.893 0.857
+18.1 shot terms_ja
+18.5 BSUIKey Escape
+19.0 BSLanguage fr
+19.5 BSLanguageExpect fr
+19.7 BSUIClick screen 0.893 0.857
+20.6 shot terms_fr
+21.0 BSUIKey Escape
+21.5 BSLanguage it
+22.0 BSLanguageExpect it
+22.2 BSUIClick screen 0.893 0.857
+23.1 shot terms_it
+23.5 BSUIKey Escape
+24.0 BSLanguage de
+24.5 BSLanguageExpect de
+24.7 BSUIClick screen 0.893 0.857
+25.6 shot terms_de
+26.0 BSUIKey Escape
+26.5 BSLanguage ko
+27.0 BSLanguageExpect ko
+27.2 BSUIClick screen 0.893 0.857
+28.1 shot terms_ko
+28.5 BSUIKey Escape
+29.0 BSLanguage ar
+29.5 BSLanguageExpect ar
+29.7 BSUIClick screen 0.893 0.857
+30.6 shot terms_ar
+31.0 BSUIKey Escape
+31.5 BSUICuts list 0 0
+32.0 quit

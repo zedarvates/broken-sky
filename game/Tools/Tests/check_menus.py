@@ -87,5 +87,49 @@ class MenuChecks(unittest.TestCase):
             self.assertTrue(all(f'BSLOC("{key}")' in title + menus for key in labels))
 
 
+    def test_in_game_menu_catalogs(self):
+        # Resolve glossary overrides exactly as the runtime catalog compiler does.
+        import sys
+        sys.path.insert(0, str(ROOT / "game/Tools/Loc"))
+        try:
+            import loc
+        finally:
+            sys.path.pop(0)
+        all_text = loc.gather()
+        menus = {source for source, entry in all_text.items()
+                 if "code_ui" in entry["areas"] or "data_news" in entry["areas"]
+                 or any(path.startswith("Player/BSKeyMap.cpp:") for path in entry["where"])}
+        self.assertTrue({"Play solo", "Hit pause", "Move forward", "Terms of use"} <= menus)
+        cultures = {loc.NATIVE, *loc.CULTURES}
+        for filename in ("terms.json", "news.json"):
+            texts = json.loads((ROOT / "server/accounts/accounts" / filename).read_text(encoding="utf-8"))["texts"]
+            self.assertEqual(set(texts), cultures)
+            self.assertTrue(all(value.strip() for value in texts.values()))
+        for culture in sorted(cultures):
+            with self.subTest(culture=culture):
+                have = loc.translations(culture) if culture != loc.NATIVE else {}
+                archive = ROOT / "game/Content/Localization/Game" / culture / "Game.archive"
+                rows = json.loads(archive.read_text(encoding="utf-16"))["Subnamespaces"][0]["Children"]
+                actual = {row["Key"]: row["Translation"]["Text"] for row in rows}
+                for key in menus:
+                    value = loc.source_of(key) if culture == loc.NATIVE else have[key]
+                    self.assertTrue(value.strip(), key)
+                    self.assertEqual(actual[loc.key_of(key)], value, key)
+                    if culture != loc.NATIVE:
+                        self.assertFalse(loc.problems(key, value, culture), key)
+                if culture == loc.NATIVE:
+                    continue
+                for action in ("Map", "Bag", "Character", "Skills and talents"):
+                    self.assertIn(have[action], have[action + " ({Key})"])
+                help_key = "To change a key, open Settings and select Controls."
+                for label in ("Settings", "Controls"):
+                    self.assertIn(have[label].casefold(), have[help_key].casefold())
+                self.assertIn(have["Esc"], have["Menu (Esc)"])
+                self.assertIn(have["New Hero"], have["New Hero makes the first."])
+                for key in menus:
+                    if "Ultimate Odycer" in key:
+                        self.assertIn("Ultimate Odycer", have[key])
+
+
 if __name__ == "__main__":
     unittest.main()

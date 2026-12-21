@@ -41,7 +41,7 @@ enum class EBSEquipSlot : uint8
  * What a worn thing adds to its wearer or takes from him, as the design's "stats" name it. The budget that says how
  * much a thing may carry is in design/items.md and is checked by design/check.py.
  */
-UENUM(BlueprintType)
+UENUM(BlueprintType, meta=(ScriptName="BSItemStatKind"))
 enum class EBSItemStat : uint8
 {
 	/** "health": points of greatest health. */

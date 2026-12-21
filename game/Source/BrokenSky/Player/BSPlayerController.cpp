@@ -1,4 +1,6 @@
 #include "BSPlayerController.h"
+#include "GameFramework/CheatManager.h"
+#include "Misc/OutputDeviceRedirector.h"
 #include "DevTools/BSDevSubsystem.h"
 #include "DevTools/BSDevSettings.h"
 #include "Kismet/GameplayStatics.h"
@@ -380,6 +382,18 @@ void ABSPlayerController::TickTestScript(float DeltaTime)
 		}
 		else
 		{
+#if UE_WITH_CHEAT_MANAGER && !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+			// Use the registered UI test extension for repeated single commands. ConsoleCommand
+			// would probe the console variable registry (and miss) on every click, key or cut check.
+			const bool bUITestCommand = Command.StartsWith(TEXT("BSUIClick ")) || Command.StartsWith(TEXT("BSUIKey "))
+				|| Command.StartsWith(TEXT("BSUICuts "));
+			if (bUITestCommand && CheatManager && !Command.Contains(TEXT("|"))
+				&& CheatManager->ProcessConsoleExec(*Command, *GLog, this))
+			{
+				StepTimeRunning = -1.f;
+				continue;
+			}
+#endif
 			ConsoleCommand(Command, true);
 		}
 		StepTimeRunning = -1.f;

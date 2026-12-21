@@ -739,7 +739,7 @@ void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, con
 	Paint.WindowHeader(Layout.Box, Heading);
 	const float Width = Layout.Row(0.f, 1.f).GetSize().X;
 	const FBulletin* News = !bTerms && Reader == EReader::News ? NewsByLanguage.Find(FBSText::GetLanguage()) : nullptr;
-	const FString Revision = bTerms ? A.TermsRevision : FString(Heading) + FBSText::GetLanguage() + (News ? News->Revision : FString());
+	const FString Revision = bTerms ? A.TermsRevision + FBSText::GetLanguage() : FString(Heading) + FBSText::GetLanguage() + (News ? News->Revision : FString());
 	if (ReaderRevision != Revision || Width != ReaderWidth || Paint.GetScale() != ReaderScale || ReaderLines.IsEmpty())
 	{
 		ReaderRevision = Revision;
@@ -793,7 +793,7 @@ void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, con
 	const FString Edition = bTerms ? A.TermsEdition : News ? News->Edition : FString();
 	const FString Caption = Scope + (Edition.IsEmpty() ? FString() : Edition + TEXT("    ")) + FString::Printf(TEXT("%d / %d"), ReaderPage + 1, ReaderPages);
 	Paint.Text(FBSText::Raw(Caption), Style.Type(TEXT("small")), Layout.Row(53.f, 24.f), Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
-	const EBSUIAlign Align = Reader == EReader::News && FBSText::GetLanguage() == TEXT("ar") ? EBSUIAlign::Right
+	const EBSUIAlign Align = (bTerms || Reader == EReader::News) && FBSText::GetLanguage() == TEXT("ar") ? EBSUIAlign::Right
 		: bTerms || Reader == EReader::News ? EBSUIAlign::Left : EBSUIAlign::Centre;
 	if (bFailed || A.bBusy)
 	{

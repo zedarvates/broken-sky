@@ -117,7 +117,8 @@ def launch(args):
     if digest(out / "scenario.txt") != settings["script"]:
         raise ValueError("Scenario changed during preparation")
     slot = "Test_Visual_" + uuid.uuid4().hex
-    cmd = [str(exe), str(GAME / "BrokenSky.uproject"), args.map, "-game", "-windowed",
+    # Standalone -game has no editor widget registry or texture authoring tools. Leave editor sessions unchanged.
+    cmd = [str(exe), str(GAME / "BrokenSky.uproject"), args.map, "-game", "-ini:Engine:[ConsoleVariables]:TEDS.Enable=0", "-DisablePlugins=AllToolsets,TextureGraphToolset,TextureGraph", "-windowed",
            f"-ResX={args.width}", f"-ResY={args.height}", "-nosplash", "-unattended",
            f"-BSTest={out / 'scenario.txt'}", f"-abslog={out / 'engine.log'}",
            f"-UserDir={(out / 'user').as_posix()}/", f"-BSSaveSlot={slot}", "-Multiprocess",

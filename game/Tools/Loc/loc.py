@@ -142,7 +142,8 @@ def gather():
             continue
         rel = os.path.relpath(path, SOURCE).replace("\\", "/")
         area = "code_" + rel.split("/")[0].lower() if "/" in rel else "code_module"
-        source = open(path, encoding="utf-8", errors="replace").read()
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            source = handle.read()
         # Comments are not code: a mark inside one is nobody's text. Their lines are kept, so line numbers stay true.
         source = COMMENT.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), source)
         if "Cheats" not in rel and "DevTools/" not in rel:
@@ -181,7 +182,8 @@ def gather():
                     for person in [node] + ([first] if first else []):
                         add(person + CONTEXT + "name", area, f"{name}:{key} (as a name)")
 
-        walk(json.load(open(path, encoding="utf-8")))
+        with open(path, encoding="utf-8") as handle:
+            walk(json.load(handle))
     return texts
 
 
@@ -190,7 +192,9 @@ def translations(culture):
     out = {}
     files = sorted(glob.glob(os.path.join(LOC, culture, "*.json")), key=lambda p: (os.path.basename(p) != "glossary.json", p))
     for path in files:
-        for text, translation in json.load(open(path, encoding="utf-8")).items():
+        with open(path, encoding="utf-8") as handle:
+            entries = json.load(handle)
+        for text, translation in entries.items():
             if translation and text not in out:
                 out[text] = translation
     # A name's own entry is the name's translation unless a file gives it another.

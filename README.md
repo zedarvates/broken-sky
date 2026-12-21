@@ -55,7 +55,7 @@ The development branch adds **French, Italian, German, Korean and Arabic** to En
 | ![Successive French announcements and a Japanese announcement from a test service](docs/media/odycer/bulletins.webp) | ![Initial agreement, revised terms and the realm list on a test account](docs/media/odycer/terms.webp) |
 | The accounts service supplies announcements in all 11 languages. Reopen News to fetch changes. If the service is unavailable, the client can reuse the last valid response for that language or bundled text. | The service publishes a revision. Online players read to the last page before accepting. A new revision asks again. Solo play remains available if they decline. |
 
-News covers all 11 languages. The sample terms include English and French test text. Supply your own terms before opening a public realm.
+News and sample test terms cover all 11 languages. Supply your own terms before opening a public realm.
 
 ### Find your way in game
 

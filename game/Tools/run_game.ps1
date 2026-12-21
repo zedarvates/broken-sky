@@ -38,7 +38,8 @@ New-Item -ItemType Directory -Force (Split-Path $log), (Join-Path $root 'Saved\T
 Remove-Item $log -ErrorAction SilentlyContinue
 $started = Get-Date
 
-$arguments = @("`"$project`"", $Map, '-game', '-windowed', "-ResX=$Width", "-ResY=$Height",
+# Standalone -game has no editor widget registry or texture authoring tools. Leave editor sessions unchanged.
+$arguments = @("`"$project`"", $Map, '-game', '-ini:Engine:[ConsoleVariables]:TEDS.Enable=0', '-DisablePlugins=AllToolsets,TextureGraphToolset,TextureGraph', '-windowed', "-ResX=$Width", "-ResY=$Height",
     '-nosplash', '-unattended',
     "-BSTest=`"$testPath`"", "-abslog=`"$log`"")
 if ($Person) { $arguments = @($arguments | Where-Object { $_ -ne '-unattended' -and $_ -notlike '-BSTest=*' }) }

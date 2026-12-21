@@ -56,7 +56,7 @@ The screenshots come from the Unreal development client at 1280 × 720. The acco
 
 The title column keeps the skyline visible. The same button rectangles drive drawing and clicks. A dark modal uses a single paginated reader for news, credits, help and terms. Wheel, arrows and Page Up/Down turn pages. Escape closes or declines. Accept is explicit on the final page. The adventure guide under Escape separates working shortcuts from unavailable services. Disabled entries never trigger a request. Unimplemented services with no plausible entry point remain in this inventory.
 
-The client uses Slate in SBSHudTitle.cpp and SBSHudMenus.cpp. BSAccountTitle.cpp uses the existing account request generation and session. The account service owns the publication in [terms.json](../server/accounts/accounts/terms.json). The supplied English and French text is a test fixture requiring operator review before public use. It is not a production agreement.
+The client uses Slate in SBSHudTitle.cpp and SBSHudMenus.cpp. BSAccountTitle.cpp uses the existing account request generation and session. The account service owns the publication in [terms.json](../server/accounts/accounts/terms.json). The sample terms cover all 11 client languages and require operator review before public use. Edition test-2 adds nine translations. Replacing test-1 changes the revision, so accounts using this fixture must accept again.
 
 At online startup a new edition opens over login. An explicit click applies to the next login attempt only and the client sends the revision once authentication succeeds. A failed login discards the pending click. Registration and password recovery also clear it. A local SeenEdition preference suppresses the initial presentation after server acknowledgement. It never grants access. Another account on the same PC still has to accept when the server requests it. Decline returns to login and leaves solo available.
 
@@ -73,7 +73,7 @@ The [accounts service bulletin](../server/accounts/accounts/news.json) supports 
 
 The reader keeps the last valid response per language until the client exits. It uses the bundled translation before the first successful response, including in offline play. News never gates access. The separate direct Odycer client has no account subsystem and keeps the bundled bulletin.
 
-Use `menu_news.txt` against an isolated accounts service to check eleven languages and solo. For `menu_live_news.txt`, send editions A and B on the first two opens, delay the third reply by two seconds, return C on the fourth, make the fifth unavailable and serve D in Japanese. Check that C survives both the delayed reply and the outage.
+Use `menu_terms_languages.txt` with a fresh profile and the isolated accounts service to preview the eleven versions of the same terms revision. The scenario dismisses the initial prompt and never accepts the terms. Use `menu_news.txt` against an isolated accounts service to check eleven languages and solo. For `menu_live_news.txt`, send editions A and B on the first two opens, delay the third reply by two seconds, return C on the fourth, make the fifth unavailable and serve D in Japanese. Check that C survives both the delayed reply and the outage.
 
 > For the separate direct Odycer client, identify the approved public endpoint for news. Connect the existing reader without a session, preserve offline fallback and test all eleven languages, publication changes and stale replies with isolated profiles. Leave the live service unchanged.
 
@@ -88,6 +88,10 @@ Use `menu_news.txt` against an isolated accounts service to check eleven languag
 ## Verification
 
 Run the following from the repository root with the documented toolchain and separate, disposable test data.
+
+Run `Tools/Tests/menu_matrix.txt` offline on L_Dev at 1280 × 720, with a new test profile. It switches through all eleven languages, opening the title, help, credits, bundled news, graphics, controls, general settings and pause menu. Expect 88 images, 22 successful language checks and zero lost rows or shortened lines in the final `BSUICuts` report. Compare the highlighted settings tab in each capture. Run `menu_languages.txt` separately to test the picker by clicking it.
+
+For Unreal Editor 5.9 in standalone game mode, the game runner and capture pipeline skip editor-only widget storage and texture authoring tools. Regular editor sessions keep their plugins. The Python name of the item stat enum is `BSItemStatKind` to distinguish it from the `BSItemStat` struct.
 
 ```powershell
 python -B -m unittest discover -s server/accounts/tests -t server/accounts -p test_terms.py

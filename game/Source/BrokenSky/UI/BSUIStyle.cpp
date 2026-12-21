@@ -341,7 +341,12 @@ void FBSUIStyle::BuildFonts()
 		float Scale;
 		TArray<FCodeRange> Ranges;
 	};
-	static const FCodeRange Ideographs{ 0x4E00, 0x9FFF }, IdeographsA{ 0x3400, 0x4DBF }, CjkPunctuation{ 0x3000, 0x303F },
+	// The language selector displays both endonyms in every culture. The SC subset lacks 語
+	// and the JP subset lacks 简. Keep the two exceptions out of the wrong face's range,
+	// including when the culture-specific subfont takes priority over the shared one.
+	static const FCodeRange BeforeJian{ 0x4E00, 0x7B7F }, AfterJian{ 0x7B81, 0x9FFF },
+		BeforeGo{ 0x4E00, 0x8A9D }, AfterGo{ 0x8A9F, 0x9FFF }, Go{ 0x8A9E, 0x8A9E },
+		IdeographsA{ 0x3400, 0x4DBF }, CjkPunctuation{ 0x3000, 0x303F },
 		Kana{ 0x3040, 0x30FF }, KanaSmall{ 0x31F0, 0x31FF }, FullWidth{ 0xFF00, 0xFF65 }, HalfKana{ 0xFF66, 0xFF9F },
 		HalfWidth{ 0xFFA0, 0xFFEF },   // half-width katakana goes with the kana (to the Japanese face), the other forms with the ideographs
 		Hangul{ 0xAC00, 0xD7A3 }, HangulJamo{ 0x1100, 0x11FF }, HangulCompat{ 0x3130, 0x318F },
@@ -366,12 +371,12 @@ void FBSUIStyle::BuildFonts()
 	static const TCHAR* ARBoldFile = TEXT("SourceArt/UI/Fonts/NotoSansArabic-Bold-Subset.ttf");
 	static const FCompanion Companions[] = {
 		{ TEXT("display"), TEXT("/Game/BrokenSky/UI/Fonts/F_UI_CormorantSC_Bold"), TEXT("SourceArt/UI/Fonts/CormorantSC-Bold.ttf"), nullptr, nullptr, TEXT(""), 1.12f, { { 0x0400, 0x052F } } },
-		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT("ja"), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, Kana, KanaSmall, FullWidth, HalfKana, HalfWidth } },
-		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT("zh-Hans;zh-CN;zh-SG;zh"), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
+		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT("ja"), 1.0f, { BeforeJian, AfterJian, IdeographsA, CjkPunctuation, Kana, KanaSmall, FullWidth, HalfKana, HalfWidth } },
+		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT("zh-Hans;zh-CN;zh-SG;zh"), 1.0f, { BeforeGo, AfterGo, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
 		{ nullptr, KR, KRFile, KRBold, KRBoldFile, TEXT("ko"), 1.0f, { Hangul, HangulJamo, HangulCompat, HangulExtA, HangulExtB, CjkPunctuation, FullWidth, HalfWidth, GeneralPunctuation } },
 		{ nullptr, AR, ARFile, ARBold, ARBoldFile, TEXT("ar"), 1.0f, { Arabic, ArabicSupp, ArabicExtB, ArabicExtA, ArabicPresA, ArabicPresB, GeneralPunctuation } },
-		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT(""), 1.0f, { Ideographs, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
-		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT(""), 1.0f, { Kana, KanaSmall, HalfKana } },
+		{ nullptr, SC, SCFile, SCBold, SCBoldFile, TEXT(""), 1.0f, { BeforeGo, AfterGo, IdeographsA, CjkPunctuation, FullWidth, HalfWidth } },
+		{ nullptr, JP, JPFile, JPBold, JPBoldFile, TEXT(""), 1.0f, { Go, Kana, KanaSmall, HalfKana } },
 		{ nullptr, KR, KRFile, KRBold, KRBoldFile, TEXT(""), 1.0f, { Hangul, HangulJamo, HangulCompat, HangulExtA, HangulExtB } },
 		{ nullptr, AR, ARFile, ARBold, ARBoldFile, TEXT(""), 1.0f, { Arabic, ArabicSupp, ArabicExtB, ArabicExtA, ArabicPresA, ArabicPresB } },
 	};
