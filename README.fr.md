@@ -14,7 +14,7 @@ Cette version du MMO de Stefan Vaskevich, développé avec Unreal Engine 5.9, pe
 |---|---|
 | [Jeu d’origine](https://github.com/witnesstodark/broken-sky/tree/6d76844bbeaf478773c5150b855a810da20c7813) | Jeu solo, royaumes multijoueurs et six langues. La branche `main` conserve ce code. |
 | [`ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) | Branche à compiler pour choisir un serveur, activer la connexion Odycer et essayer le micromenu, les outils d’administration, les actualités et le prototype Zig. La comparaison porte sur les 81 commits qui vont jusqu’à `69fc9fd`. |
-| **Aperçu local** | Le nouvel écran titre, le sélecteur de langue, les cinq traductions supplémentaires, les actualités modifiables et le renouvellement des conditions sont en test. Ces nouveautés restent à publier sur les branches de code. |
+| **Menus et 11 langues** | Également sur `ultimate-odycer`, la mise à jour des menus ajoute le sélecteur de langue, cinq traductions, les actualités modifiables et le renouvellement des conditions. [Guide illustré](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/MENU_INVENTORY.md) · [Édition côté serveur](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/server/accounts/README.md) |
 
 ## Ce qui change pour les joueurs et les administrateurs
 
@@ -32,7 +32,7 @@ Cette version du MMO de Stefan Vaskevich, développé avec Unreal Engine 5.9, pe
 
 **Temps de simulation côté serveur.** Dans un [essai avec un seul client](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/evidence/prefetch_43b_proof.json), le préchargement sur le serveur Zig externe a fait passer de **4,9282 ms à 0,009 ms** le temps consacré à la réservation du personnage dans un cycle de simulation. Le gain sur cette étape atteint **4,9192 ms**. Le travail en arrière-plan a pris environ 11,085 ms. Cette mesure ne permet pas de déduire le temps de connexion total ni le nombre d’images par seconde. [Conditions de l’essai](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_AUTHORITY.md).
 
-## Aperçu local · du lancement à la partie
+## Les menus en jeu · du lancement à la partie
 
 ### Jouer en solo
 
@@ -55,6 +55,8 @@ Le **français, l’italien, l’allemand, le coréen et l’arabe** rejoignent 
 | ![Annonces successives en français puis en japonais reçues du service de test](docs/media/odycer/bulletins.webp) | ![Première acceptation, nouvelle révision des conditions puis choix du royaume](docs/media/odycer/terms.webp) |
 | Le service de comptes fournit les annonces dans les 11 langues. Rouvrez **Nouvelles** pour obtenir les changements. Si le service est indisponible, le jeu peut réafficher la dernière réponse valide pour la langue choisie ou le texte intégré. | Le service publie une révision. Pour jouer en ligne, il faut atteindre la dernière page avant d’accepter. Une nouvelle révision demande un nouvel accord. Le refus laisse le mode solo accessible. |
 
+Les annonces couvrent les 11 langues. Le fichier d’exemple des conditions contient une édition de test en anglais et en français. Remplacez-la par vos textes avant toute ouverture au public.
+
 ### Retrouver les fenêtres en jeu
 
 Depuis le menu de pause, ouvrez le guide d’aventure pour accéder à la fiche du personnage. Les raccourcis grisés signalent les fonctions encore en développement.
@@ -75,7 +77,7 @@ python game/Tools/setup.py
 pwsh -File game/Tools/build.ps1
 ```
 
-[Compilation et lancement](docs/BUILDING.md) · [Wiki à ouvrir localement](wiki/index.html) · [Contribuer](CONTRIBUTING.md) · [Migration du serveur](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hébergement](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
+[Compilation et lancement](docs/BUILDING.md) · [Wiki · ouvrir `wiki/index.html` en local](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer/wiki) · [Contribuer](CONTRIBUTING.md) · [Migration du serveur](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hébergement](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
 
 ## Crédits et licences
 
