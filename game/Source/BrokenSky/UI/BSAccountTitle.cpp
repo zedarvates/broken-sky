@@ -301,6 +301,8 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 		}
 		else if (A.Page == Page::Servers)
 		{
+			Model.TitleAccount = A.ServerReturnAccount;
+			Model.bTitleAccountUntouched = A.bServerReturnAccountUntouched;
 			AccountPage((Net && Net->HasService()) ? Page::Login : Page::Local);
 		}
 		else if (A.Page == Page::Heroes && A.Realms.Num() > 1)
@@ -317,6 +319,9 @@ void UBSUISubsystem::AccountAction(EBSAccountAction Action, int32 Row)
 	}
 	if (Action == Act::Servers && (A.Page == Page::Login || A.Page == Page::Local))
 	{
+		A.ServerReturnAccount = Model.TitleAccount;
+		A.bServerReturnAccountUntouched = Model.bTitleAccountUntouched;
+		Model.bTitleAccountUntouched = false;
 		LoadServerRows(A.Servers, A.Server, A.ServerHost, A.ServerPort, A.ServerLoginPort, A.ServerQueryPort);
 		AccountPage(Page::Servers);
 		Model.TitleAccount = A.ServerHost;

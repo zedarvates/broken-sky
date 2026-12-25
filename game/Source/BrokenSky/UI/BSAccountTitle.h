@@ -67,6 +67,9 @@ struct FBSAccountTitle
 	int32 Most = 0;
 
 	// Manual server connect (local / Hostinger VPS / custom).
+	// Account name only; password is intentionally cleared when changing page.
+	FString ServerReturnAccount;
+	bool bServerReturnAccountUntouched = false;
 	TArray<FBSServerRow> Servers;
 	int32 Server = INDEX_NONE;
 	FString ServerHost = TEXT("127.0.0.1");

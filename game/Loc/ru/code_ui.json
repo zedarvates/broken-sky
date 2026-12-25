@@ -655,5 +655,11 @@
  "Ultimate Odycer username": "Имя пользователя Ultimate Odycer",
  "Server / Realm": "Сервер / Мир",
  "News": "Новости",
- "Server": "Сервер"
+ "Server": "Сервер",
+ "Breaking news": "Срочно",
+ "Remember account name": "Запомнить имя учётной записи",
+ "Manage account": "Аккаунт",
+ "Community site": "Сайт сообщества",
+ "Account service": "Служба учётных записей",
+ "Unknown": "Неизвестно"
 }

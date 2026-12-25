@@ -8,6 +8,9 @@
 #include "BSNetAccount.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "BSInventoryComponent.h"
 #include "BSItemSubsystem.h"
 #include "BSCombatComponent.h"
@@ -174,6 +177,20 @@ void UBSUISubsystem::ShowTitle(bool bShow)
 		{
 			Model.TitleAccount = Settings ? Settings->TitleAccountDefault : FString(TEXT("Player"));
 		}
+	{
+		FString Kept;
+		const FString KeptPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/remember_account.txt"));
+		if (FFileHelper::LoadFileToString(Kept, *KeptPath))
+		{
+			Kept.TrimStartAndEndInline();
+			if (!Kept.IsEmpty())
+			{
+				Model.TitleAccount = Kept;
+				Model.bTitleAccountUntouched = false;
+				Model.bRememberAccount = true;
+			}
+		}
+	}
 		Model.TitleField = 1;
 		StartAccountTitle();
 		if (Controller)
@@ -748,6 +765,7 @@ void UBSUISubsystem::TypeTitleLogin(TCHAR Character)
 	{
 		Field.AppendChar(Character);
 	}
+	NoteRememberedAccount();
 }
 
 void UBSUISubsystem::EraseTitleLogin()
@@ -774,6 +792,37 @@ void UBSUISubsystem::EraseTitleLogin()
 	if (!Field.IsEmpty())
 	{
 		Field.LeftChopInline(1);
+	}
+	NoteRememberedAccount();
+}
+
+namespace
+{
+	FString RememberedAccountPath()
+	{
+		return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/remember_account.txt"));
+	}
+}
+
+void UBSUISubsystem::SetRememberAccount(bool bOn)
+{
+	Model.bRememberAccount = bOn;
+	const FString Path = RememberedAccountPath();
+	if (!bOn)
+	{
+		IFileManager::Get().Delete(*Path);
+		UE_LOG(LogBrokenSky, Display, TEXT("Interface: remember account name is off"));
+		return;
+	}
+	const bool bSaved = FFileHelper::SaveStringToFile(Model.TitleAccount, *Path);
+	UE_LOG(LogBrokenSky, Display, TEXT("Interface: remember account name is on (%s)"), bSaved ? TEXT("saved") : TEXT("could not be saved"));
+}
+
+void UBSUISubsystem::NoteRememberedAccount()
+{
+	if (Model.bRememberAccount && Model.TitleField == 0)
+	{
+		SetRememberAccount(true);
 	}
 }
 

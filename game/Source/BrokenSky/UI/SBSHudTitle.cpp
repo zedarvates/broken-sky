@@ -18,6 +18,7 @@
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "HAL/PlatformProcess.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -112,7 +113,7 @@ namespace
 		return FBox2f(FVector2f(Centre - Width * 0.5f, Settings->TitleLogoTop), FVector2f(Centre + Width * 0.5f, Settings->TitleLogoTop + Height));
 	}
 	constexpr float LoginWidth = 420.f;
-	constexpr float LoginHeight = 344.f;
+	constexpr float LoginHeight = 350.f;
 	FBox2f LoginPanelRect(FBSUIStyle& Style, const UBSUISettings* Settings, const FVector2f& Screen)
 	{
 		const FBox2f Logo = TitleLogoBox(Style, Settings, Style.FirstDrawable(Settings->GetLogoOrder(false)), Screen);
@@ -128,14 +129,89 @@ namespace
 	}
 	FBox2f LoginButtonRect(const FBox2f& Panel)
 	{
-		return FBox2f(FVector2f(Panel.Min.X + 40.f, Panel.Min.Y + 226.f), FVector2f(Panel.Max.X - 40.f, Panel.Min.Y + 276.f));
+		return FBox2f(FVector2f(Panel.Min.X + 40.f, Panel.Min.Y + 238.f), FVector2f(Panel.Max.X - 40.f, Panel.Min.Y + 288.f));
 	}
+	/** Local primary row: 0 Play solo, 1 Server / Realm. */
+	FBox2f LocalPrimaryRect(const FBox2f& Panel, int32 Index)
+	{
+		const FBox2f Row = LoginButtonRect(Panel);
+		const float Half = (Row.GetSize().X - 12.f) * 0.5f;
+		const float Left = Row.Min.X + (Half + 12.f) * static_cast<float>(Index);
+		return FBox2f(FVector2f(Left, Row.Min.Y), FVector2f(Left + Half, Row.Max.Y));
+	}
+
 	/** Under Login, side by side: 0 Settings, 1 Quit. */
 	FBox2f LoginSmallRect(const FBox2f& Panel, int32 Index)
 	{
 		const float Half = (Panel.GetSize().X - 80.f - 12.f) * 0.5f;
 		const float Left = Panel.Min.X + 40.f + (Half + 12.f) * static_cast<float>(Index);
-		return FBox2f(FVector2f(Left, Panel.Min.Y + 290.f), FVector2f(Left + Half, Panel.Min.Y + 324.f));
+		return FBox2f(FVector2f(Left, Panel.Min.Y + 298.f), FVector2f(Left + Half, Panel.Min.Y + 332.f));
+	}
+
+	FBox2f LoginRememberRect(const FBox2f& Panel)
+	{
+		const float Top = LoginFieldRect(Panel, 1).Max.Y + 4.f;
+		return FBox2f(FVector2f(Panel.Min.X + 40.f, Top), FVector2f(Panel.Max.X - 40.f, Top + 18.f));
+	}
+
+	// The right-hand menu stands above the Version badge (its top is 72 design pixels above the foot of the picture).
+	// The server light stays at the head of that block, twenty pixels above the first button.
+	constexpr float TitleLinkHeight = 40.f;
+	constexpr float TitleLinkPitch = 46.f;
+	constexpr int32 TitleLinkCount = 5;
+	constexpr int32 ServerPickerLinkCount = 6;
+	constexpr float TitleLinkBottomGap = 16.f;
+	constexpr float TitleVersionTop = 72.f;
+
+	float TitleLinksTop(const FVector2f& Screen, bool bServers = false)
+	{
+		return Screen.Y - TitleVersionTop - TitleLinkBottomGap - (TitleLinkHeight + TitleLinkPitch * static_cast<float>((bServers ? ServerPickerLinkCount : TitleLinkCount) - 1));
+	}
+
+	FBox2f ServerLampRect(const FBox2f& News, const FVector2f& Screen, bool bServers = false)
+	{
+		const float Bottom = TitleLinksTop(Screen, bServers) - 20.f;
+		return FBox2f(FVector2f(News.Min.X, Bottom - 34.f), FVector2f(News.Max.X, Bottom));
+	}
+
+	/** Where the main Broken Sky letters begin inside the title artwork, as a share of the logo box's height. */
+	constexpr float TitleWordmarkTopShare = 0.41f;
+
+	FBox2f NewsCardRect(FBSUIStyle& Style, const UBSUISettings* Settings, const FVector2f& Screen, bool bServers = false)
+	{
+		const float W = FMath::Clamp(Screen.X * 0.24f, 240.f, 320.f);
+		const FName LogoPiece = Style.FirstDrawable(Settings->GetLogoOrder(false));
+		const FBox2f Logo = TitleLogoBox(Style, Settings, LogoPiece, Screen);
+		const float Top = Logo.Min.Y + Logo.GetSize().Y * TitleWordmarkTopShare;
+		const FVector2f Min(Screen.X - W - 28.f, Top);
+		const FVector2f Max(Screen.X - 28.f, Top);
+		const FBox2f Probe(Min, Max + FVector2f(0.f, 1.f));
+		// The frame runs down to the top of the server light's plaque.
+		const float Bottom = ServerLampRect(Probe, Screen, bServers).Min.Y;
+		return FBox2f(Min, FVector2f(Max.X, FMath::Max(Top + 146.f, Bottom)));
+	}
+
+	/** The two footer links: under the login frame, flush with its left border and a little below it. */
+	FBox2f SiteButtonRect(const FBox2f& Panel, int32 Index, bool bCompact = false)
+	{
+		if (bCompact)
+		{
+			const float Width = (Panel.GetSize().X - 12.f) * 0.5f;
+			const float Left = Panel.Min.X + (Width + 12.f) * Index;
+			const float Top = Panel.Max.Y + 12.f;
+			return FBox2f(FVector2f(Left, Top), FVector2f(Left + Width, Top + 34.f));
+		}
+		constexpr float Width = 224.f;
+		constexpr float Height = 34.f;
+		constexpr float Pitch = 42.f;
+		constexpr float Below = 32.f;
+		const float Top = Panel.Max.Y + Below + Pitch * static_cast<float>(Index);
+		return FBox2f(FVector2f(Panel.Min.X, Top), FVector2f(Panel.Min.X + Width, Top + Height));
+	}
+
+	bool TitleChromeVisible(const FBSAccountTitle& A)
+	{
+		return !A.Active() || A.Page == EBSAccountPage::Login || A.Page == EBSAccountPage::Servers;
 	}
 
 	// ---- the hero list: the list at the left, the hero on the stage, his name and the way in under him.
@@ -286,6 +362,8 @@ namespace
 	// The same rectangles drive the painter and the mouse, including the longest lists.
 	struct FAccountPanel
 	{
+		// Leave room for the host label below the last server row.
+		static constexpr float ServerFieldGap = 32.f;
 		FBox2f Box;
 		FBox2f Submit;
 		FBox2f Other;
@@ -302,7 +380,7 @@ namespace
 			Fields = (bRealms || A.Page == EBSAccountPage::Retry) ? 0 : (bServers ? 2 : (A.TwoFields() ? 2 : 1));
 			Pitch = 35.f;
 			const float List = (bRealms ? Pitch * FMath::Min(10, A.Realms.Num()) : bServers ? Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) : 0.f);
-			const float Content = bRealms ? List + 64.f : bServers ? List + 76.f * 2.f + 56.f : Fields * 76.f + 56.f;
+			const float Content = bRealms ? List + 64.f : bServers ? List + 76.f * 2.f + 46.f + ServerFieldGap : Fields * 76.f + 56.f;
 			const float Height = Content + (bLogin ? 246.f : (bRealms || bServers) ? 154.f : 154.f);
 			const FBox2f Base = LoginPanelRect(Style, Settings, Screen);
 			// Keep the panel above the title's footer.
@@ -469,7 +547,7 @@ namespace
 				Paint.Text(FBSText::Raw(Addr), Style.Type(TEXT("small")), FBox2f(Row.Max - FVector2f(180.f, Row.GetSize().Y), Row.Max - FVector2f(8.f, 0.f)), Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
 			}
 			// Manual host + ports fields (reuse the two login fields).
-			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + 10.f;
+			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + FAccountPanel::ServerFieldGap;
 			for (int32 I = 0; I < 2; ++I)
 			{
 				const FBox2f Rect(FVector2f(P.Box.Min.X + 40.f, ListBottom + I * 76.f), FVector2f(P.Box.Max.X - 40.f, ListBottom + I * 76.f + 44.f));
@@ -551,7 +629,7 @@ namespace
 				if (I < A.FirstVisible() || I >= A.FirstVisible() + 6) continue;
 				if (TitleInBox(P.Realm(I - A.FirstVisible()), Local)) return UI.AccountAction(Act::Choose, I);
 			}
-			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + 10.f;
+			const float ListBottom = P.Box.Min.Y + 63.f + P.Pitch * FMath::Min(6, FMath::Max(1, A.Servers.Num())) + FAccountPanel::ServerFieldGap;
 			for (int32 I = 0; I < 2; ++I)
 			{
 				const FBox2f Rect(FVector2f(P.Box.Min.X + 40.f, ListBottom + I * 76.f), FVector2f(P.Box.Max.X - 40.f, ListBottom + I * 76.f + 44.f));
@@ -648,13 +726,13 @@ namespace
 
 namespace
 {
-	enum ETitleLink { LinkNews, LinkIntro, LinkCredits, LinkHelp, LinkTerms, LinkCount };
+	enum ETitleLink { LinkNews, LinkIntro, LinkCredits, LinkHelp, LinkTerms, LinkQuit, LinkCount };
 
-	FBox2f TitleLinkRect(const FVector2f& Screen, int32 I)
+	FBox2f TitleLinkRect(const FVector2f& Screen, int32 I, bool bServers = false)
 	{
 		const float W = FMath::Clamp(Screen.X * .19f, 190.f, 270.f);
-		const FVector2f At(Screen.X - W - 36.f, Screen.Y - 340.f + 48.f * I);
-		return FBox2f(At, At + FVector2f(W, 40.f));
+		const FVector2f At(Screen.X - W - 36.f, TitleLinksTop(Screen, bServers) + TitleLinkPitch * static_cast<float>(I));
+		return FBox2f(At, At + FVector2f(W, TitleLinkHeight));
 	}
 
 	bool LinkEnabled(int32 I, const FBSAccountTitle& A)
@@ -739,7 +817,7 @@ void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, con
 	Paint.WindowHeader(Layout.Box, Heading);
 	const float Width = Layout.Row(0.f, 1.f).GetSize().X;
 	const FBulletin* News = !bTerms && Reader == EReader::News ? NewsByLanguage.Find(FBSText::GetLanguage()) : nullptr;
-	const FString Revision = bTerms ? A.TermsRevision + FBSText::GetLanguage() : FString(Heading) + FBSText::GetLanguage() + (News ? News->Revision : FString());
+	const FString Revision = bTerms ? A.TermsRevision : FString(Heading) + FBSText::GetLanguage() + (News ? News->Revision : FString());
 	if (ReaderRevision != Revision || Width != ReaderWidth || Paint.GetScale() != ReaderScale || ReaderLines.IsEmpty())
 	{
 		ReaderRevision = Revision;
@@ -793,7 +871,7 @@ void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, con
 	const FString Edition = bTerms ? A.TermsEdition : News ? News->Edition : FString();
 	const FString Caption = Scope + (Edition.IsEmpty() ? FString() : Edition + TEXT("    ")) + FString::Printf(TEXT("%d / %d"), ReaderPage + 1, ReaderPages);
 	Paint.Text(FBSText::Raw(Caption), Style.Type(TEXT("small")), Layout.Row(53.f, 24.f), Style.Color(TEXT("thread.300")), EBSUIAlign::Centre);
-	const EBSUIAlign Align = (bTerms || Reader == EReader::News) && FBSText::GetLanguage() == TEXT("ar") ? EBSUIAlign::Right
+	const EBSUIAlign Align = Reader == EReader::News && FBSText::GetLanguage() == TEXT("ar") ? EBSUIAlign::Right
 		: bTerms || Reader == EReader::News ? EBSUIAlign::Left : EBSUIAlign::Centre;
 	if (bFailed || A.bBusy)
 	{
@@ -959,6 +1037,53 @@ void SBSTitleLayer::Tick(const FGeometry& AllottedGeometry, const double InCurre
 	// The new hero's page: a portrait the pointer has rested on for 0.12 s is told to the owner once, which asks for its
 	// body's textures before the click. A pointer passing over the row tells nothing.
 	UBSUISubsystem* Subsystem = Owner.Get();
+	if (Subsystem && Subsystem->GetModel().bTitle && Subsystem->GetModel().TitlePage == 0 && !Subsystem->GetModel().bTitleLoggedIn && InCurrentTime - ServerAsked >= 8.0)
+	{
+		ServerAsked = InCurrentTime;
+		if (UBSNetAccount* Net = UBSNetAccount::Get(Subsystem))
+		{
+			const TWeakPtr<SBSTitleLayer> Weak = SharedThis(this);
+			Net->ReadNews(FBSText::GetLanguage(), [Weak](const FBSNetAnswer& Answer)
+			{
+				const TSharedPtr<SBSTitleLayer> Layer = Weak.Pin();
+				if (!Layer)
+				{
+					return;
+				}
+				const bool bWas = Layer->bServerUp;
+				Layer->bServerUp = Answer.bOk;
+				if (Answer.bOk)
+				{
+					// A valid bulletin feeds the Breaking news card straight away, without opening the reader first.
+					const FString Language = FBSText::GetLanguage();
+					if (Answer.Text(TEXT("language")) == Language)
+					{
+						FBulletin News{ Answer.Text(TEXT("revision")), Answer.Text(TEXT("edition")), Answer.Text(TEXT("text")) };
+						bool bGood = News.Revision.Len() == 64 && !News.Edition.IsEmpty() && News.Edition.Len() <= 32
+							&& News.Text.Len() <= 16384 && !News.Text.TrimStartAndEnd().IsEmpty();
+						for (const TCHAR Ch : News.Revision) if (!FChar::IsHexDigit(Ch)) { bGood = false; break; }
+						if (bGood)
+						{
+							for (const TCHAR Ch : News.Edition) if (!FChar::IsAlnum(Ch) && Ch != '.' && Ch != '_' && Ch != '-') { bGood = false; break; }
+						}
+						if (bGood)
+						{
+							for (const TCHAR Ch : News.Text) if (Ch < 32 && Ch != '\n') { bGood = false; break; }
+						}
+						if (bGood)
+						{
+							Layer->NewsByLanguage.Add(Language, MoveTemp(News));
+						}
+					}
+				}
+				if (bWas != Layer->bServerUp)
+				{
+					UE_LOG(LogBrokenSky, Display, TEXT("News: the remote server is %s"), Layer->bServerUp ? TEXT("up") : TEXT("down"));
+				}
+				Layer->Invalidate(EInvalidateWidgetReason::Paint);
+			});
+		}
+	}
 	int32 Under = INDEX_NONE;
 	bool bFemale = false;
 	if (Subsystem && Subsystem->GetStyle().IsLoaded() && Subsystem->GetModel().bTitle && Subsystem->GetModel().TitlePage == 1)
@@ -1023,15 +1148,35 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	if (Model.TitlePage == 0 && !Model.bTitleLoggedIn)
 	{
 		const FBSAccountTitle& A = Model.Account;
-		if (!A.Active() || A.Page == EBSAccountPage::Login)
+		const bool bServers = A.Page == EBSAccountPage::Servers;
+		if (TitleChromeVisible(A))
 		{
-			for (int32 I = 0; I < LinkCount; ++I)
+			if (TitleInBox(NewsCardRect(Style, Settings, Screen, bServers), Local) && !A.bBusy)
 			{
-				if (!TitleInBox(TitleLinkRect(Screen, I), Local)) continue;
+				Subsystem->PlaySound(TEXT("click"));
+				OpenNews();
+				return Focused;
+			}
+			// These links have no verified destination yet; draw them disabled, never open a placeholder website.
+			const FBox2f FooterPanel = A.Active() ? FAccountPanel(A, Style, Settings, Screen).Box : LoginPanelRect(Style, Settings, Screen);
+			for (int32 Site = 0; Site < 2; ++Site)
+			{
+				if (TitleInBox(SiteButtonRect(FooterPanel, Site, A.Active()), Local)) return Focused;
+			}
+			if (!A.Active() && TitleInBox(LoginRememberRect(FooterPanel), Local))
+			{
+				Subsystem->PlaySound(TEXT("click"));
+				Subsystem->SetRememberAccount(!Subsystem->RemembersAccount());
+				return Focused;
+			}
+			for (int32 I = 0; I < (bServers ? LinkCount : LinkQuit); ++I)
+			{
+				if (!TitleInBox(TitleLinkRect(Screen, I, bServers), Local)) continue;
 				if (!LinkEnabled(I, A)) return Focused;
 				Subsystem->PlaySound(TEXT("click"));
 				if (I == LinkTerms) Subsystem->AccountAction(EBSAccountAction::Terms);
 				else if (I == LinkNews) OpenNews();
+				else if (I == LinkQuit) Subsystem->QuitGame();
 				else Reader = I == LinkCredits ? EReader::Credits : EReader::Help;
 				return Focused;
 			}
@@ -1050,9 +1195,13 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 				Subsystem->SetTitleField(Field);
 			}
 		}
-		if (TitleInBox(LoginButtonRect(Panel), Local))
+		if (TitleInBox(LocalPrimaryRect(Panel, 0), Local))
 		{
 			Subsystem->TitleLogin();
+		}
+		else if (TitleInBox(LocalPrimaryRect(Panel, 1), Local))
+		{
+			Subsystem->AccountAction(EBSAccountAction::Servers);
 		}
 		else if (TitleInBox(LoginSmallRect(Panel, 0), Local))
 		{
@@ -1316,17 +1465,95 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 				Paint.Text(Labels[Field], Style.Type(TEXT("label")), FBox2f(FVector2f(Left, Box.Min.Y - 22.f), FVector2f(Right, Box.Min.Y - 4.f)), Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
 				PaintField(Paint, Box, Field == 0 ? Model.TitleAccount : Model.TitlePassword, Field == 1, Model.TitleField == Field && !Model.bSettingsOpen, Model.Now, Style.Type(TEXT("body.bold")));
 			}
-			BSUIPaintButton(Paint, LoginButtonRect(Panel), BSLOC("Login"), Pointer, true, true);
+			BSUIPaintButton(Paint, LocalPrimaryRect(Panel, 0), BSLOC("Play solo"), Pointer, true, true);
+			BSUIPaintButton(Paint, LocalPrimaryRect(Panel, 1), BSLOC("Server / Realm"), Pointer, true, false);
 			BSUIPaintButton(Paint, LoginSmallRect(Panel, 0), BSLOC("Settings"), Pointer, true, false);
 			BSUIPaintButton(Paint, LoginSmallRect(Panel, 1), BSLOC("Quit"), Pointer, true, false);
 		}
-		if (!Model.Account.Active() || Model.Account.Page == EBSAccountPage::Login)
+		if (TitleChromeVisible(Model.Account))
 		{
-			const TCHAR* Links[LinkCount] = { BSLOC("News"), BSLOC("Watch intro"), BSLOC("Credits"), BSLOC("Help"), BSLOC("Terms of use") };
-			for (int32 I = 0; I < LinkCount; ++I)
-				BSUIPaintButton(Paint, TitleLinkRect(Screen, I), Links[I], Pointer, LinkEnabled(I, Model.Account), false);
+			const bool bServers = Model.Account.Page == EBSAccountPage::Servers;
+			const FBox2f NewsCard = NewsCardRect(Style, Settings, Screen, bServers);
+			Paint.WindowPanel(NewsCard);
+			Paint.WindowHeader(NewsCard, BSLOC("Breaking news"));
+			FString Headline;
+			const FTitleNews& Bulletin = TitleNews();
+			if (Bulletin.Articles.Num() > 0 && Bulletin.Articles[0].Lines.Num() > 0)
+			{
+				Headline = FBSText::Tr(Bulletin.Articles[0].Lines[0]);
+			}
+			if (const FBulletin* Live = NewsByLanguage.Find(FBSText::GetLanguage()))
+			{
+				FString First;
+				if (Live->Text.Split(TEXT("\n"), &First, nullptr) && !First.IsEmpty()) Headline = First;
+				else if (!Live->Text.IsEmpty()) Headline = Live->Text;
+			}
+			if (Headline.IsEmpty()) Headline = FString(BSLOC("News"));
+			// The card carries the bulletin's opening lines under the header's rule.
+			const FBSUITypeStyle& Small = Style.Type(TEXT("small"));
+			TArray<FString> Lines;
+			FBSUIPaint::WrapText(Headline, Small.Font, NewsCard.GetSize().X - 36.f, Paint.GetScale(), 2, Lines);
+			if (Lines.IsEmpty()) Lines.Add(Headline);
+			const float LineHeight = Small.LinePx;
+			float LineY = NewsCard.Min.Y + 68.f;
+			for (const FString& Line : Lines)
+			{
+				Paint.Text(FBSText::Raw(Line), Small, FBox2f(FVector2f(NewsCard.Min.X + 18.f, LineY), FVector2f(NewsCard.Max.X - 18.f, LineY + LineHeight)),
+					Style.Color(TEXT("ivory")), EBSUIAlign::Left);
+				LineY += LineHeight;
+			}
+			// Under the card, the remote server's light: green when the account service answers, red while it does not.
+			const FBox2f Lamp = ServerLampRect(NewsCard, Screen, bServers);
+			const FVector2f Dot(Lamp.Min.X + 22.f, Lamp.GetCenter().Y);
+			const FLinearColor State = Style.Color(bServerUp ? TEXT("ok") : TEXT("ivory.soft"));
+			Paint.Piece(TEXT("plate_hud"), Lamp);
+			Paint.Round(Dot, 10.f, FLinearColor(State.R, State.G, State.B, 0.22f));
+			Paint.Round(Dot, 7.f, Style.Color(TEXT("cloak.950")));
+			Paint.Round(Dot, 5.5f, State);
+			Paint.DiscFill(Dot + FVector2f(-1.7f, -1.7f), 1.7f, Style.Color(TEXT("ivory"), 0.55f));
+			Paint.Text(BSLOC("Account service"), Small, FBox2f(FVector2f(Dot.X + 16.f, Lamp.Min.Y), FVector2f(Lamp.GetCenter().X, Lamp.Max.Y)), Style.Color(TEXT("ivory")), EBSUIAlign::Left);
+			Paint.Text((bServerUp ? BSLOC("Online") : BSLOC("Unknown")), Small, FBox2f(FVector2f(Lamp.GetCenter().X, Lamp.Min.Y), Lamp.Max - FVector2f(14.f, 0.f)),
+				Style.Color(bServerUp ? TEXT("ok") : TEXT("ivory.soft")), EBSUIAlign::Right);
+			if (!Model.Account.Active())
+			{
+				const FBox2f Remember = LoginRememberRect(LoginPanelRect(Style, Settings, Screen));
+				const bool bHot = TitleInBox(Remember, Pointer);
+				const bool bMarked = Model.bRememberAccount;
+				const FBox2f Mark(Remember.Min + FVector2f(0.f, 1.f), Remember.Min + FVector2f(16.f, 17.f));
+				Paint.Fill(Mark, Style.Color(TEXT("cloak.950"), 0.92f));
+				Paint.Fill(Mark.ExpandBy(-1.5f), Style.Color(bMarked ? TEXT("cloak.700") : TEXT("cloak.900"), 0.92f));
+				Paint.Outline(Mark, 1.f, Style.Color(bMarked || bHot ? TEXT("thread.300") : TEXT("thread.500")));
+				if (bMarked)
+				{
+					const FLinearColor Tick = Style.Color(TEXT("thread.200"));
+					Paint.Line(Mark.Min + FVector2f(3.2f, 8.4f), Mark.Min + FVector2f(6.6f, 11.8f), 2.f, Tick);
+					Paint.Line(Mark.Min + FVector2f(6.6f, 11.8f), Mark.Min + FVector2f(12.8f, 4.2f), 2.f, Tick);
+				}
+				Paint.Text(BSLOC("Remember account name"), Small, FBox2f(Remember.Min + FVector2f(22.f, -1.f), Remember.Max),
+					Style.Color(bHot ? TEXT("ivory") : TEXT("ivory.soft")), EBSUIAlign::Left);
+			}
+			const FBox2f FooterPanel = Model.Account.Active() ? FAccountPanel(Model.Account, Style, Settings, Screen).Box : LoginPanelRect(Style, Settings, Screen);
+			BSUIPaintButton(Paint, SiteButtonRect(FooterPanel, 0, Model.Account.Active()), BSLOC("Manage account"), Pointer, false, false);
+			BSUIPaintButton(Paint, SiteButtonRect(FooterPanel, 1, Model.Account.Active()), BSLOC("Community site"), Pointer, false, false);
+			const TCHAR* Links[LinkCount] = { BSLOC("News"), BSLOC("Watch intro"), BSLOC("Credits"), BSLOC("Help"), BSLOC("Terms of use"), BSLOC("Quit") };
+			for (int32 I = 0; I < (bServers ? LinkCount : LinkQuit); ++I)
+			{
+				BSUIPaintButton(Paint, TitleLinkRect(Screen, I, bServers), Links[I], Pointer, LinkEnabled(I, Model.Account), false);
+			}
 		}
-		Paint.Text(Settings->TitleLine, Style.Type(TEXT("small")), GroupRect(Style, TEXT("title.version"), Screen), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
+		const FBox2f Footer = GroupRect(Style, TEXT("title.version"), Screen);
+		// Reuse the kit's selected mark, not a new invented image. White on the title, gold remains on the escape menu.
+		const FName Mark = Style.FirstDrawable(Settings->GetLogoOrder(true));
+		if (!Mark.IsNone())
+		{
+			const FVector2f Size = Style.Piece(Mark).Size;
+			const float W = FMath::Min(Settings->MenuMarkWidth, Screen.X * 0.12f);
+			const float H = W * Size.Y / FMath::Max(1.f, Size.X);
+			const float Bottom = Footer.Min.Y - 12.f;
+			Paint.Piece(Mark, FBox2f(FVector2f(Screen.X * 0.5f - W * 0.5f, Bottom - H), FVector2f(Screen.X * 0.5f + W * 0.5f, Bottom)), FLinearColor::White);
+		}
+		Subsystem->NoteDrawn(TEXT("title_mark"), Mark);
+		Paint.Text(Settings->TitleLine, Style.Type(TEXT("small")), Footer, Style.Color(TEXT("ivory.soft")), EBSUIAlign::Centre);
 		const FString& Version = ProjectVersion();
 		if (!Version.IsEmpty())
 		{

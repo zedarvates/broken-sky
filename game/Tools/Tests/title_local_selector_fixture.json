@@ -1,0 +1,1 @@
+{"selected":"fixture-a","servers":[{"id":"fixture-a","name":"Local test A","host":"realm-a.example.invalid","type":"local","game_port":65534,"login_port":65534,"query_port":65534,"odycer_login":false},{"id":"fixture-b","name":"Local test B","host":"realm-b.example.invalid","type":"local","game_port":65535,"login_port":65535,"query_port":65535,"odycer_login":false}]}

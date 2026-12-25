@@ -313,6 +313,8 @@ struct FBSUIModel
 	int32 TitleField = 1;
 	/** The account name is still the default: the first letter typed into it replaces it. */
 	bool bTitleAccountUntouched = true;
+	/** The login remembers the account name on this machine. */
+	bool bRememberAccount = false;
 	double TitleChanged = -1000.0;
 	FBSUIHeroChoice TitleChoice;
 	/** The name is still the one that stood there: the first letter typed replaces it. */
@@ -782,6 +784,9 @@ public:
 	/** Back from the hero list to the login. */
 	void TitleLogout();
 	void SetTitleField(int32 Field) { Model.TitleField = FMath::Clamp(Field, 0, 1); }
+	void SetRememberAccount(bool bOn);
+	void NoteRememberedAccount();
+	bool RemembersAccount() const { return Model.bRememberAccount; }
 	/** A character typed into the login's field that has the keys, and BackSpace there. */
 	void TypeTitleLogin(TCHAR Character);
 	void EraseTitleLogin();

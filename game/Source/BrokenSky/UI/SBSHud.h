@@ -769,6 +769,8 @@ private:
 	int32 RestOn = INDEX_NONE;
 	double RestSince = 0.0;
 	bool bRestTold = false;
+	double ServerAsked = -1000.0;
+	bool bServerUp = false;
 };
 
 /** The tooltip, drawn over everything beside the pointer. */

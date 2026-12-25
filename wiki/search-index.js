@@ -2281,78 +2281,84 @@ window.WIKI_SEARCH = [
 ]
 },
 {
-"id": "title",
-"title": "The title screen",
-"section": "Interface & controls",
-"lead": "Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
-"places": [
-[
-"play-solo",
-237,
-"Play solo"
-],
-[
-"terms-of-use",
-564,
-"Terms of use and renewal"
-],
-[
-"choose-a-realm",
-1163,
-"Choose a realm"
-],
-[
-"title-links",
-1551,
-"News, help and credits"
-],
-[
-"creating-a-hero",
-1863,
-"Creating a hero"
-],
-[
-"entering-the-valley",
-2228,
-"Entering the valley"
-],
-[
-"earlier-layout",
-2535,
-"Earlier menu layout"
-]
-],
-"text": [
-"Interface The title screen Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
-" The account login screen Use Settings at the lower left to change language.",
-" Play solo",
-" Choose Play solo under the login form to open the heroes saved on this computer. Leave the email and password fields empty. If the game starts with the local login form instead, use the local account name to continue.",
-" An empty hero list Choose New Hero. With a saved hero, select the name and choose Enter the World.",
-" Terms of use and renewal",
-" When a realm asks you to review its terms, check the edition under the heading. Use the wheel or Page Down to reach the last page. Click Accept there to continue. Enter alone cannot accept. Decline or Escape takes you back to login, where you can still play solo.",
-" Before login The choice applies to the next login attempt.",
-" After an update If the edition changes during login, review the new one.",
-" You can reread the current edition with Terms of use on the right. The screenshots use a test account service and sample terms. A new news bulletin does not renew the agreement.",
-" Choose a realm",
-" Sign in with the account you used for your online hero. If several realms appear, select the one where you created that hero. Refresh updates the list. With one available realm, the hero list can open directly. See online play for registration and reconnecting.",
-" Choosing a realm The hero count belongs to your account. The fraction on the right shows players and capacity.",
-" News, help and credits",
-" Choose News on the right to read an announcement before signing in. Watch intro is grey because playback is unavailable in this build. The online terms link is also grey during local play.",
-" Help Find the first steps and where to change keys.",
-" Credits Use Back or Escape to close the reader.",
-" Creating a hero",
-" Start with a race and class. Drag across the hero to turn them, change individual pieces of clothing, and try a class ability in the preview. Choose a name before you enter the world.",
-" The Light Elf Mage on New Hero Build 3.11",
-" The class name appears below the boots. Pick the first outfit to check what that class will wear when you enter the world.",
-" Entering the valley",
-" Illustrated views and short stories introduce places along the road. A new arrival starts at Valley Gate. Talk to Hegga Roadmender and head for the fountain in Dawnglade.",
-" The illustrated loading screen for Valley Gate Build 3.11",
-" Once in the valley, press Escape for the Adventure guide.",
-" Earlier menu layout",
-" These two views show build 3.11. Use the screens above to locate the current account and news controls.",
-" Open Sky above the road to Highcrown Build 3.11",
-" The pause menu and its small gold mark Build 3.11"
-]
+  "id": "title",
+  "title": "The title screen",
+  "section": "Interface & controls",
+  "lead": "Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
+  "places": [
+    [
+      "play-solo",
+      237,
+      "Play solo"
+    ],
+    [
+      "terms-of-use",
+      564,
+      "Terms of use and renewal"
+    ],
+    [
+      "choose-a-realm",
+      1163,
+      "Choose a realm"
+    ],
+    [
+      "title-links",
+      1551,
+      "News, help and credits"
+    ],
+    [
+      "creating-a-hero",
+      1863,
+      "Creating a hero"
+    ],
+    [
+      "entering-the-valley",
+      2228,
+      "Entering the valley"
+    ],
+    [
+      "earlier-layout",
+      2535,
+      "Earlier menu layout"
+    ],
+    [
+      "local-server-selector",
+      2757,
+      "Local title and server selection"
+    ]
+  ],
+  "text": [
+    "Interface The title screen Choose Play solo for local heroes or sign in to a realm. Find the terms of use, news and language settings before entering the world.",
+    " The account login screen Use Settings at the lower left to change language.",
+    " Play solo",
+    " Choose Play solo under the login form to open the heroes saved on this computer. Leave the email and password fields empty. If the game starts with the local login form instead, use the local account name to continue.",
+    " An empty hero list Choose New Hero. With a saved hero, select the name and choose Enter the World.",
+    " Terms of use and renewal",
+    " When a realm asks you to review its terms, check the edition under the heading. Use the wheel or Page Down to reach the last page. Click Accept there to continue. Enter alone cannot accept. Decline or Escape takes you back to login, where you can still play solo.",
+    " Before login The choice applies to the next login attempt.",
+    " After an update If the edition changes during login, review the new one.",
+    " You can reread the current edition with Terms of use on the right. The screenshots use a test account service and sample terms. A new news bulletin does not renew the agreement.",
+    " Choose a realm",
+    " Sign in with the account you used for your online hero. If several realms appear, select the one where you created that hero. Refresh updates the list. With one available realm, the hero list can open directly. See online play for registration and reconnecting.",
+    " Choosing a realm The hero count belongs to your account. The fraction on the right shows players and capacity.",
+    " News, help and credits",
+    " Choose News on the right to read an announcement before signing in. Watch intro is grey because playback is unavailable in this build. The online terms link is also grey during local play.",
+    " Help Find the first steps and where to change keys.",
+    " Credits Use Back or Escape to close the reader.",
+    " Creating a hero",
+    " Start with a race and class. Drag across the hero to turn them, change individual pieces of clothing, and try a class ability in the preview. Choose a name before you enter the world.",
+    " The Light Elf Mage on New Hero Build 3.11",
+    " The class name appears below the boots. Pick the first outfit to check what that class will wear when you enter the world.",
+    " Entering the valley",
+    " Illustrated views and short stories introduce places along the road. A new arrival starts at Valley Gate. Talk to Hegga Roadmender and head for the fountain in Dawnglade.",
+    " The illustrated loading screen for Valley Gate Build 3.11",
+    " Once in the valley, press Escape for the Adventure guide.",
+    " Earlier menu layout",
+    " These two views show build 3.11. Use the screens above to locate the current account and news controls.",
+    " Open Sky above the road to Highcrown Build 3.11",
+    " The pause menu and its small gold mark Build 3.11",
+    " Local title and server selection Play solo, Server / Realm, Settings and Quit appear in the local title. Choose a server or edit the host and ports; the fictional server selection changes the host and ports. Escape returns without connecting and preserves the account name. French and English Development screenshots, 25 December 2026."
+  ]
 },
 {
 "id": "news",
