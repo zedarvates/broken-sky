@@ -41,7 +41,7 @@ bool FBSNetCall::IsCode(const FString& Word)
 	return false;
 }
 
-void FBSNetCall::Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done, float TimeoutSeconds, const FString& Origin)
+void FBSNetCall::Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done, float TimeoutSeconds, const FString& Origin, bool bRequireHttpSuccess)
 {
 	// (The number only tells this call's answer from another's; the service gives it back.)
 	static int32 LastAsk = 0;
@@ -57,10 +57,11 @@ void FBSNetCall::Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObje
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
 	Request->SetTimeout(TimeoutSeconds);
 	Request->SetContentAsString(Text);
-	Request->OnProcessRequestComplete().BindLambda([Ask, Done = MoveTemp(Done)](FHttpRequestPtr, FHttpResponsePtr Response, bool bWell)
+	Request->OnProcessRequestComplete().BindLambda([Ask, bRequireHttpSuccess, Done = MoveTemp(Done)](FHttpRequestPtr, FHttpResponsePtr Response, bool bWell)
 	{
 		FBSNetAnswer Answer;
-		if (bWell && Response.IsValid())
+		// A health check must not mistake an HTTP failure carrying an ok body for a live service.
+		if (bWell && Response.IsValid() && (!bRequireHttpSuccess || (Response->GetResponseCode() >= 200 && Response->GetResponseCode() < 300)))
 		{
 			TSharedPtr<FJsonObject> Read;
 			const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Response->GetContentAsString());

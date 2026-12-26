@@ -135,7 +135,7 @@ void UBSNetAccount::ReadNews(const FString& Language, TFunction<void(const FBSNe
 	}
 	const TSharedRef<FJsonObject> Body = MakeShared<FJsonObject>();
 	Body->SetStringField(TEXT("language"), Language);
-	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/news"), Body, MoveTemp(Done), 5.f, Origin);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/news"), Body, MoveTemp(Done), 5.f, Origin, true);
 }
 
 void UBSNetAccount::Ask(const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done,

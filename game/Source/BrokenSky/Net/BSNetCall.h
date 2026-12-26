@@ -31,7 +31,7 @@ public:
 	/** Is this one of the words a refusal may have: the contract's codes, and the realm server's own (no_ticket, hero_refused)?
 	 *  Only such a word is kept, shown or written to the log: any other text may hold what nobody should read there. */
 	static bool IsCode(const FString& Word);
-	static void Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done, float TimeoutSeconds = 10.f, const FString& Origin = FString());
+	static void Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObject>& Body, TFunction<void(const FBSNetAnswer&)> Done, float TimeoutSeconds = 10.f, const FString& Origin = FString(), bool bRequireHttpSuccess = false);
 	/** Waits a few seconds for the calls on their way: before the program ends. */
 	static void Flush();
 	/** A caller's file of the service ({"realm", "key"}, or {"test_login_key"} for the test login), read once; null when it cannot be. */
