@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from .gateway import Gateway, Link
 from .inventory import FOOD, decode
-from .world import ProtocolError, WEST_FIELD
+from .world import ProtocolError, WEST_FIELD, World, shop_balance
 
 
 def frame(*rows):
@@ -119,3 +119,108 @@ class InventoryTests(unittest.TestCase):
         world.close.assert_called_once()
         with self.assertRaises(KeyError):
             read()
+
+class WalletTests(unittest.TestCase):
+    def test_exact_unsigned_balances(self):
+        for value in (0, 2**53 + 1, 2**64 - 1):
+            self.assertEqual(shop_balance(struct.pack("!QI", value, 0)), str(value))
+
+    def test_action_framing(self):
+        packet = struct.pack("!QII", 73, 1, 11) + b"name_change"
+        self.assertEqual(shop_balance(packet), "73")
+        for raw in [packet[:i] for i in range(len(packet))] + [
+                packet + b"!", packet[:-1] + bytes([255]), struct.pack("!QI", 1, 33),
+                struct.pack("!QII", 1, 1, 0)]:
+            with self.assertRaises(ProtocolError):
+                shop_balance(raw)
+
+    def test_interleaved_snapshot_is_scoped_and_invalidated(self):
+        import io
+        from .inventory import inventory
+
+        def packet(op, raw):
+            return struct.pack("!IH", 2 + len(raw), op) + raw
+
+        stream = Mock()
+        ack = packet(51, frame())
+        stream.recv.side_effect = io.BytesIO(
+            ack + packet(114, struct.pack("!QI", 0, 0)) + ack +
+            packet(114, struct.pack("!QI", 19, 0)) + ack + packet(114, b"bad") + ack).read
+        world = World(stream)
+        world.runtime = world.nonce = 1
+        self.assertNotIn("gems", inventory(world))
+        self.assertEqual(inventory(world)["gems"], "0")
+        self.assertEqual(inventory(world)["gems"], "19")
+        self.assertIsNone(World(Mock()).shop_gems)
+        self.assertNotIn("gems", inventory(world))
+
+
+class TitleTests(unittest.TestCase):
+    def setUp(self):
+        self.world = Mock(runtime=1, nonce=17)
+        self.link = Link(self.world)
+        self.body = dict(ask=1, session="test", sequence=1, action="equip", title=9)
+        self.header = struct.pack("!BBIII", 228, 1, 17, 1, 9)
+        self.row = struct.pack("!IBB", 9, 1, 3) + b"Sky"
+
+    def test_select_and_replay(self):
+        self.world.receive.return_value = self.header + bytes([0, 1]) + self.row
+        self.assertEqual(self.link.dispatch("/titles", self.body)["active"], 9)
+        self.assertRaises(ValueError, self.link.dispatch, "/titles", self.body)
+        self.world.send.assert_called_once_with(50, self.header)
+
+    def test_bad_rows(self):
+        for suffix in (bytes([0, 1]), bytes([0, 2]) + self.row * 2,
+                       bytes([0, 0]), bytes([0, 1]) + self.row + b"x"):
+            self.world.receive.return_value = self.header + suffix
+            self.assertRaises(ProtocolError, self.link.dispatch, "/titles", self.body)
+
+    def test_bad_action(self):
+        for fields in (dict(title=True), dict(title=0), dict(action="grant"), dict(actor=1)):
+            self.assertRaises(ValueError, self.link.dispatch, "/titles", self.body | fields)
+        self.world.send.assert_not_called()
+
+
+class HonorVisibilityTests(unittest.TestCase):
+    def test_selected_title_appears_only_in_visible_roster_and_clears(self):
+        import threading
+        gateway = Gateway.__new__(Gateway)
+        gateway.lock = threading.Lock()
+        a, b = [Link(Mock(runtime=n, zone=WEST_FIELD)) for n in (1, 2)]
+        gateway.links = {"a": a, "b": b}
+        titles = [{"id": 5, "name": "Dawn"}, {"id": 6, "name": "Private"}]
+        gateway.decorate(a, "/uo/titles", dict(titles=titles, active=5))
+
+        def view():
+            data = {"peers": [{"actor": "1"}, {"actor": "3"}]}
+            gateway.decorate(b, "/uo/input", data)
+            return data["peers"]
+
+        self.assertEqual(view(), [{"actor": "1", "title": "Dawn"}, {"actor": "3"}])
+        gateway.decorate(a, "/uo/titles", dict(titles=titles, active=0))
+        self.assertEqual(view(), [{"actor": "1"}, {"actor": "3"}])
+        gateway.decorate(a, "/uo/titles", dict(titles=titles, active=5))
+        del gateway.links["a"]
+        self.assertNotIn("title", view()[0])
+
+
+class AchievementTests(unittest.TestCase):
+    def setUp(self):
+        self.world = Mock(runtime=1, nonce=17)
+        self.link = Link(self.world)
+        self.header = struct.pack("!BIB", 229, 17, 1)
+        self.row = struct.pack("!BIIIBB", 3, 10, 4, 300, 0, 3) + b"Sky"
+
+    def test_partial(self):
+        self.world.receive.return_value = self.header + self.row
+        row, = self.link.dispatch("/achievements", {})["achievements"]
+        self.assertEqual((row["progress"], row["goal"], row["earned"]), (4, 300, False))
+
+    def test_invalid(self):
+        for suffix in [self.row[:-1], self.row + b"x", self.row[:13] + bytes([1]) + self.row[14:]]:
+            self.world.receive.return_value = self.header + suffix
+            self.assertRaises(ProtocolError, self.link.dispatch, "/achievements", {})
+
+    def test_no_client_award(self):
+        self.assertRaises(ValueError, self.link.dispatch, "/achievements", {"earned": True})
+        self.world.send.assert_not_called()

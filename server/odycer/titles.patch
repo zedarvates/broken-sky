@@ -1,0 +1,175 @@
+--- a/src/networking/handlers/broken_sky.zig
++++ b/src/networking/handlers/broken_sky.zig
+@@ -77,6 +77,23 @@
+     configure.call();
+     if (profile == .legacy) return false;
+     if (profile != .sky or !server.isTls(stream)) return error.InvalidSkyConfiguration;
++    // Explicit, isolated private-dungeon profile. Canonical handlers still
++    // own authentication, party membership, line of sight, damage and return.
++    if (server.instance_system.private_enabled and std.process.hasEnvVarConstant("UO_SKY_CRYPT")) {
++        switch (message) {
++            .party_invite, .party_accept, .party_leave, .party_update,
++            .dungeon_catalog_request, .dungeon_geometry_request,
++            .instance_enter_request, .instance_leave_request => return false,
++            .attack_request => if (payload.len == 12) {
++                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
++                const target = mem.readInt(u64, payload[0..8], .big);
++                if (world.privateInstanceScope(actor) == 0 or world.getComponent(target, types.PlayerComponent) != null or
++                    mem.readInt(u32, payload[8..12], .big) != 0) return true;
++                return false;
++            },
++            else => {},
++        }
++    }
+     switch (message) {
+         .handshake_request, .authenticate_request, .disconnect, .heartbeat_request, .server_status_request, .character_list, .player_roster => return false,
+         .character_create => {
+@@ -118,6 +135,42 @@
+             return false;
+         },
+         .inventory_request => {
++            if (payload.len == 5 and payload[0] == 0xe5) {
++                if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
++                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
++                const scope = server.world_memberships.playerRosterScope(actor) orelse return true;
++                if (!scope.confirmed or scope.nonce != mem.readInt(u32, payload[1..5], .big)) return true;
++                var reply: [640]u8 = undefined;
++                @memcpy(reply[0..5], payload);
++                const len = readProgress(server, actor, &reply) catch |err| blk: {
++                    std.log.warn("Sky progress unavailable: {s}", .{@errorName(err)});
++                    reply[5] = 0;
++                    break :blk 6;
++                };
++                const packet = try entity.buildPacket(allocator, @intFromEnum(types.MessageType.inventory_update), reply[0..len]);
++                defer allocator.free(packet);
++                try server.safeWrite(stream, packet);
++                return true;
++            }
++            if (payload.len == 14 and payload[0] == 0xe4) {
++                if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
++                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
++                const scope = server.world_memberships.playerRosterScope(actor) orelse return true;
++                if (!scope.confirmed or scope.nonce != mem.readInt(u32, payload[2..6], .big) or
++                    server.world_memberships.get(actor) != scope.world) return true;
++                var reply: [4096]u8 = undefined;
++                @memcpy(reply[0..14], payload);
++                const len = titleCollection(server, actor, payload[0..14], &reply) catch |err| blk: {
++                    std.log.warn("Sky title request unavailable: {s}", .{@errorName(err)});
++                    reply[14] = 2;
++                    reply[15] = 0;
++                    break :blk 16;
++                };
++                const packet = try entity.buildPacket(allocator, @intFromEnum(types.MessageType.inventory_update), reply[0..len]);
++                defer allocator.free(packet);
++                try server.safeWrite(stream, packet);
++                return true;
++            }
+             if (payload.len == 38 and payload[0] == 0xe3) {
+                 if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
+                 const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
+@@ -663,3 +716,73 @@
+     request[5] = @intFromEnum(slot);
+     try entity.handleInventoryRequest(server, a, stream, &request);
+ }
++
++// Only server reward systems insert entitlements. A client may select an owned ID or clear it.
++fn titleCollection(server: *Server, actor: types.EntityId, p: *const [14]u8, out: *[4096]u8) !usize {
++    const action = p[1];
++    const id = mem.readInt(u32, p[10..14], .big);
++    if (action > 2 or (action == 1) != (id != 0) or id > 0x7fffffff or mem.readInt(u32, p[6..10], .big) == 0) return error.InvalidTitle;
++    const ref = try server.requireRuntimeCharacterRef(actor);
++    var tx = try server.db.beginTransaction();
++    defer if (tx.active) tx.rollback() catch {};
++    if (action == 0) try tx.guardCharacterMountReadAtRef(ref) else try tx.guardCharacterAtRef(ref);
++    var owned = false;
++    var at: usize = 16;
++    out[15] = 0;
++    {
++        var rows = try tx.query("SELECT title_id::bigint,label,equipped::int::bigint FROM broken_sky_titles WHERE character_id=$1 ORDER BY title_id LIMIT 33 FOR UPDATE", .{ref.character_id});
++        defer rows.deinit();
++        while (try rows.next()) |row| {
++            const key: u32 = @intCast(try row[0].get(i64));
++            const label = try row[1].get([]const u8);
++            if (out[15] == 32 or label.len == 0 or label.len > 96) return error.TitleCapacity;
++            if (key == id) owned = true;
++            mem.writeInt(u32, out[at..][0..4], key, .big);
++            out[at+4] = @intCast(try row[2].get(i64));
++            out[at+5] = @intCast(label.len);
++            @memcpy(out[at+6..][0..label.len], label);
++            at += 6 + label.len;
++            out[15] += 1;
++        }
++    }
++    out[14] = @intFromBool(action == 1 and !owned);
++    if (action == 0 or out[14] != 0) {
++        try tx.rollback();
++        return at;
++    }
++    try tx.execute("UPDATE broken_sky_titles SET equipped=false WHERE character_id=$1 AND equipped", .{ref.character_id});
++    if (action == 1) {
++        _ = (try tx.querySingle(i64, "UPDATE broken_sky_titles SET equipped=true WHERE character_id=$1 AND title_id=$2 RETURNING title_id::bigint", .{ref.character_id, @as(i64,id)})) orelse return error.TitleNotOwned;
++    }
++    try tx.commit();
++    server.publishRuntimeCharacterRefAssumeWorldLocked(actor, ref);
++    var i: usize = 16;
++    while (i < at) : (i += 6 + @as(usize,out[i+5])) out[i+4] = @intFromBool(mem.readInt(u32, out[i..][0..4], .big) == id);
++    return at;
++}
++
++// A read-only view of the last committed checkpoint. Never grant from a read.
++fn readProgress(server: *Server, actor: types.EntityId, out: *[640]u8) !usize {
++    const ref = try server.requireRuntimeCharacterRef(actor);
++    var tx = try server.db.beginTransaction();
++    defer if (tx.active) tx.rollback() catch {};
++    var rows = try tx.query("SELECT category,title_id,progress,goal,earned,label FROM broken_sky_progress WHERE character_id=$1 AND EXISTS (SELECT 1 FROM characters WHERE id=$1 AND player_id=$2 AND NOT is_deleted) ORDER BY category", .{ref.character_id,ref.account_id});
++    defer rows.deinit();
++    var at: usize = 6;
++    out[5] = 0;
++    while (try rows.next()) |row| {
++        const label = try row[5].get([]const u8);
++        if (out[5] >= 5 or label.len == 0 or label.len > 96) return error.InvalidProgress;
++        out[at] = @intCast(try row[0].get(i64));
++        inline for (1..4) |i| {
++            const offset = at + 1 + (i-1)*4;
++            mem.writeInt(u32,out[offset..][0..4],@intCast(try row[i].get(i64)),.big);
++        }
++        out[at+13] = @intCast(try row[4].get(i64));
++        out[at+14] = @intCast(label.len);
++        @memcpy(out[at+15..][0..label.len],label);
++        at += 15 + label.len;
++        out[5] += 1;
++    }
++    return at;
++}
+--- a/src/main.zig
++++ b/src/main.zig
+@@ -4445,6 +4445,17 @@
+         items: *item_system.ItemSystem,
+         server: *networking.Server,
+
++        // A defeated dungeon boss only counts after completeInstance accepted the transition.
++        fn recordClear(self: *const @This(), actor: types.EntityId, dungeon: []const u8) !void {
++            const ref = try self.server.requireRuntimeCharacterRef(actor);
++            var tx = try self.server.db.beginTransaction();
++            defer if (tx.active) tx.rollback() catch {};
++            try tx.guardCharacterAtRef(ref);
++            try tx.execute("INSERT INTO broken_sky_clears(character_id,dungeon) VALUES($1,$2) ON CONFLICT DO NOTHING", .{ref.character_id,dungeon});
++            try tx.commit();
++            self.server.publishRuntimeCharacterRefAssumeWorldLocked(actor, ref);
++        }
++
+         fn grantItem(self: *@This(), player_id: types.EntityId, grant: dungeon_rewards.ItemGrant) !void {
+             const template = self.items.getItemTemplate(grant.item_id) orelse return error.TemplateNotFound;
+             const template_key = item_system.stableTemplateKey(template.id);
+@@ -4494,6 +4505,11 @@
+                 var rewarded_players: usize = 0;
+                 for (participants) |player_id| {
+                     if (!self.world.isAlive(player_id)) continue;
++                    // Saving loot queues a SQLite checkpoint. Record the clear before that new write.
++                    if (std.process.hasEnvVarConstant("UO_BROKEN_SKY_HONORS")) {
++                        self.recordClear(player_id, track.dungeon_id) catch |err|
++                            std.log.err("Sky dungeon title checkpoint failed: {s}", .{@errorName(err)});
++                    }
+                     const payout = dungeon_rewards.roll(bp.rewards, std.crypto.random);
+                     var awarded_gold: u64 = 0;
+                     var awarded_experience: u64 = 0;

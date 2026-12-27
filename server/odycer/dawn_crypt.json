@@ -1,0 +1,193 @@
+{
+  "dungeon_id": "dawn_crypt",
+  "name": "Crypte de l’aube",
+  "theme": "crypt",
+  "min_level": 1,
+  "max_level": 2,
+  "base_difficulty": "normal",
+  "time_limit_minutes": 15,
+  "reward_schema_version": 1,
+  "lot": {
+    "width": 7,
+    "depth": 7,
+    "cell_size": 1.0,
+    "floor_height": 3.0
+  },
+  "levels": [
+    {
+      "depth": 0,
+      "tiles": [
+        {
+          "x": 1,
+          "z": 1,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 1,
+          "z": 2,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 1,
+          "z": 3,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 1,
+          "z": 4,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 1,
+          "z": 5,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 2,
+          "z": 1,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 2,
+          "z": 2,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 2,
+          "z": 4,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 2,
+          "z": 5,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 3,
+          "z": 1,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 3,
+          "z": 2,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 3,
+          "z": 3,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 3,
+          "z": 5,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 4,
+          "z": 1,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 4,
+          "z": 2,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 4,
+          "z": 4,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 4,
+          "z": 5,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 5,
+          "z": 1,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 5,
+          "z": 2,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 5,
+          "z": 3,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 5,
+          "z": 4,
+          "part_id": "sol_dalle"
+        },
+        {
+          "x": 5,
+          "z": 5,
+          "part_id": "sol_dalle"
+        }
+      ],
+      "walls": [],
+      "markers": [
+        {
+          "x": 3,
+          "z": 3,
+          "part_id": "entree"
+        },
+        {
+          "x": 2,
+          "z": 3,
+          "part_id": "spawner",
+          "ref": "dawn_watch",
+          "spawn_radius": 0,
+          "spawn_offset": [
+            0.49,
+            0
+          ]
+        },
+        {
+          "x": 4,
+          "z": 3,
+          "part_id": "boss",
+          "ref": "dawn_keeper",
+          "spawn_radius": 0,
+          "spawn_offset": [
+            -0.49,
+            0
+          ]
+        },
+        {
+          "x": 3,
+          "z": 4,
+          "part_id": "sortie"
+        }
+      ]
+    }
+  ],
+  "rewards": [
+    {
+      "type": "gold",
+      "gold": 5
+    },
+    {
+      "type": "experience",
+      "experience": 20
+    }
+  ]
+}

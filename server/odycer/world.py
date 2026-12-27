@@ -154,6 +154,31 @@ def party_snapshot(payload):
             "leader": str(leader), "rights": rights, "members": members}
 
 
+def shop_balance(payload):
+    """Selected shop snapshot 114. Only the balance crosses the HTTP boundary."""
+    if len(payload) < 12:
+        raise ProtocolError("Incomplete shop snapshot")
+    gems, count = struct.unpack_from("!QI", payload)
+    if count > 32:
+        raise ProtocolError("Too many pending shop actions")
+    pos = 12
+    for _ in range(count):
+        if pos + 4 > len(payload):
+            raise ProtocolError("Incomplete action length")
+        length, = struct.unpack_from("!I", payload, pos)
+        pos += 4
+        if not length or length > len(payload) - pos:
+            raise ProtocolError("Invalid pending action length")
+        try:
+            payload[pos:pos + length].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ProtocolError("Invalid pending action") from exc
+        pos += length
+    if pos != len(payload):
+        raise ProtocolError("Trailing shop data")
+    return str(gems)
+
+
 def faction_sync(payload):
     """Decode standing_sync(240): [1B len][faction UTF-8][4B standing BE][name UTF-8]."""
     if len(payload) < 6 or payload[0] == 0:
@@ -188,6 +213,7 @@ class World:
         self.party_view = None
         self.party_revision = 0
         self.faction_view = None
+        self.shop_gems = None
 
     @classmethod
     def connect(cls, provider, username, password, manifest):
@@ -260,6 +286,12 @@ class World:
                 continue
             # standing_sync is pushed right after character_select, before
             # self.runtime is assigned, so capture it regardless of runtime.
+            if opcode == 114:
+                try:
+                    self.shop_gems = shop_balance(data)
+                except ProtocolError:
+                    self.shop_gems = None
+                continue
             if opcode == 240:
                 try:
                     self.faction_view = faction_sync(data)

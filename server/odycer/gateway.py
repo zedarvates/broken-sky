@@ -6,7 +6,7 @@ import time
 
 from .world import WEST_FIELD, World
 from .quest import interact
-from .inventory import consume, equipment, inventory
+from .inventory import consume, equipment, inventory, titles, achievements
 from .kits import CLASSES
 from .combat import ATTACKS, PRIMARY, cast_result, loot
 from .shop import shop
@@ -20,6 +20,8 @@ class Link:
         self.input_id = 0
         self.quest_id = 0
         self.gear_id = 0
+        self.title_id = 0
+        self.public_title = ""
         self.attack_id = 0
         self.loot_id = 0
         self.food_id = 0
@@ -83,6 +85,18 @@ class Link:
                 raise ValueError
             reply = equipment(world, seq, body.get("action"), body.get("item"))
             self.gear_id = seq
+            return reply
+        if path == "/achievements":
+            if set(body) - {"ask", "session"}:
+                raise ValueError
+            return achievements(world)
+        if path == "/titles":
+            seq = body.get("sequence")
+            if (type(seq) is not int or seq <= self.title_id
+                    or set(body) != {"ask", "session", "sequence", "action", "title"}):
+                raise ValueError
+            reply = titles(world, seq, body["action"], body["title"])
+            self.title_id = seq
             return reply
         if path == "/inventory":
             if set(body) - {"ask", "session"}:
@@ -172,7 +186,7 @@ class Gateway:
              "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
              "/uo/consume", "/uo/shop", "/uo/logout",
              "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave",
-             "/uo/faction")
+             "/uo/faction", "/uo/titles", "/uo/achievements")
 
     def __init__(self, provider, manifest):
         self.provider = provider
@@ -237,6 +251,20 @@ class Gateway:
         world.close()
         raise OSError("World transport unavailable")
 
+    def decorate(self, link, path, result):
+        # Called with the session lock. Publish only server-confirmed labels,
+        # never IDs, ownership lists, or actors outside the recipient roster.
+        with self.lock:
+            if path == "/uo/titles":
+                link.public_title = next((r["name"] for r in result["titles"]
+                                          if r["id"] == result["active"]), "")
+            elif path in ("/uo/enter", "/uo/input") and link.world.zone == WEST_FIELD:
+                visible = {str(other.world.runtime): other.public_title for other in self.links.values()
+                           if other.public_title and other.world.zone == link.world.zone}
+                for peer in result.get("peers", ()):
+                    if peer["actor"] in visible:
+                        peer["title"] = visible[peer["actor"]]
+
     def call(self, path, body, count_call):
         key = body.get("session")
         if not isinstance(key, str) or len(key) != 43:
@@ -256,6 +284,7 @@ class Gateway:
                 return {}
             try:
                 result = link.dispatch(path.removeprefix("/uo"), body)
+                self.decorate(link, path, result)
             except OSError:
                 self.remove(key)
                 raise
