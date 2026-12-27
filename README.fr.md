@@ -4,7 +4,7 @@
 
 Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Valley Gate et échangez vos trouvailles avec d’autres joueurs. Cette version du jeu de Stefan Vaskevich réunit le mode solo, les royaumes multijoueurs Unreal et une intégration expérimentale d’Ultimate Odycer.
 
-![Du micromenu aux réglages des extensions dans la version de développement](docs/media/odycer/admin.webp)
+![Écran titre en français](docs/media/odycer/ui/fr/title.webp)
 
 ## Choisir une partie
 
@@ -19,6 +19,22 @@ Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Val
 - **Interface** — Déplacez les fenêtres, consultez vos [hauts faits et trophées](docs/ACHIEVEMENTS.md) et cherchez un objectif dans l’Atlas. Le jeu propose onze langues.
 - **Économie** — Découvrez les [métiers](docs/PROFESSIONS.md), le [marché des royaumes](docs/AUCTIONS.md) et le [fonctionnement des enchères dans West Field](docs/HDV_ODYCER.md).
 - **Administration** — En développement, ouvrez **F1** pour explorer les [203 réglages](docs/F1_RULES_CATALOG.md) ou gérer les [extensions](docs/F1_ADDONS.md). Le [catalogue GitHub](https://github.com/zedarvates/broken-sky-addons) distribue des configurations. Les droits et les fonctions disponibles dépendent du serveur.
+
+## Crypte de l’aube · quatre joueurs
+
+![Quatre aventuriers face au Gardien de l’aube](docs/media/odycer/crypt/fr/boss.webp)
+
+Dans [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. À quatre, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.
+
+Cet aperçu privé couvre une salle. Sur un même PC, quatre clients Unreal ont rejoint la même instance Zig. Deux clients affichaient le jeu en français et en anglais, les deux autres tournaient sans rendu. La victoire a rapporté **5 pièces d’or et 20 XP** à chaque héros, en plus des éventuels bonus de combat. Les quatre ont conservé leur titre équipé après le redémarrage du serveur de test.
+
+| Groupe | Sentinelles |
+|---|---|
+| ![Groupe de quatre dans la vallée](docs/media/odycer/crypt/fr/party.webp) | ![Combat contre les sentinelles](docs/media/odycer/crypt/fr/watch.webp) |
+
+| Victoire | Retour dans la vallée |
+|---|---|
+| ![Récompense affichée après la victoire](docs/media/odycer/crypt/fr/victory.webp) | ![Retour des héros dans West Field](docs/media/odycer/crypt/fr/return.webp) |
 
 ## Compiler sur Windows
 
@@ -44,8 +60,6 @@ Ouvrez `game/BrokenSky.uproject` et chargez `Content/BrokenSky/Maps/L_Zone` pour
 
 L’écran d’accueil permet de lancer une partie solo ou de choisir un royaume lorsque le service de comptes est configuré. Les commandes indisponibles sont grisées.
 
-![Écran titre avant et après la modification, puis bouton de jeu en solo en anglais et en français](docs/media/odycer/title.webp)
-
 ### Changer de langue
 
 Depuis le titre, ouvrez **Paramètres → Général → Langue**. En jeu, appuyez sur **Échap** et suivez le même chemin. Si le jeu démarre en anglais, choisissez **Settings → General → Language**.
@@ -65,9 +79,13 @@ Les actualités et les conditions d’utilisation d’exemple couvrent les onze 
 
 ### Retrouver les fenêtres en jeu
 
-Depuis le menu de pause, ouvrez le guide d’aventure pour accéder à la fiche du personnage. Les raccourcis grisés signalent les fonctions encore en développement.
+Depuis le menu de pause, ouvrez le guide d’aventure pour consulter vos hauts faits. En développement, **F1** ouvre le tableau de bord et le gestionnaire d’extensions. Ces captures proviennent de la carte de test Unreal.
 
-![Menu de pause, guide d’aventure et fiche du personnage sur la carte de test Unreal](docs/media/odycer/guide.webp)
+| Hauts faits | Extensions · F1 |
+|---|---|
+| ![Vue d’ensemble des hauts faits](docs/media/odycer/ui/fr/achievements.webp) | ![Gestion des extensions](docs/media/odycer/ui/fr/addons.webp) |
+
+![Tableau de bord de développement](docs/media/odycer/ui/fr/admin.webp)
 
 ## Quels gains apportent les optimisations ?
 

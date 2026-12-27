@@ -818,7 +818,7 @@ languages before enabling any new field.
 ## Achievements and feats review
 
 Apply feats.sql after titles.sql and honors.sql, and rebuild Zig with the
-cumulative titles.patch. Launch the private client with -BSOdycerFeatsReview.
+cumulative titles.patch. The private client now enables J by default.
 J opens the separate review window. C keeps the four approved tabs. E5
 returns five rows for the selected character on open and manual refresh.
 The server projects the welcome quest, level, highest faction standing,
@@ -848,13 +848,69 @@ Leave it unset elsewhere. This is a one-room test, with no traversal.
    character ID and require 287 success.
 4. Verify E5 earned, equip 710004 via E4 for each player, restart Zig and
    reconnect all four. Confirm the equipped title. In development use
-   -BSOdycerHonorProbe=N -BSOdycerFeatProbe with the review flag on roles
+   -BSOdycerHonorProbe=N -BSOdycerFeatProbe on roles
    0 to 3. Render roles 0 and 1 in FR and EN, check all five selections.
    Roles 2 and 3 can use NullRHI. The combat driver uses live protocol
    sessions. Unreal checks the return state, not the dungeon fight.
 
+### Play the Dawn Crypt from Unreal
+
+Use the isolated setup above with the updated titles.patch and the gateway
+from this revision. Start four separate West Field clients with
+-BSOdycerWelcome -BSOdycerWestField -BSOdycerCrypt. Use four distinct
+heroes. P opens the group, U invites the closest non-member and Y accepts.
+All four press K in the party window. Each enters through 284/285.
+Arrows send short steps via 30. Hold Space to strike (40), watch the
+server HP bar and the reward from 288. K requests exit via 286/287.
+J shows the earned goal. Equip the reward via C, Titles.
+Shift+J harvests nearby resources. K opens professions when the full
+crypt party panel is closed and the player is outside the instance.
+
+On 27 December 2026, four local Unreal clients entered one copy, moved,
+hit the watchmen and keeper and returned to West Field. Two rendered
+[French](media/odycer/crypt/fr/boss.webp) and [English](media/odycer/crypt/en/boss.webp)
+views and two used NullRHI. The server recorded one clear for four heroes.
+All four retained the achievement and active title 710004 after a private
+game server restart and fresh logins.
+
+**Regression check for XP on return.** Native combat bonuses can arrive
+after the 5 gold and 20 XP clear notification. In two early runs the
+next West Field input closed a session because XP exceeded the cost of
+the current level. Build the Zig pair with the current
+[titles.patch](../server/odycer/titles.patch). For a selected character
+leaving its own private copy, Zig applies the West Field level curve to
+the accumulated balance and saves any promotion before returning to
+layout 5. The gateway still rejects an invalid level or remainder.
+
+To force a promotion for every participant, set the experience payout
+to 100 in a disposable copy of the dungeon template. Use four new level 1
+heroes. Complete the room and leave through 286/287.
+Check the first field response for a promotion, remaining XP below the
+new threshold and updated maximum health. Compare all three values with
+the next login after a clean shard restart. Other kill bonuses can change
+the remainder. In a separate four-session TLS test, all four heroes
+reached level 2 with 120 maximum HP. Three retained 0 XP and one
+retained 90 XP. All four values matched after restart. The shipped
+dungeon template still awards 20 XP. Remote latency and interrupted
+exits still need testing.
+
+The /uo/crypt route accepts monotonically sequenced enter, poll, move,
+attack and leave intents. E6 on 50/51 selects the TLS character by runtime
+ID and reads the Dawn Crypt source, private copy and player/monster
+positions and health. Only an authoritative clear packet for the active
+copy shows victory. A disappeared monster alone is insufficient.
+The preview uses a fixed Highcrown room, Demon and Driftstone visuals,
+and presentation offsets to separate overlapping spawns. It does not
+stream arbitrary dungeon meshes, doors, chests or multiple floors.
+
+For isolated unattended clients add -BSOdycerHonorProbe=N with roles
+0 through 3 and -BSOdycerCryptProbe. The probe issues gameplay intents
+in Unreal, checks the title and equips it after returning. No combat
+target or result is sourced from logs. The original socket exercise
+above remains a separate transport test.
+
 Integration prompt
 
-> Connect Unreal party entry and return to 284–288 on an isolated instance.
-> Use replicated targets instead of test spawn logs. Exercise failure, wipe,
-> duplicate reward protection and recovery. Keep the menu and C tabs intact.
+> Extend the private crypt preview with streamed server geometry, doors
+> and chests. Test a wipe, an interrupted return and reward idempotency
+> with four Unreal clients. Preserve J, the four C tabs and the main menu.

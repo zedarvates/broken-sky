@@ -209,6 +209,9 @@ class World:
         self.position = None
         self.zone = None
         self.west_layout = 5
+        self.inviter = None
+        self.character = 0
+        self.crypt_reward = None
         self.hero_class = None
         self.party_view = None
         self.party_revision = 0
@@ -270,6 +273,14 @@ class World:
             if not 2 <= length <= 65536:
                 raise ProtocolError("Invalid game frame")
             data = _read(self.stream, length - 2, deadline)
+            if opcode == 301 and len(data) == 12:
+                inviter, party = struct.unpack("!QI", data)
+                if inviter and party and inviter != self.runtime:
+                    self.inviter = str(inviter)
+            if opcode == 288 and len(data) >= 26:
+                copy_id, gold, xp, items = struct.unpack_from("!QQQH", data)
+                if copy_id and not items and len(data) == 26:
+                    self.crypt_reward = (copy_id, gold, xp)
             if opcode == 587 and self.runtime:
                 if not self.roster(data):
                     continue
@@ -279,6 +290,10 @@ class World:
                 except ProtocolError:
                     continue
                 if view["revision"] >= self.party_revision:
+                    if view["members"]:
+                        self.inviter = None
+                    elif self.inviter:
+                        view["inviter"] = self.inviter
                     self.party_view = view
                     self.party_revision = view["revision"]
                 if expected == 212:
@@ -388,6 +403,7 @@ class World:
         self.zone = zone
         self.receive(587)
         self.move(0, 0)
+        self.character = uid
         self.hero_class = owned[uid]["class"]
         return self.position
 

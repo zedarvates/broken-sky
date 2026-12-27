@@ -6,6 +6,7 @@ import time
 
 from .world import WEST_FIELD, World
 from .quest import interact
+from .crypt import command as crypt_command
 from .inventory import consume, equipment, inventory, titles, achievements
 from .kits import CLASSES
 from .combat import ATTACKS, PRIMARY, cast_result, loot
@@ -26,6 +27,7 @@ class Link:
         self.loot_id = 0
         self.food_id = 0
         self.shop_id = 0
+        self.crypt_id = 0
         self.party_id = 0
 
     def snapshot(self):
@@ -86,6 +88,12 @@ class Link:
             reply = equipment(world, seq, body.get("action"), body.get("item"))
             self.gear_id = seq
             return reply
+        if path == "/crypt":
+            seq = body.get("sequence")
+            if type(seq) is not int or not self.crypt_id < seq <= 0x7fffffff:
+                raise ValueError
+            self.crypt_id = seq
+            return crypt_command(world, body)
         if path == "/achievements":
             if set(body) - {"ask", "session"}:
                 raise ValueError
@@ -186,7 +194,7 @@ class Gateway:
              "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
              "/uo/consume", "/uo/shop", "/uo/logout",
              "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave",
-             "/uo/faction", "/uo/titles", "/uo/achievements")
+             "/uo/faction", "/uo/titles", "/uo/achievements", "/uo/crypt")
 
     def __init__(self, provider, manifest):
         self.provider = provider

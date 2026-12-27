@@ -4,7 +4,7 @@
 
 Explore the valley on foot or horseback, pick up your first quest at Valley Gate and trade what you find with other players. This fork of Stefan Vaskevich’s game brings together solo play, Unreal multiplayer realms and an experimental Ultimate Odycer integration.
 
-![Opening the in-game admin panel and add-on settings in a development build](docs/media/odycer/admin.webp)
+![Title screen in English](docs/media/odycer/ui/en/title.webp)
 
 ## Choose how to play
 
@@ -19,6 +19,22 @@ Explore the valley on foot or horseback, pick up your first quest at Valley Gate
 - **Interface** — Move windows, browse [achievements and trophies](docs/ACHIEVEMENTS.md) and search the Atlas for your next goal. Eleven languages are available.
 - **Economy** — Explore [professions](docs/PROFESSIONS.md), the [realm auction house](docs/AUCTIONS.md) and [West Field trading](docs/HDV_ODYCER.md).
 - **Administration** — In development builds, press **F1** to explore [203 rule settings](docs/F1_RULES_CATALOG.md) or manage [add-ons](docs/F1_ADDONS.md). The [GitHub feed](https://github.com/zedarvates/broken-sky-addons) distributes configuration packages. Available actions depend on the server and your permissions.
+
+## Dawn Crypt · four players
+
+![Four adventurers facing the Dawn Keeper](docs/media/odycer/crypt/en/boss.webp)
+
+In [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes have joined, each player presses **K** in the party panel. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.
+
+This private preview covers one room. Four Unreal clients on one PC joined the same Zig instance. Two rendered the game in English and French and two ran headless. The clear awarded **5 gold and 20 XP** per hero, in addition to any combat bonuses. All four retained their equipped titles after a test server restart.
+
+| Party | Watchmen |
+|---|---|
+| ![Party of four in the valley](docs/media/odycer/crypt/en/party.webp) | ![Fighting the watchmen](docs/media/odycer/crypt/en/watch.webp) |
+
+| Victory | Back in the valley |
+|---|---|
+| ![Reward displayed after the clear](docs/media/odycer/crypt/en/victory.webp) | ![Heroes back in West Field](docs/media/odycer/crypt/en/return.webp) |
 
 ## Build on Windows
 
@@ -44,8 +60,6 @@ Open `game/BrokenSky.uproject` and load `Content/BrokenSky/Maps/L_Zone` to explo
 
 The title screen offers solo play and a realm picker when an accounts service is configured. Unavailable actions appear dimmed.
 
-![Before and after the local title redesign, with the separate language button removed](docs/media/odycer/title.webp)
-
 ### Change language in one place
 
 Open **Settings → General → Language** from the title, or press **Esc** in game and follow the same path. In French, look for **Paramètres → Général → Langue**.
@@ -65,9 +79,13 @@ News and sample test terms cover all 11 languages. Supply your own terms before 
 
 ### Find your way in game
 
-Open the pause menu, choose the adventure guide and jump to a character panel. Dimmed entries identify features still in development.
+Open the adventure guide from the pause menu to see your achievements. In development builds, **F1** opens the dashboard and add-on manager. These screenshots use the Unreal test map.
 
-![Pause menu, adventure guide and character sheet on the Unreal test map](docs/media/odycer/guide.webp)
+| Achievements | Add-ons · F1 |
+|---|---|
+| ![Achievement overview](docs/media/odycer/ui/en/achievements.webp) | ![Add-on manager](docs/media/odycer/ui/en/addons.webp) |
+
+![Development dashboard](docs/media/odycer/ui/en/admin.webp)
 
 ## What the optimizations change
 

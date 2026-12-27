@@ -1,0 +1,18 @@
+# L_Dev 1280x720. Use an isolated development profile and -BSLanguage=en or fr.
+0.5 BSUIScale 1.0
+1.0 BSUITitle 0
+4.0 BSUIWindow menu 1
+4.6 BSUIClick pause 0.5 0.771
+5.2 BSUIClick screen 0.412 0.485
+6.0 shot gallery_achievements
+6.6 BSUIKey Escape
+7.1 BSUIKey F1
+8.0 BSDevClick Dashboard
+8.6 shot gallery_admin
+9.0 BSDevClick Addons
+9.6 BSDevExpect page Addons
+10.0 shot gallery_addons
+10.5 BSUIKey F1
+11.0 BSUITitle 1
+14.0 shot gallery_title
+14.5 quit

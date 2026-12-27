@@ -62,10 +62,10 @@ Scope is the complete union of the two runtime MessageType enums, not a claim th
 | 250-251 | Housing | None in Mode | Plot permissions, cost and persistence | P3 | Index |
 | 260-264,520-524,581,585,1690 | Maps, planet, cities and world editing | None | Keep authoring privileged and profiles separate | P3 | Index |
 | 270-275,360 | Auctions | None | Closed, bids, expiration and delivery | P2 | Index |
-| 284-288,620-631 | Instances and dungeons | Private Zig fixture only, 4 TLS players enter, fight, receive 288 and leave | No UE dungeon controls, doors or chests | P1 | instance_handler.zig, dungeon_doors.zig |
+| 284-288,620-631 | Instances and dungeons | [Four local UE clients](ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), P/U/Y/K, E6 roster, 30 movement, 40 attacks, 288 rewards, K return, equipped title after restart | Single room, no streamed doors or chests | P1 | instance_handler.zig, dungeon_doors.zig |
 | 289-292 | OdyNet allocation | None | Recipe enum only, decide lease contract | P3 | Index |
 | 321-327 | Mail | None | Closed, idempotent attachment claim | P2 | Index |
-| 50/51 E5 local extension | Achievements and feats | J preview, five categories and title rewards via /uo/achievements | Pull on open or refresh, no native 501 stream | P2 | feats.sql, test_inventory.py |
+| 50/51 E5 local extension | Achievements and feats | J by default, five categories and title rewards via /uo/achievements | Pull on open or refresh, no native 501 stream | P2 | feats.sql, test_inventory.py |
 | 500-502,505-508,510-511 | Stats, achievements and templates | Realm sheet, limited Mode vitals via 31 | Authoritative totals, traits, catalog version | P1 | world, index |
 | 512 | Administration | Separate development inspector | Keep staff controls isolated | P3 | Index |
 | 530-535 | Prologue | None | Profile-specific progression | P3 | Index |

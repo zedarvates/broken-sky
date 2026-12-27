@@ -40,6 +40,34 @@ void ABSOdycerHUD::DrawHUD()
 		Label(Text, X, Y, FMath::Min(Size, Width / FMath::Max(1.f, Measured)), Color);
 	};
 	const bool bReady = !Mode->ActorId.IsEmpty() && !Mode->bDone;
+	const bool bFrenchCrypt = FBSText::GetLanguage() == TEXT("fr");
+	if (bReady && !Mode->CryptCopy.IsEmpty())
+	{
+		const float W = 450 * U, L = (Canvas->SizeX - W) / 2.f;
+		DrawRect(Ink,L,14*U,W,82*U);
+		DrawRect(Gold,L,14*U,W,2*U);
+		Label(bFrenchCrypt ? TEXT("CRYPTE DE L’AUBE") : TEXT("DAWN CRYPT"),L+16*U,24*U,1.15f,Gold);
+		const auto* Target = Mode->CryptUnits.Find(Mode->CryptTarget);
+		if (Mode->bCryptWon)
+		{
+			Label(FString::Printf(TEXT("%s    +%d %s    +%d XP"), bFrenchCrypt ? TEXT("Victoire") : TEXT("Victory"),
+				Mode->CryptGold,bFrenchCrypt ? TEXT("or") : TEXT("gold"),Mode->CryptXP),L+16*U,56*U,1.14f,Mist);
+		}
+		else if (Target)
+		{
+			const TCHAR* Name = Target->Kind == 2 ? (bFrenchCrypt ? TEXT("Gardien de l’aube") : TEXT("Dawn Keeper")) :
+				(bFrenchCrypt ? TEXT("Sentinelle") : TEXT("Watchman"));
+			Label(FString::Printf(TEXT("%s      %d / %d"), Name,Target->HP,Target->MaxHP),L+16*U,51*U,1.f,White);
+			DrawRect(FLinearColor(.22f,.055f,.04f),L+16*U,78*U,W-32*U,7*U);
+			DrawRect(FLinearColor(.95f,.25f,.095f),L+16*U,78*U,(W-32*U)*Target->HP/Target->MaxHP,7*U);
+		}
+		const float Y = Canvas->SizeY - 58*U;
+		DrawRect(Ink,L,Y,W,40*U);
+		const FString Hint = Mode->bCryptWon ? (bFrenchCrypt ? TEXT("[K] Retour au monde") : TEXT("[K] Return to world")) :
+			(bFrenchCrypt ? TEXT("Flèches    [Espace] Attaquer    [K] Sortir") : TEXT("Arrows    [Space] Attack    [K] Leave"));
+		Label(Mode->CryptError.IsEmpty() ? Hint : Mode->CryptError,L+16*U,Y+10*U,1.f,Gold);
+		return;
+	}
 	if (bReady && !Mode->bBagOpen && !BSProfessions::IsOpen(GetWorld()))
     {
         const int32 Nearby=Mode->NearbyRecipe();
@@ -51,7 +79,7 @@ void ABSOdycerHUD::DrawHUD()
             if (Screen.Z<=0 || Screen.X<75*U || Screen.X>Canvas->SizeX-75*U || Screen.Y<50*U || Screen.Y>Canvas->SizeY-75*U) continue;
             const bool Active=Site.Recipe==Nearby;
             const FLinearColor Tint=Site.Recipe<4 ? Gold : FLinearColor(.49f,1.f,.63f);
-            const FString Title=FString::Printf(TEXT("%s%s  %.0f m"),Active?TEXT("[J] "):TEXT(""),Site.Label,M);
+            const FString Title=FString::Printf(TEXT("%s%s  %.0f m"),Active?(bFrenchCrypt ? TEXT("[Maj+J] ") : TEXT("[Shift+J] ")):TEXT(""),Site.Label,M);
             float Width=0,Height=0;
             GetTextSize(Title,Width,Height,GEngine->GetMediumFont(),U);
             DrawRect(Ink,Screen.X-Width*.5f-6*U,Screen.Y-3*U,Width+12*U,Height+6*U);
@@ -185,8 +213,13 @@ void ABSOdycerHUD::DrawHUD()
 	};
 	if (bReady && !Mode->bBagOpen)
 	{
+		const bool bWest = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"));
+		const bool bEntry = Mode->bPartyOpen && Mode->PartyIds.Num() == 4 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerCrypt"));
+		const FString Hint = !bWest ? TEXT("[I] Inventory") : bFrenchCrypt
+			? (bEntry ? TEXT("[I] Sac   [J] Hauts faits   [K] Crypte   [H] Marché") : TEXT("[I] Sac   [J] Hauts faits   [K] Métiers   [H] Marché"))
+			: (bEntry ? TEXT("[I] Bag   [J] Achievements   [K] Crypt   [H] Market") : TEXT("[I] Bag   [J] Achievements   [K] Professions   [H] Market"));
 		DrawRect(Ink, Left, Left + 44 * U, 405 * U, 32 * U);
-		Label(FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) ? TEXT("[I] Sac   [K] Compétences   [J] Récolte   [H] Marché") : TEXT("[I]   Inventory"), Left + 14 * U, Left + 50 * U, .94f, Mist);
+		FitLabel(Hint, Left + 14 * U, Left + 50 * U, .94f, 377.f, Mist);
 	}
 	bool bReview = false;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
@@ -270,16 +303,16 @@ void ABSOdycerHUD::DrawHUD()
 		const float T = Panel.Y;
 		DrawRect(Ink, L, T, W, H);
 		DrawRect(Gold, L, T, W, 2 * U);
-		Label(TEXT("PARTY"), L + 15 * U, T + 11 * U, 1.05f, Gold);
+		Label(bFrenchCrypt ? TEXT("GROUPE") : TEXT("PARTY"), L + 15 * U, T + 11 * U, 1.05f, Gold);
 		if (!Mode->PartyResult.IsEmpty())
 			Label(Mode->PartyResult, L + 15 * U, T + 34 * U, .9f, FLinearColor(1.f, .28f, .18f));
 		else if (!Rows)
-			Label(TEXT("No party yet"), L + 15 * U, T + 34 * U, .98f, Mist);
+			Label(Mode->bCryptInvited ? (bFrenchCrypt ? TEXT("Invitation reçue   [Y]") : TEXT("Invitation received   [Y]")) : (bFrenchCrypt ? TEXT("Aucun groupe") : TEXT("No party yet")), L + 15 * U, T + 34 * U, .98f, Mist);
 		for (int32 I = 0; I < Rows; ++I)
 			Label(Mode->PartyRows[I], L + 15 * U, T + (34 + I * 26) * U, .95f, White);
-		if (Rows)
-			Label(TEXT("[P] Close     [Y] Accept     [L] Leave     [U] Invite nearest"),
-				L + 15 * U, T + (34 + Rows * 26) * U, .85f, Mist);
+		const FString Prompt = Rows == 4 && FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCrypt")) ? (bFrenchCrypt ? TEXT("[K] Crypte de l’aube    [L] Quitter") : TEXT("[K] Dawn Crypt    [L] Leave")) :
+			(bFrenchCrypt ? TEXT("[U] Inviter    [Y] Accepter    [L] Quitter") : TEXT("[U] Invite    [Y] Accept    [L] Leave"));
+		FitLabel(Mode->CryptError.IsEmpty() ? Prompt : Mode->CryptError, L+15*U,T+(34+FMath::Max(1,Rows)*26)*U,.9f,W-25*U,Mist);
 	}
 	if (bReady && Mode->bFactionOpen)
 	{

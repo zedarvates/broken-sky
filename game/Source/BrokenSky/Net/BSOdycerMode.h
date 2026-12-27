@@ -55,6 +55,25 @@ private:
 	bool bLastBlocked = false, bShowPeers = false;
 #endif
 	friend class ABSOdycerHUD;
+	TSet<FString> PartyIds;
+	struct FCryptUnit
+	{
+		FVector Feet = FVector::ZeroVector;
+		int32 Kind = 0, HP = 0, MaxHP = 0;
+	};
+	TMap<FString, FCryptUnit> CryptUnits;
+	TMap<FString, TWeakObjectPtr<class ASkeletalMeshActor>> CryptModels;
+	TArray<TWeakObjectPtr<AActor>> CryptRoom;
+	FString CryptCopy, CryptTarget, CryptError;
+	FVector CryptAnchor = FVector::ZeroVector;
+	int32 CryptSequence = 0, CryptGold = 0, CryptXP = 0, CryptPhase = 0, CryptAttacks = 0;
+	double CryptNext = 0., CryptAt = 0., CryptStrike = 0.;
+	bool bCryptInvited = false, bCryptBusy = false, bCryptWon = false, bCryptEnter = false, bCryptExit = false;
+	bool TickCrypt(APlayerController& PC, double Now, float Delta);
+	void SendCrypt(const FString& Action, int32 Direction = -1);
+	void ReadCrypt(const FBSNetAnswer& Reply, const FString& Action);
+	bool RenderCrypt(float Delta);
+	void ClearCrypt();
 	friend class SBSOdycerMarket;
 	friend class SBSOdycerRules;
 	struct FMarketRow

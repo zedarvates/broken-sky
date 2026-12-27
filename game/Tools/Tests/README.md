@@ -1,5 +1,7 @@
 # Run a scenario
 
+For the README screenshots, run [gallery_crypt_ui.txt](gallery_crypt_ui.txt) on L_Dev at 1280×720 with an isolated development profile in each language. The [four-player crypt probe](../../../docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) captures the party and encounter separately.
+
 Start in the repository root after [building the editor](../../../README.md). The test launcher starts the game with uncooked project content. Close the editor before rebuilding.
 
 ```powershell

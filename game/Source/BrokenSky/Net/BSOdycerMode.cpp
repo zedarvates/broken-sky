@@ -617,6 +617,8 @@ void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
 	const int64 Revision = Reply.Int(TEXT("revision"), -1);
 	if (Revision < PartyRevision) return; // A stale snapshot never overwrites a newer one.
 	PartyRevision = int32(Revision);
+	bCryptInvited = !Reply.Text(TEXT("inviter")).IsEmpty();
+	PartyIds.Reset();
 	const FString Leader = Reply.Text(TEXT("leader"));
 	const TArray<TSharedPtr<FJsonValue>>* Members = nullptr;
 	if (!Reply.Body->TryGetArrayField(TEXT("members"), Members)) return Fail();
@@ -627,6 +629,7 @@ void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
 		FString Id;
 		if (!Value->TryGetObject(Row) || !Row->IsValid() ||
 			!(*Row)->TryGetStringField(TEXT("id"), Id) || Id.IsEmpty() || !Id.IsNumeric()) return Fail();
+		PartyIds.Add(Id);
 		const bool bLeader = Id == Leader;
 		bool bOnline = false, bAlive = false;
 		(*Row)->TryGetBoolField(TEXT("online"), bOnline);
@@ -1213,6 +1216,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
+	if (Zone.bLoaded && TickCrypt(*PC, Now, DeltaSeconds)) return;
 	bool bRulesOpen = false;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	if (MarketRole)
@@ -1232,7 +1236,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	}
 	if (HonorRole >= 0 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFeatProbe")))
 		TickFeatProbe(Now);
-	else if (HonorRole >= 0)
+	else if (HonorRole >= 0 && !FParse::Param(FCommandLine::Get(), TEXT("BSOdycerCryptProbe")))
 	{
 		if (Now - Started > 360.) return Fail();
 		if (Now >= HonorAt && bTitlesReady && !bTitlesPending)
@@ -1275,10 +1279,12 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
     const bool bWorkshopOpen = BSProfessions::IsOpen(GetWorld());
     if (bWorkshopWasOpen && !bWorkshopOpen && bBagOpen) bBagRefresh=true;
     bWorkshopWasOpen=bWorkshopOpen;
-    const bool bPlaying = !TestDirection && !bResumeProbe && !ActorHasTag(TEXT("CaldeiraView"));
+	const bool bHarvestPressed = PC->WasInputKeyJustPressed(EKeys::J) &&
+		(PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+	const bool bPlaying = !TestDirection && !bResumeProbe && !ActorHasTag(TEXT("CaldeiraView"));
 	if (bPlaying && !bRulesOpen && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
 	{
-		if (!MarketWidget && !bDone && !IsFallen() && !ActorId.IsEmpty() && (PC->WasInputKeyJustPressed(EKeys::J) || PC->WasInputKeyJustPressed(EKeys::K)))
+		if (!MarketWidget && !bDone && !IsFallen() && !ActorId.IsEmpty() && (bHarvestPressed || PC->WasInputKeyJustPressed(EKeys::K)))
 		{
 			if (BSProfessions::IsOpen(GetWorld())) BSProfessions::Close(GetWorld());
 			else
@@ -1324,10 +1330,11 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			else if (PC->WasInputKeyJustPressed(EKeys::L)) Intent = TEXT("leave");
 			else if (PC->WasInputKeyJustPressed(EKeys::U))
 			{
-				// Invite the nearest peer; its actor key is the player id the gateway expects.
+				// Invite the nearest ungrouped peer.
 				double Best = TNumericLimits<double>::Max();
 				for (const auto& Pair : Peers)
 				{
+					if (PartyIds.Contains(Pair.Key)) continue;
 					const double Distance = FVector::Dist2D(Confirmed, Pair.Value);
 					if (Distance < Best) { Best = Distance; Target = Pair.Key; }
 				}
@@ -1358,8 +1365,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		}
 		const bool bInReach = BSOdycerMarket::InReach(FVector::Dist2D(Confirmed, Vendor.Feet));
 		if (bShopOpen && (IsFallen() || !bInReach)) bShopOpen = false;
-		if (PC->WasInputKeyJustPressed(EKeys::J) && !IsFallen() &&
-			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFeatsReview"))) ToggleFeats();
+		if (!bHarvestPressed && PC->WasInputKeyJustPressed(EKeys::J) && !IsFallen()) ToggleFeats();
 		if (PC->WasInputKeyJustPressed(EKeys::C) && !IsFallen())
 		{
 			if (bFeatsOpen) bFeatsOpen = false;
@@ -1982,6 +1988,7 @@ void ABSOdycerMode::Finish(bool bFailed)
 	FactionResult.Reset();
 	FactionStanding = 0;
 	NextFactionPoll = 0.;
+	ClearCrypt();
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())

@@ -1,6 +1,6 @@
 --- a/src/networking/handlers/broken_sky.zig
 +++ b/src/networking/handlers/broken_sky.zig
-@@ -77,6 +77,23 @@
+@@ -77,6 +77,53 @@
      configure.call();
      if (profile == .legacy) return false;
      if (profile != .sky or !server.isTls(stream)) return error.InvalidSkyConfiguration;
@@ -10,7 +10,37 @@
 +        switch (message) {
 +            .party_invite, .party_accept, .party_leave, .party_update,
 +            .dungeon_catalog_request, .dungeon_geometry_request,
-+            .instance_enter_request, .instance_leave_request => return false,
++            .instance_enter_request => return false,
++            .instance_leave_request => {
++                const selected = try entity.requireSelectedCharacter(server, stream);
++                const actor = selected.runtime_entity_id;
++                const copy = world.privateInstanceScope(actor);
++                if (payload.len == 8 and mem.readInt(u64, payload[0..8], .big) == selected.character_db_id and
++                    copy != 0 and server.instance_system.getPlayerInstance(actor) == copy)
++                {
++                    // Native kill bonuses arrive after the clear payout. Settle the
++                    // combined balance once, before West Field resumes layout 5.
++                    if (creatures.curve) |*levels| {
++                        const class = world.getComponent(actor, types.ClassComponent) orelse return error.MissingClass;
++                        const hp = world.getComponent(actor, types.HealthComponent) orelse return error.MissingHealth;
++                        const next = try levels.plan(class.level, class.experience, hp.current, hp.maximum);
++                        if (next.level != class.level or next.xp != class.experience) {
++                            const parent = try server.requireRuntimeCharacterRef(actor);
++                            var persistence = try @import("../../game/character_persistence.zig").CharacterPersistence.initAtRef(server.allocator, server.db, parent);
++                            try persistence.saveLevelConversion(next.level, next.xp, next.hp, next.maximum);
++                            std.log.info("Sky crypt progression level={d} xp={d} -> level={d} xp={d}", .{ class.level, class.experience, next.level, next.xp });
++                            next.commit(class, hp);
++                            server.publishRuntimeCharacterRefAssumeWorldLocked(actor, parent);
++                        }
++                    }
++                }
++                return false;
++            },
++            .position_update => if (payload.len == 12) {
++                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
++                if (world.privateInstanceScope(actor) != 0 and server.instance_system.getPlayerInstance(actor) == world.privateInstanceScope(actor)) return false;
++                return true;
++            },
 +            .attack_request => if (payload.len == 12) {
 +                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
 +                const target = mem.readInt(u64, payload[0..8], .big);
@@ -24,10 +54,23 @@
      switch (message) {
          .handshake_request, .authenticate_request, .disconnect, .heartbeat_request, .server_status_request, .character_list, .player_roster => return false,
          .character_create => {
-@@ -118,6 +135,42 @@
+@@ -118,6 +165,55 @@
              return false;
          },
          .inventory_request => {
++            // Private development profile. Only replicate this connection's copy.
++            if (payload.len == 9 and payload[0] == 0xe6 and server.instance_system.private_enabled and std.process.hasEnvVarConstant("UO_SKY_CRYPT")) {
++                if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
++                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
++                if (actor != mem.readInt(u64, payload[1..9], .big)) return true;
++                var reply: [512]u8 = undefined;
++                @memcpy(reply[0..9], payload);
++                const len = cryptView(server, actor, &reply);
++                const packet = try entity.buildPacket(allocator, @intFromEnum(types.MessageType.inventory_update), reply[0..len]);
++                defer allocator.free(packet);
++                try server.safeWrite(stream, packet);
++                return true;
++            }
 +            if (payload.len == 5 and payload[0] == 0xe5) {
 +                if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
 +                const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
@@ -67,7 +110,7 @@
              if (payload.len == 38 and payload[0] == 0xe3) {
                  if (try server.gateEconomicPacket(stream, registration, message, packet_bytes)) return true;
                  const actor = (try entity.requireSelectedCharacter(server, stream)).runtime_entity_id;
-@@ -663,3 +716,73 @@
+@@ -663,3 +759,114 @@
      request[5] = @intFromEnum(slot);
      try entity.handleInventoryRequest(server, a, stream, &request);
  }
@@ -138,6 +181,47 @@
 +        @memcpy(out[at+15..][0..label.len],label);
 +        at += 15 + label.len;
 +        out[5] += 1;
++    }
++    return at;
++}
++
++fn cryptView(server: *Server, actor: types.EntityId, out: []u8) usize {
++    const world = server.world;
++    const copy = world.privateInstanceScope(actor);
++    var source: u64 = 0;
++    var sources = server.instance_system.instances.valueIterator();
++    while (sources.next()) |s| {
++        if (s.private_owner == null and s.instance_type == .dungeon and mem.eql(u8, s.template, "dawn_crypt")) {
++            source = s.instance_id;
++            break;
++        }
++    }
++    mem.writeInt(u64, out[9..17], source, .big);
++    mem.writeInt(u64, out[17..25], copy, .big);
++    out[25] = 0;
++    var at: usize = 26;
++    if (copy == 0 or source == 0 or server.instance_system.getPlayerInstance(actor) != copy) return at;
++    var ids = world.entity_records.keyIterator();
++    while (ids.next()) |key| {
++        const id = key.*;
++        if (world.privateInstanceScope(id) != copy) continue;
++        const pos = world.getComponent(id, types.PositionComponent) orelse continue;
++        const hp = world.getComponent(id, types.HealthComponent) orelse continue;
++        var kind: u8 = 0;
++        if (world.getComponent(id, types.MonsterComponent)) |mob| {
++            if (hp.current == 0) continue;
++            if (mem.eql(u8, mob.template_id, "dawn_watch")) kind = 1 else if (mem.eql(u8, mob.template_id, "dawn_keeper")) kind = 2 else continue;
++        } else if (world.getComponent(id, types.PlayerComponent) == null) continue;
++        if (at + 29 > out.len) break;
++        mem.writeInt(u64, out[at..][0..8], id, .big);
++        out[at+8] = kind;
++        mem.writeInt(u32, out[at+9..][0..4], @bitCast(pos.x), .big);
++        mem.writeInt(u32, out[at+13..][0..4], @bitCast(pos.z), .big);
++        mem.writeInt(u32, out[at+17..][0..4], hp.current, .big);
++        mem.writeInt(u32, out[at+21..][0..4], hp.maximum, .big);
++        mem.writeInt(u32, out[at+25..][0..4], @bitCast(pos.y), .big);
++        at += 29;
++        out[25] += 1;
 +    }
 +    return at;
 +}
