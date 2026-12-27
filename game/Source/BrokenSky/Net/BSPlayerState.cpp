@@ -1,6 +1,18 @@
 #include "BSPlayerState.h"
+#include "Engine/World.h"
+#include "BSGameState.h"
 #include "BSNet.h"
 #include "Net/UnrealNetwork.h"
+
+void ABSPlayerState::RefreshMana()
+{
+	if (!HasAuthority()) return;
+	const double Now = GetWorld()->GetTimeSeconds();
+	const int32 Rate = ABSGameState::Rule(this, TEXT("mana"), 0);
+	if (!Rate) SpellMana = 100.f;
+	else if (ManaUpdatedAt >= 0.) SpellMana = FMath::Min(100.f, SpellMana + float(FMath::Max(0., Now - ManaUpdatedAt) * Rate / 10.));
+	ManaUpdatedAt = Now;
+}
 
 void ABSPlayerState::SetHero(const FBSHeroIdentity& Checked)
 {
@@ -35,6 +47,8 @@ void ABSPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	// player's to everyone (piece X, 13 Dec 2026).
 	ResetReplicatedLifetimeProperty(StaticClass(), APlayerState::StaticClass(), FName(TEXT("UniqueId")), COND_OwnerOnly, OutLifetimeProps);
 	DOREPLIFETIME(ABSPlayerState, Hero);
+	DOREPLIFETIME_CONDITION(ABSPlayerState, RestedBonus, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ABSPlayerState, SpellMana, COND_OwnerOnly);
 	DOREPLIFETIME(ABSPlayerState, HeroSerial);
 	DOREPLIFETIME(ABSPlayerState, GroupPart);
 }

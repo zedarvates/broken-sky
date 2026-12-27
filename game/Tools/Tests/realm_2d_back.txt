@@ -1,0 +1,13 @@
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Dashboard
+14.0 shot realm_2d_persist
+17.0 BSDevClick Invulnerable
+34.0 BSDevExpect panel 0
+36.0 BSDev guard 0
+38.0 BSUIKey F1
+40.0 BSDevExpect panel 0
+42.0 shot realm_2d_revoked
+49.0 quit

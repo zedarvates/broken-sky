@@ -23,6 +23,15 @@ public:
 	/** The server's: the identity it checked becomes this player's, and goes to every client. */
 	void SetHero(const FBSHeroIdentity& Checked);
 
+	/** Private estimate for the experience tooltip. Calculated on the realm. */
+	UPROPERTY(Replicated)
+	int32 RestedBonus = 0;
+
+	UPROPERTY(Replicated)
+	float SpellMana = 100.f;
+	double ManaUpdatedAt = -1.;
+	void RefreshMana();
+
 	/** Who the hero is. Empty until the server has set it (HasHero is false). */
 	const FBSHeroIdentity& GetHero() const { return Hero; }
 

@@ -1,0 +1,15 @@
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -152000 57000 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 0
+12.0 BSDev maintenance 1
+13.0 BSDev saveall 0
+14.0 BSDev restart 30
+18.0 BSNetStartTogether 2
+20.0 shot realm_2b_received
+29.0 shot realm_2b_maintenance
+33.0 shot realm_2b_restart_notice
+36.0 shot realm_2b_cancel_notice
+37.0 BSDevExpect panel 0
+38.0 quit

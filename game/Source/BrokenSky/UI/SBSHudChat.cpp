@@ -1,4 +1,5 @@
 #include "SBSHud.h"
+#include "BSWindowDrag.h"
 #include "BSUICost.h"
 #include "BSText.h"
 #include "BSChatSubsystem.h"
@@ -140,6 +141,12 @@ int32 SBSChatWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	{
 		Chat.OpenTab(EBSUIChatTab::General);
 	}
+	const auto Drag = GetMetaData<FBSWindowDrag>();
+	if (Drag)
+	{
+		Drag->Frame = FBox2f(FVector2f::ZeroVector, Group.Size);
+		Drag->Grip = FBox2f(ForceInit);
+	}
 	if (TabsAlpha > 0.f)
 	{
 		const FBSUITypeStyle& TabType = Style.Type(TEXT("button"));
@@ -156,6 +163,10 @@ int32 SBSChatWindow::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			Paint.Text(Word, TabType, FBox2f(FVector2f(Rect.Min.X, Rect.Min.Y + 3.f), Rect.Max),
 				Style.Color(bOpen ? FName(TEXT("thread.300")) : FName(TEXT("ivory.dim")), TabsAlpha), EBSUIAlign::Centre, false);
 			TabX += Width + 4.f;
+		}
+		if (Drag)
+		{
+			Drag->Grip = FBox2f(FVector2f(TabX, Log.Min.Y - 28.f), FVector2f(Log.Max.X, Log.Min.Y));
 		}
 	}
 

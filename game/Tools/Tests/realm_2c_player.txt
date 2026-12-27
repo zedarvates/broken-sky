@@ -1,0 +1,10 @@
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -152000 57000 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 0
+12.0 BSDev directory 0
+13.0 BSDev banaccount 3
+16.0 shot realm_2c_denied
+35.0 shot realm_2c_warning
+55.0 quit

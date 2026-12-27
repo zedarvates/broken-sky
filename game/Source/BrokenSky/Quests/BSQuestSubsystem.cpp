@@ -1,4 +1,6 @@
 #include "BSQuestSubsystem.h"
+#include "BSGameState.h"
+#include "BSWorldRuleMath.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSChatSubsystem.h"
 #include "BSAIPlayerSubsystem.h"
@@ -732,7 +734,7 @@ void UBSQuestSubsystem::HandleTraded(FName NpcId, FName ItemId, int32 Count, int
 bool UBSQuestSubsystem::PurseTakes(int32 Silver) const
 {
 	const UBSInventoryComponent* Bag = GetBag();
-	return !Bag || Silver <= 0 || static_cast<int64>(Bag->GetMoney()) + Silver <= MAX_int32;
+	return !Bag || Silver <= 0 || ABSGameState::PurseAllows(this, Bag->GetMoney(), int64(Bag->GetMoney()) + Silver);
 }
 
 void UBSQuestSubsystem::GiveSilver(int32 Amount)
@@ -845,15 +847,16 @@ void UBSQuestSubsystem::MakeRewards(const FBSQuestSpec& Quest, FBSQuestRewards& 
 {
 	Out = FBSQuestRewards();
 	Out.Experience = Quest.Experience;
-	Out.Silver = Quest.Silver;
 	// The ending of the answer chosen (quests-002): its rewards in place of the quest's own, and a tally paid back.
 	const FBSQuestEndingSpec* Ending = EndingOf(Quest);
 	const bool bEnding = Ending && Ending->bHasRewards;
 	if (bEnding)
 	{
 		Out.Experience = Ending->Experience;
-		Out.Silver = Ending->Silver + (Ending->Refund.IsNone() ? 0 : GetTally(Ending->Refund));
 	}
+	// Return what the hero paid in full, even when world rewards are disabled.
+	const int32 Refund = bEnding && !Ending->Refund.IsNone() ? GetTally(Ending->Refund) : 0;
+	Out.Silver = BSWorldRuleMath::Reward(bEnding ? Ending->Silver : Quest.Silver, ABSGameState::Rule(this, TEXT("gold_percent"), 100), Refund);
 	for (const FBSQuestItemSpec& Item : bEnding ? Ending->RewardItems : RewardItemsOf(Quest))
 	{
 		if (!GivesToPlayer(Item.Item))
@@ -1828,6 +1831,8 @@ bool UBSQuestSubsystem::OpenLoot(const FBSQuestSpec& Quest, const FBSQuestObject
 	Dialog.Rewards.SuggestedChoice = 0;
 	Note(FString::Printf(TEXT("%s %s: the loot of %s opens (%d things)"), *Quest.Id.ToString(), *Objective.Id.ToString(), *Objective.TargetId.ToString(), Dialog.Rewards.Items.Num()));
 	AnnounceDialog();
+	// Use the very same take-all request and purse checks as the manual button.
+	if (ABSGameState::Rule(this, TEXT("auto_loot"), 0)) CompleteTurnIn(0);
 	return true;
 }
 
@@ -2034,8 +2039,7 @@ bool UBSQuestSubsystem::PayTurnIn(const FBSQuestSpec& InQuest, FName NpcId, int3
 		{
 			const int32 LevelBefore = Player->GetLevel();
 			// An accessory's "experience from quests" (acc-001) adds its share; the quest's own number is the design's.
-			const int32 Given = FMath::RoundToInt32(Rewards.Experience * Player->GetQuestExperienceFactor());
-			Player->GiveExperience(Given);
+			const int32 Given = Player->GiveExperience(FMath::RoundToInt32(Rewards.Experience * Player->GetQuestExperienceFactor()), FString(), UBSCombatComponent::EExperienceSource::Quest);
 			CountGiven(this, TEXT("quest.experience_given"), Player->GetOwner(), Given);
 			Note(FString::Printf(TEXT("%d experience given through combat (the quest's %d, worn gear x%.2f): level %d to %d, %d of %d to the next"), Given,
 				Rewards.Experience, Player->GetQuestExperienceFactor(), LevelBefore, Player->GetLevel(), Player->GetExperience(), Player->GetExperienceForNextLevel()));

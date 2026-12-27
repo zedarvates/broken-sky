@@ -128,7 +128,22 @@ def _format_llm_test_players(settings):
     ])
 
 
+def _validate_profession(settings):
+    _require(isinstance(settings, dict) and set(settings) == {"first_recipe", "show_stock"},
+             "expected first_recipe and show_stock")
+    _int_range(settings, "first_recipe", 1, 4)
+    _int_range(settings, "show_stock", 0, 1)
+
+
+def _format_profession(settings):
+    return f"1:{settings['first_recipe']}:{settings['show_stock']}"
+
+
 SLOTS = {
+    **{"profession-" + name: dict(target="client", authority="unreal", apply_mode="next-start",
+                                   capabilities=[], env_var="BS_" + name.upper(),
+                                   validate=_validate_profession, format_env=_format_profession)
+       for name in ("mining", "smithing", "herbalism", "alchemy")},
     "quest-tracker": {
         "target": "client",
         "authority": "unreal",

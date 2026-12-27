@@ -374,6 +374,8 @@ private:
 
 	UPROPERTY()
 	TArray<FBSBagSlot> Slots;
+	// Stages both validated slot arrays before publishing any inventory notifications.
+	friend class UBSP2PTradeSubsystem;
 
 	UPROPERTY()
 	TObjectPtr<UBSItemSubsystem> Items;

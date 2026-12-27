@@ -1,0 +1,28 @@
+#! -Extra -BSTitle
+# First screen in every shipped language: news header, footer labels and Remember row.
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+2.0 shot title_lang_en
+2.6 BSLanguage fr
+3.4 shot title_lang_fr
+4.0 BSLanguage es-ES
+4.8 shot title_lang_es
+5.4 BSLanguage pt-BR
+6.2 shot title_lang_pt
+6.8 BSLanguage zh-Hans
+7.6 shot title_lang_zh
+8.2 BSLanguage ja
+9.0 shot title_lang_ja
+9.6 BSLanguage it
+10.4 shot title_lang_it
+11.0 BSLanguage de
+11.8 shot title_lang_de
+12.4 BSLanguage ko
+13.2 shot title_lang_ko
+13.8 BSLanguage ar
+14.6 shot title_lang_ar
+15.2 BSLanguage ru
+16.0 shot title_lang_ru
+16.6 BSLanguage en
+17.2 BSLanguageExpect en
+17.8 quit

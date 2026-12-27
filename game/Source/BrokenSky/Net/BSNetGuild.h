@@ -27,6 +27,7 @@ struct FBSGuildClientView
 	TArray<FBSGuildMemberView> Members;
 
 	bool bHasInvite = false;
+	int32 InviteId = 0;
 	FString InviteFrom;
 	FString InviteGuildName;
 
@@ -68,6 +69,7 @@ public:
 
 	// ------------------------------------------------------------------ client-side helpers
 
+	void Restore(APlayerController* Player);
 	void SendFound(const FString& GuildName);
 	void SendInvite(const FString& TargetName);
 	void SendAccept();
@@ -87,6 +89,7 @@ private:
 		FString Rank;
 		int32 Level = 1;
 		TWeakObjectPtr<APlayerController> Controller;
+		int64 HeroId = 0;
 	};
 
 	struct FGuildRecord
@@ -107,6 +110,7 @@ private:
 		TWeakObjectPtr<APlayerController> From;
 		TWeakObjectPtr<APlayerController> To;
 		double ExpiresAt = 0.0;
+		int32 InviteId = 0;
 	};
 
 	static void RegisterOnce();
@@ -123,8 +127,8 @@ private:
 
 	void HandleFound(APlayerController* From, APawn* Hero, const FBSNetArgs& Args);
 	void HandleInvite(APlayerController* From, APawn* Hero, const FBSNetArgs& Args);
-	void HandleAccept(APlayerController* From, APawn* Hero);
-	void HandleDecline(APlayerController* From, APawn* Hero);
+	void HandleAccept(APlayerController* From, APawn* Hero, int32 InviteId);
+	void HandleDecline(APlayerController* From, APawn* Hero, int32 InviteId);
 	void HandleLeave(APlayerController* From, APawn* Hero);
 	void HandleKick(APlayerController* From, APawn* Hero, const FBSNetArgs& Args);
 	void HandleRank(APlayerController* From, APawn* Hero, const FBSNetArgs& Args);
@@ -137,5 +141,9 @@ private:
 	TArray<FGuildRecord> Guilds;
 	TArray<FInviteRecord> Invites;
 	int32 NextGuildId = 1;
+	int32 NextInviteId = 1;
+	TSet<int64> PendingHeroes;
+	void Persist(APlayerController* From, const TCHAR* Action, int32 GuildId = 0, const FString& Value = FString(), int64 Target = 0);
+	void SyncRoster(const TSharedPtr<class FJsonObject>& Data);
 	FBSGuildClientView ClientView;
 };

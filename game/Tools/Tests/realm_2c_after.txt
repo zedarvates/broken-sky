@@ -1,0 +1,14 @@
+2.0 EnableCheats
+8.0 BSUIKey F1
+11.0 BSDev page Dashboard
+13.0 BSDevClick Bans
+16.0 shot realm_2c_persist
+18.0 BSDevClick #3
+21.0 shot realm_2c_offline
+35.0 BSDevClick Lift ban
+37.0 shot realm_2c_lift
+38.0 BSDevClick Confirm unban
+41.0 shot realm_2c_revoked
+166.0 BSDevClick Refresh profile
+169.0 shot realm_2c_online
+175.0 quit

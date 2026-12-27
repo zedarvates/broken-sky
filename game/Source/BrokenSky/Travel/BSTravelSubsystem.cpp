@@ -1,4 +1,7 @@
 #include "BSTravelSubsystem.h"
+#include "BSInventoryComponent.h"
+#include "BSItemSubsystem.h"
+#include "BSGameState.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSTravelCheats.h"
 #include "BSTravelSettings.h"
@@ -311,7 +314,7 @@ void UBSTravelSubsystem::RegisterOnce()
 		}
 		case TravelRefused:
 		{
-			const EBSTravelRefusal Refusal = static_cast<EBSTravelRefusal>(FMath::Clamp(Args.Int(1), 0, static_cast<int32>(EBSTravelRefusal::Room)));
+			const EBSTravelRefusal Refusal = static_cast<EBSTravelRefusal>(FMath::Clamp(Args.Int(1), 0, static_cast<int32>(EBSTravelRefusal::Fare)));
 			const FName Asked = Args.Name(0);
 			if (!Part->bTravelling || (!Asked.IsNone() && Part->Going != Asked))
 			{
@@ -496,6 +499,12 @@ void UBSTravelSubsystem::AskServer(APawn* Hero, FName DestinationId)
 	}
 }
 
+int32 UBSTravelSubsystem::Fare() const
+{
+	// Ten silver at 100%. Round a fractional coin up once per trip.
+	return (ABSGameState::Rule(this, TEXT("travel"), 0) + 9) / 10;
+}
+
 EBSTravelRefusal UBSTravelSubsystem::Evaluate(const APawn* Hero, FName DestinationId, FName* OutFrom, bool bTrip) const
 {
 	if (OutFrom)
@@ -506,6 +515,7 @@ EBSTravelRefusal UBSTravelSubsystem::Evaluate(const APawn* Hero, FName Destinati
 	{
 		return EBSTravelRefusal::NoHero;
 	}
+	if (!ABSGameState::Rule(this, TEXT("teleport"), 1)) return EBSTravelRefusal::Busy;
 	const FBSTravelDestination* Destination = GetData().Find(DestinationId);
 	if (!Destination || !IsSignHere(DestinationId))
 	{
@@ -558,6 +568,11 @@ EBSTravelRefusal UBSTravelSubsystem::Evaluate(const APawn* Hero, FName Destinati
 	{
 		return EBSTravelRefusal::Locked;
 	}
+	if (const int32 Price = Fare(); Price > 0)
+	{
+		const auto* Bag = UBSItemSubsystem::GetInventoryOf(Hero);
+		if (!Bag || !Bag->CanAfford(Price)) return EBSTravelRefusal::Fare;
+	}
 	return EBSTravelRefusal::None;
 }
 
@@ -590,9 +605,18 @@ bool UBSTravelSubsystem::Arrive(APawn* Hero, FName DestinationId, const TCHAR* W
 		EndTrip(Part, TEXT("refused: no room"));
 		return false;
 	}
+	const int32 Price = Fare();
+	auto* Bag = UBSItemSubsystem::GetInventoryOf(Hero);
+	if (Price && (!Bag || !Bag->AddMoney(-Price)))
+	{
+		Refuse(Hero, Part, EBSTravelRefusal::Fare, bRemote, DestinationId);
+		EndTrip(Part, TEXT("unpaid"));
+		return false;
+	}
 	bool bGotOff = false;
 	if (!PlaceHero(Body, Middle, Destination.ArriveYaw, bGotOff))
 	{
+		if (Price) Bag->AddMoney(Price);
 		Refuse(Hero, Part, EBSTravelRefusal::NoHero, bRemote, DestinationId);
 		EndTrip(Part, TEXT("not moved"));
 		return false;
@@ -1323,6 +1347,7 @@ const TCHAR* UBSTravelSubsystem::RefusalWord(EBSTravelRefusal Refusal)
 	case EBSTravelRefusal::Busy: return TEXT("busy");
 	case EBSTravelRefusal::Air: return TEXT("air");
 	case EBSTravelRefusal::Room: return TEXT("room");
+	case EBSTravelRefusal::Fare: return TEXT("fare");
 	}
 	return TEXT("unknown");
 }
@@ -1337,6 +1362,7 @@ FString UBSTravelSubsystem::RefusalText(EBSTravelRefusal Refusal)
 	case EBSTravelRefusal::Locked: return BSLOC("You have not been there yet. Reach its signpost first.");
 	case EBSTravelRefusal::Here: return BSLOC("You are already here.");
 	case EBSTravelRefusal::Busy: return BSLOC("You are already travelling.");
+	case EBSTravelRefusal::Fare: return BSLOC("Not enough silver to travel.");
 	case EBSTravelRefusal::Air: return BSLOC("Land first.");
 	case EBSTravelRefusal::NoSign:
 	case EBSTravelRefusal::NoHero:

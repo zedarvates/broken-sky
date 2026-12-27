@@ -3714,12 +3714,19 @@ bool UBSAIPlayerSubsystem::OpenWays(FBSAIPlayer& P)
 					Out.Add(End, Stretch.HalfWidth, false, false);
 				}
 			}
-			// A spot no hero can walk to is from now on where he can get: the next one to use it walks straight there.
+			// A cut path changes this player's target immediately. While the place is still being
+			// flooded, keep the shared spot at its original position for the distance and room checks.
 			if (Graph.Spots.IsValidIndex(P.Spot) && Graph.Spots[P.Spot].User == P.Id && FVector::DistSquared2D(Graph.Spots[P.Spot].Pos, P.Target) < FMath::Square(30.0)
 				&& FVector::DistSquared2D(End, P.Target) < FMath::Square(1500.0))
 			{
-				MoveHeldSpot(P.Spot, End);
-				++SpotsBroughtNear;
+				const int32 PlaceIndex = Graph.FindPlaceIndex(Graph.Spots[P.Spot].Place);
+				const bool bPending = FloodRuleOn && FloodSpotMoveTaken > 0.0 && FloodOfPlace.IsValidIndex(PlaceIndex)
+					&& Floods.IsValidIndex(FloodOfPlace[PlaceIndex]) && !Floods[FloodOfPlace[PlaceIndex]].IsDone();
+				if (!bPending)
+				{
+					MoveHeldSpot(P.Spot, End);
+					++SpotsBroughtNear;
+				}
 			}
 			P.Target = End;
 			bCut = true;

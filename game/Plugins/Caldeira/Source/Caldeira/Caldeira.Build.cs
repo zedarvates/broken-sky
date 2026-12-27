@@ -5,6 +5,6 @@ public class Caldeira : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[]{"Core","CoreUObject","Engine"});
-        PrivateDependencyModuleNames.AddRange(new[]{"Slate","SlateCore","WebBrowser","InputCore"});
+        PrivateDependencyModuleNames.AddRange(new[]{"Slate","SlateCore","WebBrowser","InputCore","HTTP","Json"});
     }
 }

@@ -87,13 +87,21 @@
 24.3 BSUIBarExpect count.9 1
 24.3 BSUIBarExpect usable.9 1
 
-# ---- The skills window on P: Shield Rush (the second row) dragged from it to the empty place 1.
+# ---- The skills window on P: Shield Rush (second cell of General) dragged from it to the empty place 1.
 25.0 BSUIKey P
-25.5 BSUIBarExpect skills open
-25.6 BSUIHover skills 0.123 0.388
+25.2 BSUIBarExpect skills open
+25.25 shot ui_book_passives
+25.3 BSUIDragTo skills 0.10 0.24 actionbar 0.0557 0.421
+25.4 BSUIBarExpect place.1 none
+25.52 BSUIClick skills 0.915 0.26
+25.65 shot ui_book_wall
+25.7 BSUIClick skills 0.915 0.36
+25.85 shot ui_book_charge
+25.9 BSUIClick skills 0.915 0.46
+26.0 BSUIHover skills 0.50 0.24
 26.4 shot ui_actionbar_06_skills_window
 26.5 BSUIHover off
-26.8 BSUIDragTo skills 0.123 0.388 actionbar 0.0557 0.421
+26.8 BSUIDragTo skills 0.50 0.24 actionbar 0.0557 0.421
 27.1 BSUIBarExpect place.1 sk_shield_rush
 27.1 BSUIBarExpect place.2 sk_shield_rush
 # A click on place 1 uses it when the button is let go (the dead boar is let go first, so there is no target: the red

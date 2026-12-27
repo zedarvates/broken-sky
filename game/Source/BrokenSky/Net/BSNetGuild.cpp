@@ -2,10 +2,14 @@
 // Mirrors BSNetP2PTrade.cpp's request/notice architecture over FBSNetRequests.
 
 #include "BSNetGuild.h"
+#include "BSInventoryComponent.h"
+#include "BSItemSubsystem.h"
+#include "BSGameState.h"
 #include "BSCombatComponent.h"
 #include "BSHeroPawn.h"
 #include "BSNet.h"
 #include "BSNetRealm.h"
+#include "BSNetCall.h"
 #include "BSNetRequests.h"
 #include "BSOdycerIsolation.h"
 #include "BSPlayerState.h"
@@ -228,13 +232,13 @@ void UBSGuildSubsystem::RegisterOnce()
 	{
 		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleInvite(From, Hero, Args); }
 	});
-	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildAccept, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildAccept, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
-		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleAccept(From, Hero); }
+		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleAccept(From, Hero, Args.Int(0)); }
 	});
-	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildDecline, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
+	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildDecline, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
-		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleDecline(From, Hero); }
+		if (UBSGuildSubsystem* Sub = UBSGuildSubsystem::Get(From)) { Sub->HandleDecline(From, Hero, Args.Int(0)); }
 	});
 	FBSNetRequests::Handle(BSNetGuildInternal::KindGuildLeave, [](APlayerController* From, APawn* Hero, const FBSNetArgs&)
 	{
@@ -283,6 +287,11 @@ void UBSGuildSubsystem::Tick(float DeltaTime)
 			if (Inv.From.IsValid())
 			{
 				NotifyRefused(Inv.From.Get(), TEXT("invite_expired"));
+			}
+			if (Inv.To.IsValid())
+			{
+				FBSNetRequests::Notify(Inv.To.Get(), BSNetGuildInternal::NoticeGuildLeft,
+					FBSNetArgs().AddInt(Inv.InviteId).SetText(TEXT("invite_expired")));
 			}
 			Invites.RemoveAtSwap(Index);
 		}
@@ -444,6 +453,110 @@ void UBSGuildSubsystem::BroadcastRoster(const FGuildRecord& Guild) const
 	}
 }
 
+void UBSGuildSubsystem::Restore(APlayerController* Player)
+{
+	Persist(Player, TEXT("info"));
+}
+
+void UBSGuildSubsystem::Persist(APlayerController* From, const TCHAR* Action, int32 GuildId, const FString& Value, int64 Target)
+{
+	auto* Realm = UBSNetRealm::Get(this);
+	const int64 Actor = Realm ? Realm->LoadedHeroId(From) : 0;
+	if (!Actor) return NotifyRefused(From, TEXT("no_hero"));
+	const FString Intent(Action);
+	if (Intent != TEXT("info") && PendingHeroes.Contains(Actor)) return NotifyRefused(From, TEXT("guild_busy"));
+	const int32 Fee = Intent == TEXT("create") ? ABSGameState::Rule(this, TEXT("guild_cost"), 0) : 0;
+	if (Fee)
+	{
+		auto* Bag = UBSItemSubsystem::GetInventoryOf(From->GetPawn());
+		if (!Bag || !Bag->AddMoney(-Fee)) return NotifyRefused(From, TEXT("no_silver"));
+	}
+	PendingHeroes.Add(Actor);
+	auto Fields = MakeShared<FJsonObject>();
+	if (Target)
+	{
+		Fields->SetNumberField(TEXT("actor"), Actor);
+		Fields->SetNumberField(TEXT("target"), Target);
+	}
+	else Fields->SetNumberField(TEXT("hero"), Actor);
+	if (Intent == TEXT("create")) Fields->SetStringField(TEXT("name"), Value);
+	if (Intent == TEXT("join"))
+	{
+		Fields->SetNumberField(TEXT("guild"), GuildId);
+		Fields->SetNumberField(TEXT("member_limit"), ABSGameState::Rule(this, TEXT("guild_size"), MaxGuildMembers));
+	}
+	if (Intent == TEXT("rank")) Fields->SetStringField(TEXT("rank"), Value);
+
+	Realm->GuildRequest(Action, Fields, [Weak = TWeakObjectPtr<UBSGuildSubsystem>(this),
+		Player = TWeakObjectPtr<APlayerController>(From), Actor, GuildId, Intent, Target, Fee](const FBSNetAnswer& Answer)
+	{
+		auto* Self = Weak.Get();
+		if (!Self) return;
+		Self->PendingHeroes.Remove(Actor);
+		auto* ActiveRealm = UBSNetRealm::Get(Self);
+		if (!ActiveRealm) return;
+		APlayerController* PC = Player.Get();
+		if (PC && ActiveRealm->LoadedHeroId(PC) != Actor) PC = nullptr;
+		if (!Answer.bOk || !Answer.Body)
+		{
+			if (PC && Fee)
+				if (auto* Bag = UBSItemSubsystem::GetInventoryOf(PC->GetPawn())) Bag->AddMoney(Fee);
+			return Self->NotifyRefused(PC, *Answer.Why);
+		}
+
+		if (Intent == TEXT("kick"))
+		{
+			PC = nullptr;
+			if (auto* Old = Self->FindGuildById(GuildId))
+			{
+				for (const auto& Member : Old->Members)
+				{
+					if (Member.HeroId == Target && Member.Controller.IsValid() &&
+						ActiveRealm->LoadedHeroId(Member.Controller.Get()) == Target) PC = Member.Controller.Get();
+				}
+			}
+		}
+		bool bFormerMember = false;
+		Answer.Body->TryGetBoolField(TEXT("former_member"), bFormerMember);
+		if (PC && (Intent == TEXT("leave") || Intent == TEXT("kick") || bFormerMember))
+		{
+			Self->ApplyGuildToHero(PC, FString(), TEXT("guild left"));
+			FBSNetRequests::Notify(PC, BSNetGuildInternal::NoticeGuildLeft,
+				FBSNetArgs().SetText(Intent == TEXT("kick") ? TEXT("kicked") : TEXT("left")));
+		}
+		const TSharedPtr<FJsonObject>* Data = nullptr;
+		if (Answer.Body->TryGetObjectField(TEXT("guild"), Data)) Self->SyncRoster(*Data);
+		else if (Intent == TEXT("leave")) Self->Guilds.RemoveAll([GuildId](const FGuildRecord& G) { return G.Id == GuildId; });
+	});
+}
+
+void UBSGuildSubsystem::SyncRoster(const TSharedPtr<FJsonObject>& Data)
+{
+	auto* Realm = UBSNetRealm::Get(this);
+	const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+	FGuildRecord Updated;
+	if (!Realm || !Data || !Data->TryGetNumberField(TEXT("id"), Updated.Id) ||
+		!Data->TryGetStringField(TEXT("name"), Updated.Name) || !Data->TryGetArrayField(TEXT("members"), Rows)) return;
+	for (const auto& Row : *Rows)
+	{
+		const TSharedPtr<FJsonObject>* Item = nullptr;
+		FMemberRecord& Member = Updated.Members.AddDefaulted_GetRef();
+		if (!Row->TryGetObject(Item) || !(*Item)->TryGetNumberField(TEXT("hero"), Member.HeroId) ||
+			!(*Item)->TryGetStringField(TEXT("name"), Member.Name) || !(*Item)->TryGetStringField(TEXT("rank"), Member.Rank) ||
+			!(*Item)->TryGetNumberField(TEXT("level"), Member.Level)) return;
+		APlayerController* Online = FindHeroByName(Member.Name);
+		if (Online && Realm->LoadedHeroId(Online) == Member.HeroId) Member.Controller = Online;
+	}
+	FGuildRecord* Guild = FindGuildById(Updated.Id);
+	if (!Guild) Guild = &Guilds.AddDefaulted_GetRef();
+	*Guild = MoveTemp(Updated);
+	for (const auto& Member : Guild->Members)
+	{
+		if (Member.Controller.IsValid()) ApplyGuildToHero(Member.Controller.Get(), Guild->Name, TEXT("guild roster"));
+	}
+	BroadcastRoster(*Guild);
+}
+
 // ------------------------------------------------------------------ server handlers
 
 void UBSGuildSubsystem::HandleFound(APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
@@ -479,6 +592,12 @@ void UBSGuildSubsystem::HandleFound(APlayerController* From, APawn* Hero, const 
 		return;
 	}
 
+	if (UBSNetRealm::Get(this)) return Persist(From, TEXT("create"), 0, CleanName);
+	if (const int32 Fee = ABSGameState::Rule(this, TEXT("guild_cost"), 0))
+	{
+		auto* Bag = UBSItemSubsystem::GetInventoryOf(From->GetPawn());
+		if (!Bag || !Bag->AddMoney(-Fee)) return NotifyRefused(From, TEXT("no_silver"));
+	}
 	FGuildRecord& Created = Guilds.AddDefaulted_GetRef();
 	Created.Id = NextGuildId++;
 	Created.Name = CleanName;
@@ -508,7 +627,7 @@ void UBSGuildSubsystem::HandleInvite(APlayerController* From, APawn* Hero, const
 		NotifyRefused(From, TEXT("no_permission"));
 		return;
 	}
-	if (Guild->Members.Num() >= MaxGuildMembers)
+	if (Guild->Members.Num() >= ABSGameState::Rule(this, TEXT("guild_size"), MaxGuildMembers))
 	{
 		NotifyRefused(From, TEXT("guild_full"));
 		return;
@@ -526,27 +645,33 @@ void UBSGuildSubsystem::HandleInvite(APlayerController* From, APawn* Hero, const
 		return;
 	}
 	Invites.RemoveAll([Target](const FInviteRecord& Inv) { return Inv.To.Get() == Target; });
-	Invites.Add({ Guild->Id, Guild->Name, InviterName, From, Target, GetWorld()->GetTimeSeconds() + InviteTimeoutSeconds });
+	const int32 InviteId = NextInviteId++;
+	Invites.Add({ Guild->Id, Guild->Name, InviterName, From, Target, GetWorld()->GetTimeSeconds() + InviteTimeoutSeconds, InviteId });
 
 	FBSNetArgs Notice;
-	Notice.AddInt(Guild->Id).SetText(FString::Printf(TEXT("%s\t%s"), *InviterName, *Guild->Name));
+	Notice.AddInt(Guild->Id).AddInt(InviteId).SetText(FString::Printf(TEXT("%s\t%s"), *InviterName, *Guild->Name));
 	FBSNetRequests::Notify(Target, BSNetGuildInternal::NoticeGuildInvited, Notice);
 	UE_LOG(LogBrokenSky, Display, TEXT("BSGuild: %s invited %s to <%s>"), *InviterName, *TargetName, *Guild->Name);
 }
 
-void UBSGuildSubsystem::HandleAccept(APlayerController* From, APawn* Hero)
+void UBSGuildSubsystem::HandleAccept(APlayerController* From, APawn* Hero, int32 InviteId)
 {
 	if (!From || !Hero || !FBSNet::IsDedicatedServer(GetWorld()))
 	{
 		return;
 	}
-	const int32 Found = Invites.IndexOfByPredicate([From](const FInviteRecord& Inv) { return Inv.To.Get() == From; });
-	if (Found == INDEX_NONE)
+	const int32 Found = Invites.IndexOfByPredicate([From, InviteId](const FInviteRecord& Inv)
 	{
+		return Inv.To.Get() == From && Inv.InviteId == InviteId;
+	});
+	if (Found == INDEX_NONE || Invites[Found].ExpiresAt <= GetWorld()->GetTimeSeconds())
+	{
+		FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().AddInt(InviteId).SetText(TEXT("no_invite")));
 		NotifyRefused(From, TEXT("no_invite"));
 		return;
 	}
 	const FInviteRecord Inv = Invites[Found];
+	FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().AddInt(InviteId).SetText(TEXT("accepted")));
 	Invites.RemoveAtSwap(Found);
 
 	FGuildRecord* Guild = FindGuildById(Inv.GuildId);
@@ -561,26 +686,31 @@ void UBSGuildSubsystem::HandleAccept(APlayerController* From, APawn* Hero)
 		NotifyRefused(From, TEXT("already_in_guild"));
 		return;
 	}
-	if (Guild->Members.Num() >= MaxGuildMembers)
+	if (Guild->Members.Num() >= ABSGameState::Rule(this, TEXT("guild_size"), MaxGuildMembers))
 	{
 		NotifyRefused(From, TEXT("guild_full"));
 		return;
 	}
+	if (UBSNetRealm::Get(this)) return Persist(From, TEXT("join"), Guild->Id);
 	Guild->Members.Add({ JoinerName, TEXT("member"), HeroLevelOf(From), From });
 	ApplyGuildToHero(From, Guild->Name, TEXT("guild joined"));
 	BroadcastRoster(*Guild);
 	UE_LOG(LogBrokenSky, Display, TEXT("BSGuild: %s joined <%s>"), *JoinerName, *Guild->Name);
 }
 
-void UBSGuildSubsystem::HandleDecline(APlayerController* From, APawn* Hero)
+void UBSGuildSubsystem::HandleDecline(APlayerController* From, APawn* Hero, int32 InviteId)
 {
 	if (!From || !Hero || !FBSNet::IsDedicatedServer(GetWorld()))
 	{
 		return;
 	}
-	const int32 Found = Invites.IndexOfByPredicate([From](const FInviteRecord& Inv) { return Inv.To.Get() == From; });
-	if (Found == INDEX_NONE)
+	const int32 Found = Invites.IndexOfByPredicate([From, InviteId](const FInviteRecord& Inv)
 	{
+		return Inv.To.Get() == From && Inv.InviteId == InviteId;
+	});
+	if (Found == INDEX_NONE || Invites[Found].ExpiresAt <= GetWorld()->GetTimeSeconds())
+	{
+		FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().AddInt(InviteId).SetText(TEXT("no_invite")));
 		NotifyRefused(From, TEXT("no_invite"));
 		return;
 	}
@@ -590,7 +720,7 @@ void UBSGuildSubsystem::HandleDecline(APlayerController* From, APawn* Hero)
 	{
 		NotifyRefused(Inviter, TEXT("declined"));
 	}
-	FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().SetText(TEXT("declined")));
+	FBSNetRequests::Notify(From, BSNetGuildInternal::NoticeGuildLeft, FBSNetArgs().AddInt(InviteId).SetText(TEXT("declined")));
 }
 
 void UBSGuildSubsystem::HandleLeave(APlayerController* From, APawn* Hero)
@@ -606,6 +736,7 @@ void UBSGuildSubsystem::HandleLeave(APlayerController* From, APawn* Hero)
 		NotifyRefused(From, TEXT("not_in_guild"));
 		return;
 	}
+	if (UBSNetRealm::Get(this)) return Persist(From, TEXT("leave"), Guild->Id);
 	const int32 MemberIdx = Guild->Members.IndexOfByPredicate([&Name](const FMemberRecord& M)
 	{
 		return M.Name.Equals(Name, ESearchCase::IgnoreCase);
@@ -675,6 +806,7 @@ void UBSGuildSubsystem::HandleKick(APlayerController* From, APawn* Hero, const F
 		NotifyRefused(From, TEXT("no_permission"));
 		return;
 	}
+	if (UBSNetRealm::Get(this)) return Persist(From, TEXT("kick"), Guild->Id, FString(), Target.HeroId);
 	Guild->Members.RemoveAt(TargetIdx);
 	if (APlayerController* TargetPC = Target.Controller.Get())
 	{
@@ -715,6 +847,7 @@ void UBSGuildSubsystem::HandleRank(APlayerController* From, APawn* Hero, const F
 		NotifyRefused(From, TEXT("not_found"));
 		return;
 	}
+	if (UBSNetRealm::Get(this)) return Persist(From, TEXT("rank"), Guild->Id, NewRank.ToString().ToLower(), Target->HeroId);
 	if (NewRank == BSNetGuildInternal::RankLeader)
 	{
 		Actor->Rank = TEXT("officer");
@@ -741,12 +874,12 @@ void UBSGuildSubsystem::SendInvite(const FString& TargetName)
 
 void UBSGuildSubsystem::SendAccept()
 {
-	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildAccept, FBSNetArgs());
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildAccept, FBSNetArgs().AddInt(ClientView.InviteId));
 }
 
 void UBSGuildSubsystem::SendDecline()
 {
-	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildDecline, FBSNetArgs());
+	FBSNetRequests::Send(GetWorld(), BSNetGuildInternal::KindGuildDecline, FBSNetArgs().AddInt(ClientView.InviteId));
 }
 
 void UBSGuildSubsystem::SendLeave()
@@ -772,6 +905,7 @@ bool UBSGuildSubsystem::CanInviteFromClient() const
 void UBSGuildSubsystem::OnClientInvited(const FBSNetArgs& Args)
 {
 	ClientView.bHasInvite = true;
+	ClientView.InviteId = Args.Int(1);
 	FString FromStr, GuildStr;
 	if (Args.Text.Split(TEXT("\t"), &FromStr, &GuildStr))
 	{
@@ -791,6 +925,9 @@ void UBSGuildSubsystem::OnClientInvited(const FBSNetArgs& Args)
 void UBSGuildSubsystem::OnClientRoster(const FBSNetArgs& Args)
 {
 	ClientView.bHasInvite = false;
+	ClientView.InviteId = 0;
+	ClientView.InviteFrom.Reset();
+	ClientView.InviteGuildName.Reset();
 	ClientView.bInGuild = true;
 	ClientView.GuildId = Args.Int(0);
 	ClientView.Members.Reset();
@@ -820,8 +957,10 @@ void UBSGuildSubsystem::OnClientRoster(const FBSNetArgs& Args)
 
 void UBSGuildSubsystem::OnClientLeft(const FBSNetArgs& Args)
 {
-	if (Args.Text == TEXT("declined"))
+	if (Args.Text != TEXT("left") && Args.Text != TEXT("kicked"))
 	{
+		if (!ClientView.bHasInvite || ClientView.InviteId != Args.Int(0)) return;
+		ClientView.InviteId = 0;
 		ClientView.bHasInvite = false;
 		ClientView.InviteFrom.Reset();
 		ClientView.InviteGuildName.Reset();

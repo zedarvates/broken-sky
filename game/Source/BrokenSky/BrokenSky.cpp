@@ -1,4 +1,5 @@
 #include "BrokenSky.h"
+#include "DevTools/BSDevAddons.h"
 #include "World/BSWorldFill.h"
 #include "Modules/ModuleManager.h"
 
@@ -7,6 +8,12 @@
 class FBrokenSkyModule : public FDefaultGameModuleImpl
 {
 public:
+	virtual void StartupModule() override
+	{
+		FDefaultGameModuleImpl::StartupModule();
+		FBSDevAddons::ApplyStartupProfile();
+	}
+
 	virtual void ShutdownModule() override
 	{
 		UBSWorldFillLibrary::ForgetEditorFillAtShutdown();

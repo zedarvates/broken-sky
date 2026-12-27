@@ -1,11 +1,32 @@
 """Local-only gameplay sandbox. No production accounts or rewards."""
 import combat, sqlite3
-import json, secrets, time
+import json, os, re, secrets, socket, time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 ROOT = Path(__file__).parent
 PLAN = ROOT / 'bs_caldeira_xl.json'
+GUIDE_MEDIA = frozenset({
+    'gatea.png', 'gateb.png', 'gate.webp',
+    'instance1-instance.png', 'instance2-instance.png', 'instance.webp',
+    'boss2-boss.png', 'boss3-boss.png', 'boss.webp',
+    'instance2-retour.png', 'instance4-retour.png', 'retour.webp',
+})
+
+
+def workshop_port():
+    """Use the same loopback port as the Unreal stone and the addon registry."""
+    setting = os.environ.get('BS_CALDEIRA_ADDON', '').strip()
+    if not setting:
+        return 8766
+    fields = setting.split(':')
+    if (len(fields) != 6 or fields[:2] != ['1', '1']
+            or not re.fullmatch('[0-9]{4,5}', fields[2])
+            or not 1024 <= int(fields[2]) <= 65535):
+        raise SystemExit('Caldeira addon disabled or invalid port in BS_CALDEIRA_ADDON')
+    return int(fields[2])
+
+
 def require(ok, message='Plan incompatible'):
     if not ok:
         raise ValueError(message)
@@ -204,22 +225,36 @@ class Realm:
         return result
 
 class Handler(BaseHTTPRequestHandler):
+    @property
+    def authority(self):
+        return f'127.0.0.1:{self.server.server_port}'
+
     def send(self,data,kind):
         self.send_response(200)
-        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Content-Type',kind if kind.startswith('image/') else kind+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.end_headers()
         self.wfile.write(data)
     def do_GET(self):
-        if self.headers.get('Host')!='127.0.0.1:8766' and self.server.server_port==8766:
+        if self.headers.get('Host') != self.authority:
             return self.send_error(403)
-        if self.path == '/language.js':
-            return self.send((ROOT/'language.js').read_bytes(), 'text/javascript')
+        if self.path in ('/language.js', '/guide.js', '/guide.css'):
+            kind = 'text/css' if self.path.endswith('.css') else 'text/javascript'
+            return self.send((ROOT/self.path[1:]).read_bytes(), kind)
+        if self.path.startswith('/guide-media/'):
+            name = self.path.removeprefix('/guide-media/')
+            if name not in GUIDE_MEDIA:
+                return self.send_error(404)
+            path = ROOT/'guide-media'/name
+            if path.resolve() != ROOT.resolve()/'guide-media'/name or not path.is_file():
+                return self.send_error(404)
+            return self.send(path.read_bytes(), 'image/'+path.suffix[1:])
         if self.path not in ('/','/bosses'):
             return self.send_error(404)
         self.send((ROOT/('index.html' if self.path=='/' else 'bosses.html')).read_bytes(),'text/html')
     def do_POST(self):
-        if (self.path!='/api' or self.headers.get('Origin')!='http://127.0.0.1:8766'
+        if (self.path!='/api' or self.headers.get('Host') != self.authority
+                or self.headers.get('Origin') != 'http://'+self.authority
                 or self.headers.get('Content-Type')!='application/json'):
             return self.send_error(403)
         try:
@@ -234,10 +269,30 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+class WorkshopServer(HTTPServer):
+    # Windows permits two listeners on the same address with SO_REUSEADDR.
+    allow_reuse_address = False
+    allow_reuse_port = False
+
+    def server_bind(self):
+        if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def open_workshop():
+    port = workshop_port()
+    try:
+        return WorkshopServer(('127.0.0.1', port), Handler)
+    except OSError as exc:
+        raise SystemExit(f'Caldeira cannot listen on 127.0.0.1:{port}. '
+                         'Choose a free port for both the workshop and client.') from exc
+
+
 if __name__=='__main__':
-    realm=Realm(ROOT/"revisions.sqlite3")
-    with HTTPServer(('127.0.0.1',8766),Handler) as server:
-        print('http://127.0.0.1:8766   |   Code admin local',realm.admin)
+    with open_workshop() as server:
+        realm=Realm(ROOT/"revisions.sqlite3")
+        print(f'http://127.0.0.1:{server.server_port}   |   Code admin local',realm.admin)
         print('Code GM local',realm.gm)
         try:
             server.serve_forever()

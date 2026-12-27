@@ -1,0 +1,107 @@
+# Two disposable verified heroes on L_Zone. Server StartPlace=pl_dawnglade_square, Saelis only in BS_REALM_ADMINS.
+# BSNetStartTogether synchronizes the two scripts on a private test host.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+10.0 BSUIKey F1
+13.0 BSDevExpect panel 1
+14.0 BSDevExpect realmhero Saelis none
+15.0 BSDevClick Mounts
+17.0 BSDevClick Riding Horse
+21.0 BSDevExpect mount RidingHorse
+22.0 shot ride0
+24.0 BSDevClick White Stag
+28.0 BSDevExpect mount WhiteStag
+29.0 shot ride1
+31.0 BSDevClick War Boar
+35.0 BSDevExpect mount WarBoar
+36.0 shot ride2
+38.0 BSDevClick Wyrmling
+42.0 BSDevExpect mount Wyrmling
+43.0 shot ride3
+45.0 BSDevClick Dusk Lizard
+49.0 BSDevExpect mount DuskLizard
+50.0 shot ride4
+52.0 BSDevClick Rift Strider
+56.0 BSDevExpect mount RiftStrider
+57.0 shot ride5
+59.0 BSDevClick On foot
+63.0 BSDevExpect mount none
+64.0 shot ride6
+65.0 BSDevClick Places
+67.0 BSDevClick Highcrown court
+73.0 BSDevExpect realmhero Saelis none gate_court
+74.0 shot place1
+76.0 BSDevClick Top of the Great Fall
+82.0 BSDevExpect realmhero Saelis none fall_lip
+83.0 shot place2
+85.0 BSDevClick Foot of the Great Fall
+91.0 BSDevExpect realmhero Saelis none great_fall
+92.0 shot place3
+94.0 BSDevClick The Leap
+100.0 BSDevExpect realmhero Saelis none the_leap
+101.0 shot place4
+103.0 BSDevClick Rope Bridge
+109.0 BSDevExpect realmhero Saelis none rope_bridge
+110.0 shot place5
+112.0 BSDevClick The Long Look
+118.0 BSDevExpect realmhero Saelis none long_look
+119.0 shot place6
+121.0 BSDevClick Kestrel Pass
+127.0 BSDevExpect realmhero Saelis none fall_view
+128.0 shot place7
+130.0 BSDevClick Sheafton
+136.0 BSDevExpect realmhero Saelis none sheafton
+137.0 shot place8
+139.0 BSDevClick The Crownwater
+145.0 BSDevExpect realmhero Saelis none crownwater
+146.0 shot place9
+148.0 BSDevClick Falls Bridge
+154.0 BSDevExpect realmhero Saelis none falls_bridge
+155.0 shot place10
+157.0 BSDevClick The pentagram
+163.0 BSDevExpect realmhero Saelis none demon_pentagram
+164.0 shot place11
+166.0 BSDevClick Dawnglade square
+172.0 BSDevExpect realmhero Saelis none dawnglade
+173.0 shot place0
+174.0 BSDevClick Mobs and party
+176.0 BSDevExpect creature cr_furrow_boar 30 none
+176.5 BSNetStartTogether 2
+177.0 BSDevClick One boar
+181.0 BSDevExpect creature cr_furrow_boar 30
+182.0 shot spawn0
+184.0 BSDevClick Clear mobs
+188.0 BSDevExpect creature cr_furrow_boar 30 none
+189.0 BSDevExpect creature cr_furrow_boar 30 none
+189.5 BSNetStartTogether 2
+190.0 BSDevClick Three boars
+194.0 BSDevExpect creature cr_furrow_boar 30
+195.0 shot spawn1
+197.0 BSDevClick Clear mobs
+201.0 BSDevExpect creature cr_furrow_boar 30 none
+202.0 BSDevExpect creature cr_grey_wolf 30 none
+202.5 BSNetStartTogether 2
+203.0 BSDevClick One wolf
+207.0 BSDevExpect creature cr_grey_wolf 30
+208.0 shot spawn2
+210.0 BSDevClick Clear mobs
+214.0 BSDevExpect creature cr_grey_wolf 30 none
+215.0 BSDevExpect creature cr_grey_wolf 30 none
+215.5 BSNetStartTogether 2
+216.0 BSDevClick Three wolves
+220.0 BSDevExpect creature cr_grey_wolf 30
+221.0 shot spawn3
+223.0 BSDevClick Clear mobs
+227.0 BSDevExpect creature cr_grey_wolf 30 none
+228.0 BSDevExpect creature cr_rimcutter_chiseler 30 none
+228.5 BSNetStartTogether 2
+229.0 BSDevClick One Rimcutter
+233.0 BSDevExpect creature cr_rimcutter_chiseler 30
+234.0 shot spawn4
+236.0 BSDevClick Clear mobs
+240.0 BSDevExpect creature cr_rimcutter_chiseler 30 none
+241.0 shot cleared
+242.0 BSUIKey F1
+244.0 BSDevExpect panel 0
+245.0 BSDevExpect realmhero Saelis none
+248.0 quit

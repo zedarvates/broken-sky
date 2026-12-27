@@ -1,4 +1,5 @@
 #include "BSCreature.h"
+#include "BSGameState.h"
 #include "BSAnimCost.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
@@ -2759,7 +2760,8 @@ void ABSCreature::TickBrain(float DeltaSeconds)
 	// Home again: whole, and open to harm as before.
 	if (State == EBSCreatureState::Return)
 	{
-		Combat->Restore(Combat->GetMaxHealth() * Settings->LeashHealShare * DeltaSeconds);
+		const float Regen = Settings->LeashHealShare * (ABSGameState::Rule(this, TEXT("mob_regen"), 100) / 100.f);
+		Combat->Restore(Combat->GetMaxHealth() * Regen * DeltaSeconds);
 		if (MoveTowards(HomePoint, Spec.RunSpeed, 60.f, DeltaSeconds))
 		{
 			Combat->Restore(Combat->GetMaxHealth());
@@ -2884,7 +2886,9 @@ void ABSCreature::TickBrain(float DeltaSeconds)
 		AbilityWaitLeft = FMath::Max(AbilityWaitLeft - DeltaSeconds, 0.f);
 		if (bEngages && !Combat->IsCasting() && !Combat->IsRooted() && AbilityWaitLeft <= 0.f)
 		{
-			for (int32 Index = 0; Index < Abilities.Num(); ++Index)
+			const int32 LimitAbilities = Spec.Rank == EBSCreatureRank::Normal ? Abilities.Num()
+				: FMath::Min(Abilities.Num(), ABSGameState::Rule(this, TEXT("special_skills"), 2));
+			for (int32 Index = 0; Index < LimitAbilities; ++Index)
 			{
 				const FBSCreatureAbility& Ability = Abilities[Index];
 				if (Ability.CooldownLeft > 0.f || FightSeconds < Ability.Row.FirstAfter || TargetDistance < Ability.Row.MinDistance || TargetDistance > Ability.Row.MaxDistance

@@ -40,7 +40,7 @@ public:
 
 	/** The window's size in the interface's design pixels (1920 x 1080 at a scale of 1), and its distance from the picture's left edge. */
 	UPROPERTY(EditAnywhere, Config, Category = "Panel")
-	FVector2D WindowSize = FVector2D(940.0, 492.0);
+	FVector2D WindowSize = FVector2D(940.0, 630.0);
 
 	UPROPERTY(EditAnywhere, Config, Category = "Panel")
 	float WindowLeft = 40.f;

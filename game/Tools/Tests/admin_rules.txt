@@ -1,0 +1,60 @@
+# Fresh unattended L_Dev world. This scenario never writes the persistent realm rules.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+4.5 BSDevClick Game rules
+5.0 BSDevExpect page Game rules
+5.2 BSDevExpect rules 1 1 1 100
+5.4 shot rules_initial
+6.0 BSDevClick Double jump: Off
+6.5 BSDevClick Dash: Off
+7.0 BSDevClick Sprint: Off
+7.5 BSDevExpect rules 1 1 1 100
+8.0 BSDevClick Apply
+8.5 BSDevExpect rules 0 0 0 100
+9.0 BSDevClick XP curve
+9.5 BSDevClick Lv 1 > 2: +10
+10.0 BSDevClick Apply
+10.5 BSDevExpect rules 0 0 0 110
+11.0 BSDevClick Lv 1 > 2: -100
+11.5 BSDevClick Apply
+12.0 BSDevClick Lv 1 > 2: -100
+12.5 BSDevClick Apply
+13.0 BSDevExpect rules 0 0 0 1
+13.5 BSDevClick Lv 24 > 25: +100
+14.0 shot rules_last
+14.5 BSDevClick Cancel
+15.0 BSDevClick Restore
+15.5 BSDevClick Apply
+16.0 BSDevClick Movement
+16.5 BSDevClick Restore
+17.0 BSDevClick Apply
+17.5 BSDevExpect rules 1 1 1 100
+18.0 BSDevClick Progression
+18.5 BSDevClick Realm level cap: -1
+19.0 BSDevClick Freeze XP: On
+19.5 BSDevClick Review
+20.0 shot rules_review
+20.5 BSDevClick Cancel
+21.0 BSDevClick Economy
+21.5 BSDevClick Buy from NPC tax: +5
+22.0 BSDevClick Cancel
+22.5 BSDevClick Rested XP
+23.0 shot rules_rest
+23.2 BSDevClick Towns and inns: On
+23.5 BSDevClick Cancel
+24.0 BSDevClick World bosses
+24.5 BSDevClick Enable encounters: On
+25.0 shot rules_boss
+25.5 BSDevClick Cancel
+26.0 BSDevClick Loot
+26.5 BSDevClick Anti-farming: On
+27.0 BSDevClick Review
+27.5 shot rules_loot
+28.0 BSDevClick Cancel
+28.5 BSDevClick Profiles
+29.0 BSDevClick Casual
+29.5 BSDevClick Cancel
+30.0 BSUIKey Escape
+30.5 BSDevExpect panel 0
+31.0 BSDevExpect total 8
+31.5 quit

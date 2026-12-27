@@ -136,7 +136,8 @@ enum class EBSSkillResult : uint8
 	/** The design has it; this stage of the code does not yet. */
 	NotBuiltYet,
 	/** Solid world (the ground, rock, a wall, a house) stands between the player's hero and the target of a ranged skill. */
-	NotInSight
+	NotInSight,
+	DisabledByRule
 };
 
 /**
@@ -590,6 +591,10 @@ enum class EBSCreatureBehaviour : uint8
 	Hostile
 };
 
+/** A spawn has a single rank. Its modifiers replace the ordinary ones. */
+enum class EBSCreatureRank : uint8 { Normal, Veteran, Elite, Champion, Rare, Boss, WorldBoss };
+enum class EBSCreatureStat : uint8 { Health, Damage, Experience, Loot };
+
 /** A creature kind, from design/creatures.json. */
 struct FBSCreatureSpec
 {
@@ -628,6 +633,8 @@ struct FBSCreatureSpec
 	bool bAmbush = false;
 	/** The design's "named": one of its kind, with a name of its own. It never waits its turn at a hero. */
 	bool bNamed = false;
+	EBSCreatureRank Rank = EBSCreatureRank::Normal;
+	float RuleScale(const UObject* Context, EBSCreatureStat Stat) const;
 	/** The design's group "pack" (the Grey Wolf): when one of a camp fights, the others of its camp come too, and those
 	 *  that do not bite circle the fight (UBSCombatSettings::CircleSpeed) instead of standing at their place. */
 	bool bPack = false;

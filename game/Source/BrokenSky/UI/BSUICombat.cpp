@@ -276,7 +276,7 @@ void UBSUISubsystem::UpdateFromCombat()
 			UE_LOG(LogBrokenSky, Display, TEXT("Interface: the death toast says 'You stand again %s%s' (hero at %.0f, %.0f)"),
 				RevivePlace.StartsWith(TEXT("where")) ? TEXT("") : TEXT("at "), *RevivePlace, Player->GetUnitLocation().X, Player->GetUnitLocation().Y);
 		}
-		const float Left = FMath::Max(UBSCombatSettings::Get()->PlayerReviveSeconds - Player->GetSecondsDead(), 0.f);
+		const float Left = FMath::Max(Player->GetReviveDelay() - Player->GetSecondsDead(), 0.f);
 		const bool bNamed = !RevivePlace.StartsWith(TEXT("where"));
 		const FString Line = bNamed ? BSFMT("You stand again at {Place} in {Seconds} s", { TEXT("Place"), RevivePlace }, { TEXT("Seconds"), FMath::CeilToInt32(Left) })
 			: BSFMT("You stand again {Place} in {Seconds} s", { TEXT("Place"), RevivePlace }, { TEXT("Seconds"), FMath::CeilToInt32(Left) });

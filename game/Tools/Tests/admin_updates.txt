@@ -1,0 +1,27 @@
+# Isolated test catalogue only. See docs/F1_ADDONS.md.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+5.0 BSDevClick Addons
+5.5 BSDevClick Check updates
+6.0 shot addons_available
+6.5 BSDevClick P2P Trade: Settings
+7.0 BSDevClick Distance: +1
+7.5 BSDevClick Save
+8.0 BSDevClick P2P Trade: Enable
+8.5 BSDevClick Caldeira: Update
+9.0 BSDevClick Confirm
+9.5 BSDevClick Caldeira: Restore
+10.0 BSDevClick Confirm
+10.5 BSDevClick Update all
+11.0 shot addons_plan
+11.5 BSDevClick Cancel
+12.0 BSDevClick Update all
+12.5 BSDevClick Confirm
+13.0 BSDevClick Check updates
+13.5 shot addons_updated
+14.0 BSDevClick P2P Trade: Settings
+14.5 shot addons_override
+15.0 BSDevClick Cancel
+15.5 BSUIKey Escape
+16.0 BSDevExpect panel 0
+16.5 quit

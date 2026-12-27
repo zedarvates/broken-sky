@@ -1,7 +1,7 @@
 import unittest, tempfile, json
 from pathlib import Path
 from unittest.mock import patch
-from caldera import Realm, ROOT, Handler, HTTPServer
+from caldera import Realm, ROOT, Handler, HTTPServer, workshop_port
 from copy import deepcopy
 
 class Stone(unittest.TestCase):
@@ -62,6 +62,27 @@ class Stone(unittest.TestCase):
             s.call('configure',a,version=3,cap=3,plan=plan,rules=dict(rules,bonus=-1))
         self.assertEqual(s.version,3)
 
+    def test_addon_port(self):
+        manifest=json.loads((ROOT.parent/'plugins/caldeira.json').read_text('utf8'))
+        port=manifest['settings']['service_port']
+        with patch.dict('os.environ',{'BS_CALDEIRA_ADDON':''}):
+            self.assertEqual(workshop_port(),8766)
+        with patch.dict('os.environ',{'BS_CALDEIRA_ADDON':f'1:1:{port}:normal:45:1'}):
+            self.assertEqual(workshop_port(),port)
+        for value in ('0:1:8765:easy:15:1','1:0:8765:easy:15:1','1:1:1023:easy:15:1',
+                      '1:1:65536:easy:15:1','1:1:x:easy:15:1','1:1:8765'):
+            with self.subTest(value=value),patch.dict('os.environ',{'BS_CALDEIRA_ADDON':value}):
+                with self.assertRaises(SystemExit):
+                    workshop_port()
+
+    def test_busy_port_does_not_fall_back(self):
+        import caldera
+        with caldera.WorkshopServer(('127.0.0.1',0),Handler) as busy:
+            with patch('caldera.workshop_port',return_value=busy.server_port):
+                with self.assertRaisesRegex(SystemExit,str(busy.server_port)):
+                    with caldera.open_workshop():
+                        self.fail('Opened a second listener')
+
     def test_panel_http(self):
         import caldera, threading,http.client
         caldera.realm=self.r
@@ -73,10 +94,20 @@ class Stone(unittest.TestCase):
             self.addCleanup(t.join)
             self.addCleanup(server.shutdown)
             con=http.client.HTTPConnection(*server.server_address,timeout=3)
-            for url,needle in [('/',b'id="rollback"'),('/bosses',b'publish_profiles'),('/language.js',b'brokenSky.language')]:
+            for url,needle in [('/',b'id="rollback"'),('/bosses',b'publish_profiles'),('/language.js',b'brokenSky.language'),
+                               ('/guide.js',b'guide-open'),('/guide.css',b'#guide')]:
                 con.request('GET',url)
                 self.assertIn(needle,con.getresponse().read())
-            for origin,status in [('http://127.0.0.1:8766',200),('null',403)]:
+            for path in ('/guide-media/../caldera.py','/guide-media/revisions.sqlite3',
+                         '/guide-media/%2e%2e/bosses.json','/guide-media/gatea.png?extra'):
+                con.request('GET',path)
+                self.assertEqual(con.getresponse().status,404)
+            authority=f'127.0.0.1:{server.server_port}'
+            con.request('GET','/guide.js',headers={'Host':'test.invalid'})
+            self.assertEqual(con.getresponse().status,403)
+            con.request('POST','/api','{}',{'Content-Type':'application/json','Host':'test.invalid','Origin':'http://'+authority})
+            self.assertEqual(con.getresponse().status,403)
+            for origin,status in [('http://'+authority,200),('null',403),('http://127.0.0.1:1',403)]:
                 con.request('POST','/api',json.dumps(dict(op='profiles',key=self.g)),{'Content-Type':'application/json','Origin':origin})
                 res=con.getresponse()
                 self.assertEqual(res.status,status)
@@ -105,7 +136,7 @@ class Stone(unittest.TestCase):
         con=http.client.HTTPConnection(*server.server_address,timeout=3)
         self.addCleanup(con.close)
         def post(op,**kwargs):
-            con.request('POST','/api',json.dumps(dict(op=op,**kwargs)),{'Content-Type':'application/json','Origin':'http://127.0.0.1:8766'})
+            con.request('POST','/api',json.dumps(dict(op=op,**kwargs)),{'Content-Type':'application/json','Origin':f'http://127.0.0.1:{server.server_port}'})
             reply=con.getresponse()
             self.assertEqual(reply.status,200)
             return json.loads(reply.read())

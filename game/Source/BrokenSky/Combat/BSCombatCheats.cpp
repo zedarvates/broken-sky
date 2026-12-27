@@ -1503,7 +1503,7 @@ void UBSCombatCheats::BSCombatRollDrops(FName CreatureId, int32 Times, FName Ite
 	for (int32 Roll = 0; Roll < Times; ++Roll)
 	{
 		TSet<FName> ThisRoll;
-		Combat->RollDrops(*Creature, [&ThisRoll](FName Got, int32 /*Count*/) { ThisRoll.Add(Got); });
+		Combat->RollDrops(*Creature, [&ThisRoll](FName Got, int32 /*Count*/) { ThisRoll.Add(Got); }, /*Recipient=*/nullptr);
 		for (const FName& Got : ThisRoll)
 		{
 			++Came.FindOrAdd(Got);

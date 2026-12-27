@@ -1,0 +1,11 @@
+2.0 EnableCheats
+3.0 BSNetWatch 0
+8.0 BSUIScale 1.0
+18.0 BSUIWindow menu 1
+19.0 BSUIClick pause 0.5 0.771
+20.0 BSUIClick screen 0.412 0.485
+21.0 BSUIClick atlas 0.38 0.926
+22.0 shot fr_multi_trophees
+26.0 BSUIClick atlas 0.85 0.926
+32.0 shot fr_multi_stats
+45.0 quit

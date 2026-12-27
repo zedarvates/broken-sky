@@ -26,7 +26,7 @@ enum class EBSTravelRefusal : uint8
 	/** In the air: falling, jumping or gliding. */
 	Air,
 	/** Nobody can stand at the destination's arrival point now (a crowd round it): he is not moved. */
-	Room
+	Room, Fare
 };
 
 /** A destination of the data (Content/BrokenSky/Data/travel.json, "destinations"); its sign is placed in the level by the

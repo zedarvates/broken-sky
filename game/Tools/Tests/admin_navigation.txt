@@ -1,0 +1,39 @@
+# Exercise each tab through Slate, including the three formerly clipped tabs.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+4.5 BSDevExpect page Progression
+5.0 BSDevClick Dashboard
+5.4 BSDevExpect page Dashboard
+5.5 BSDevExpect button Dashboard BSDev addons inspect
+6.0 BSDevClick Addons
+6.4 BSDevExpect page Addons
+6.5 BSDevExpect button Addons BSDev addons disable caldeira
+7.0 BSDevClick Support
+7.4 BSDevExpect page Support
+7.6 BSDevClick List tickets
+8.0 BSDevClick Database
+8.4 BSDevExpect page Database
+8.6 shot admin_database
+9.0 BSDevClick Browse gear
+9.4 BSDevExpect page Weapons
+9.6 shot admin_gear
+10.0 BSDevClick Heroes
+10.4 BSDevExpect page Heroes
+11.0 BSDevClick Weapons
+11.4 BSDevExpect page Weapons
+12.0 BSDevClick Mounts
+12.4 BSDevExpect page Mounts
+13.0 BSDevClick Places
+13.4 BSDevExpect page Places
+14.0 BSDevClick Time
+14.4 BSDevExpect page Time
+15.0 BSDevClick Mobs and party
+15.4 BSDevExpect page Mobs and party
+16.0 BSDevClick Story
+16.4 BSDevExpect page Story
+17.0 BSDevClick Progression
+17.4 BSDevExpect page Progression
+18.0 BSUIKey Escape
+18.4 BSDevExpect panel 0
+18.6 BSDevExpect total 17
+19.0 quit

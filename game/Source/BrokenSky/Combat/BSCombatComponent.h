@@ -112,6 +112,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	bool IsRooted() const { return RootLeft > 0.f || StunLeft > 0.f; }
 
+	/** An administrator froze this unit (wave 1b): the server refuses its movement until it is let go. */
+	void StaffRestore() { Resource = MaxResource; }
+	void SetStaffGuard(bool bOn) { bStaffGuard = bOn; }
+	bool HasStaffGuard() const { return bStaffGuard; }
+	bool IsAdminFrozen() const { return bAdminFrozen; }
+	/** An administrator muted this unit (wave 1b): the server refuses its chat until it is let speak again. */
+	bool IsAdminMuted() const { return bAdminMuted; }
+	void SetAdminFrozen(bool bOn) { bAdminFrozen = bOn; }
+	void SetAdminMuted(bool bOn) { bAdminMuted = bOn; }
+
 	/** Share of its speed the unit keeps right now: 1, or less while slowed. */
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	float GetSpeedShare() const { return SlowLeft > 0.f ? SlowShare : 1.f; }
@@ -295,6 +305,9 @@ public:
 	/** A creature's: the hero who struck it first in this fight (online its kill is his, whoever lands the last blow:
 	 *  the rule of 3 Dec 2026). None before the first blow, and again once the fight is over. */
 	UBSCombatComponent* GetTagger() const { return Tagger.Get(); }
+	FString BossRanking() const;
+	int32 OptionalDropMisses = 0;
+	bool HasBossShare(UBSCombatComponent* Hero, int32 Percent) const;
 
 	static FString ResultText(EBSSkillResult Result);
 
@@ -474,8 +487,9 @@ public:
 	/** Stand up again here (or where it lies if the place is the zero vector) with a share of its health. */
 	void Revive(const FVector& Where, float HealthShare);
 
-	/** From: what it was gained from, for the chat's line ("Furrow Boar" for a kill); empty for a quest or a test. */
-	void GiveExperience(int32 Amount, const FString& From = FString());
+	/** Returns the amount actually granted after world rules and the cap. From names the source for chat. */
+	enum class EExperienceSource : uint8 { Other, Combat, Quest };
+	int32 GiveExperience(int32 Amount, const FString& From = FString(), EExperienceSource SourceKind = EExperienceSource::Other);
 
 	/** What the experience being announced now was gained from (read while OnExperienceGained fires; empty otherwise). */
 	const FString& GetExperienceFrom() const { return ExperienceFrom; }
@@ -528,10 +542,10 @@ public:
 	static FName BranchForName(const FString& Name);
 
 	/** His race's id as his body's identity gives it, or as a test set it. */
-	FName GetRaceId() const { return RaceId; }
+	FName GetRaceId() const;
 
 	/** His race's part (its ability and trait); null when the race has none in the data. */
-	const FBSRaceSpec* GetRace() const { return bHasRace ? &RaceSpec : nullptr; }
+	const FBSRaceSpec* GetRace() const;
 
 	/**
 	 * A test's stand-in: he is of this race for combat whatever his body is (the War Pigs, whose body is not in the game
@@ -555,7 +569,7 @@ public:
 	/** Slows it to Share of its speed for Seconds, as a skill's slow does (a circle on the ground that slows). */
 	void ApplySlowFor(float Share, float Seconds, FName SkillId = NAME_None);
 
-	/** The share by which a hold, a stun or a slow on him is shortened by his race (0 for most). */
+	/** How much race or elite rules shorten a hold, stun or slow. Negative extends it. */
 	float GetHoldsShorterShare() const;
 
 	/** The chance of a critical hit of one of his blows with this skill: the game's, the skill's own and his race's. */
@@ -674,6 +688,7 @@ public:
 	void EndCombat();
 
 	float GetSecondsDead() const { return SecondsDead; }
+	float GetReviveDelay() const;
 	const FBSCreatureSpec* GetCreatureSpec() const { return bCreature ? &Creature : nullptr; }
 	/** A creature other creatures go for (the Lost Lamb among Driftstones). */
 	bool IsPrey() const { return bCreature && Creature.bPrey; }
@@ -739,6 +754,8 @@ private:
 	/** Room: cm more on a skill's reach and less under its shortest (the server's check of a player's request). */
 	EBSSkillResult CheckSkill(const FBSSkillSpec& Skill, UBSCombatComponent*& OutTarget, bool bSwing, float Room = 0.f) const;
 	void StartSkill(const FBSSkillSpec& Skill, UBSCombatComponent* SkillTarget, bool bSwing);
+	float CooldownScale() const;
+	void StartSkillCooldown(const FBSSkillSpec& Skill);
 	void ReleaseSkill(const FBSSkillSpec& Skill, UBSCombatComponent* SkillTarget, float Delay);
 	/** Seconds into a skill's clip at which it hits: the clip's own (hero_clips.json) for a hero, the settings' swing otherwise. */
 	float HitSecondsOf(const FBSSkillSpec& Skill) const;
@@ -811,6 +828,11 @@ private:
 	TWeakObjectPtr<UBSCombatComponent> OnlyFor;
 	bool bOnlyForOne = false;
 	TWeakObjectPtr<UBSCombatComponent> Tagger;
+	// The current encounter only. A wipe starts a fresh clock and contribution list.
+	float BossSeconds = 0.f;
+	TMap<TWeakObjectPtr<UBSCombatComponent>, float> BossCredit;
+	TWeakObjectPtr<UBSCombatComponent> LastBoss;
+	void CreditBossFight(UBSCombatComponent* Hero, float Points);
 
 	/** Online, on a client: the number of its last request for a skill, and what the server says of them (NoteSkillAsks). */
 	int32 SkillAskSerial = 0;
@@ -855,6 +877,10 @@ private:
 	FStatusSource StunSource, RootSource, SlowSource, GuardSource, WardSource, DamageSource;
 	float StunLeft = 0.f;
 	float RootLeft = 0.f;
+	/** An administrator's hold (wave 1b): frozen refuses movement, muted refuses chat. Never saved, never replicated. */
+	bool bStaffGuard = false;
+	bool bAdminFrozen = false;
+	bool bAdminMuted = false;
 	float SlowLeft = 0.f;
 	float SlowShare = 1.f;
 	float GuardLeft = 0.f;

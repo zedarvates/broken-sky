@@ -1,6 +1,7 @@
-# Online persistent multiplayer guild test (Mission M7): Client A (Saelis) founds Dawn Watch, invites Vaenor, promotes him, leaves so Vaenor becomes leader.
+# Online multiplayer guild test (Mission M7): Client A (Saelis) founds Dawn Watch, invites Vaenor, promotes him, leaves so Vaenor becomes leader.
 # Run: pwsh -File game/Tools/Online/run_online.ps1 -Test online_guild -Headless -NoCrowd
 2.00 EnableCheats
+18.00 BSNetStartTogether 2
 20.00 BSNetPlace -136340 53543 ground 42
 24.00 BSGuild found Dawn Watch
 27.00 BSGuildExpect in_guild 1
@@ -13,4 +14,10 @@
 36.00 BSGuild promote Vaenor
 39.00 BSGuild leave
 42.00 BSGuildExpect in_guild 0
-48.00 quit
+# Let a fresh invitation expire on the other client without answering it.
+48.00 BSNetStartTogether 2
+49.00 BSGuild found Dusk Watch
+52.00 BSGuild invite Vaenor
+85.00 BSGuildExpect members 1
+87.00 BSGuild leave
+90.00 quit

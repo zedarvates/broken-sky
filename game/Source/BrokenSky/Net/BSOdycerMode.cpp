@@ -1,6 +1,24 @@
 #include "BSOdycerMode.h"
+#include "BSWindowDrag.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "UI/BSProfessions.h"
+#include "BSOdycerMarket.h"
+#include "BSText.h"
 #include "BSOdycerHUD.h"
 #include "BSNetCall.h"
+#include "SBSHud.h"
+#include "BSUIPaint.h"
+#include "BSUIBag.h"
+#include "BSUISettings.h"
+#include "Misc/FileHelper.h"
+#include "Serialization/JsonSerializer.h"
+#include "BSText.h"
+#include "Engine/GameViewportClient.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SBox.h"
+#include "Framework/Application/SlateApplication.h"
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 #include "DevTools/BSDevSettings.h"
 #include "Engine/GameViewportClient.h"
@@ -59,6 +77,19 @@ void ABSOdycerMode::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerProbe="), TestDirection);
 	bWelcome = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWelcome"));
 	bResumeProbe = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerResumeProbe"));
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerHonorProbe="), HonorRole) &&
+		(HonorRole < 0 || HonorRole > 3 || !bWelcome || TestDirection || bResumeProbe ||
+		 !FParse::Param(FCommandLine::Get(), TEXT("unattended")) || !FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION")).Len())) return Fail();
+#endif
+	bVendorWindow = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop")) &&
+		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerLegacyShop"));
+	bBagInputProbe = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagInputProbe"));
+	if (bBagInputProbe && (bResumeProbe || TestDirection || !bWelcome ||
+		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop")) ||
+		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) ||
+		!FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")) ||
+		!FParse::Param(FCommandLine::Get(), TEXT("unattended")))) return Fail();
 	if (bResumeProbe && (TestDirection || !bWelcome ||
 		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) ||
 		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop")))) return Fail();
@@ -66,12 +97,49 @@ void ABSOdycerMode::BeginPlay()
 	Session = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_TEST_SESSION"));
 	FPlatformMisc::SetEnvironmentVar(TEXT("BS_UO_TEST_SESSION"), TEXT(""));
 	bHewProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewProbe"));
+	if (FParse::Param(FCommandLine::Get(), TEXT("unattended")) && FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")) &&
+		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) && !TestDirection && !bResumeProbe)
+	{
+		ProbeMarketItem = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_DISPOSABLE_LOAF"));
+		if (ProbeMarketItem.IsNumeric() && !ProbeMarketItem.IsEmpty())
+			FParse::Value(FCommandLine::Get(), TEXT("-BSMarketProof="), MarketRole);
+	}
 	FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerPartyProbe="), PartyProbeRole);
 	bPartyProbe = PartyProbeRole == 1 || PartyProbeRole == 2;
 	if (!Zone.Start(GetWorld(), TestDirection, bWelcome) || (bResumeProbe && !Zone.bLoaded)) return Fail();
 	if (Session.Len() != 43 || Hero.IsEmpty() || !Hero.IsNumeric() || TestDirection < -1 || TestDirection > 1) return Fail();
 	SentAt = FPlatformTime::Seconds();
-	Enter();
+	bSheetEnabled = !TestDirection && !bResumeProbe && Zone.bLoaded;
+	if (!bSheetEnabled) return Enter();
+
+	// Read identity from the owned roster before entering. Never use a local save.
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/heroes"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (!Weak.IsValid() || Weak->bDone) return;
+			const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+			if (!Reply.bOk || !Reply.Body.IsValid() || !Reply.Body->TryGetArrayField(TEXT("heroes"), Rows)) return Weak->Fail();
+			for (const auto& Value : *Rows)
+			{
+				const TSharedPtr<FJsonObject>* Row = nullptr;
+				FString Id;
+				if (!Value->TryGetObject(Row) || !Row->IsValid() || !(*Row)->TryGetStringField(TEXT("id"), Id)) return Weak->Fail();
+				if (Id != Weak->Hero) continue;
+				if (!Weak->SheetName.IsEmpty() || !(*Row)->TryGetStringField(TEXT("name"), Weak->SheetName) ||
+					Weak->SheetName.IsEmpty() || !(*Row)->TryGetStringField(TEXT("class"), Weak->SheetClass)) return Weak->Fail();
+			}
+			if (Weak->SheetName.IsEmpty()) return Weak->Fail();
+			// Reverse broken_sky_kits.zig nativeClass for the authored class labels and slots.
+			static const TMap<FString, FString> ClassIds = {
+				{TEXT("warrior"), TEXT("cl_knight")}, {TEXT("ranger"), TEXT("cl_archer")},
+				{TEXT("mage"), TEXT("cl_mage")}, {TEXT("healer"), TEXT("cl_mender")},
+				{TEXT("adventurer"), TEXT("cl_skirmisher")}
+			};
+			if (const FString* Authored = ClassIds.Find(Weak->SheetClass)) Weak->SheetClass = *Authored;
+			Weak->Enter();
+		}, 20.f);
 #else
 	bDone = true;
 #endif
@@ -101,6 +169,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		!Reply.Body->TryGetArrayField(TEXT("peers"), List)) return Fail();
 
 	TMap<FString, FVector> Snapshot;
+	TMap<FString, FString> TitlesInView;
 	for (const auto& Value : *List)
 	{
 		const TSharedPtr<FJsonObject>* Row = nullptr;
@@ -109,6 +178,9 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		if (!Value->TryGetObject(Row) || !Row->IsValid() || !(*Row)->TryGetStringField(TEXT("actor"), Peer) ||
 			Peer.IsEmpty() || Peer == Id || Snapshot.Contains(Peer) || !SkyPosition(**Row, Point)) return Fail();
 		Snapshot.Add(Peer, Point);
+		FString PeerTitle;
+		if ((*Row)->TryGetStringField(TEXT("title"), PeerTitle) && !PeerTitle.IsEmpty() && PeerTitle.Len() <= 96)
+			TitlesInView.Add(Peer, MoveTemp(PeerTitle));
 	}
 	if (Zone.bLoaded)
 	{
@@ -145,16 +217,22 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Dawnglade grid"));
 		}
 		ActorId = Id;
+		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))) RequestTitles(TEXT("list"));
 		PrimarySkill = Reply.Text(TEXT("primary"));
 		if (!PrimarySkill.IsEmpty() && PrimarySkill != TEXT("sk_hew") && !HasWeaponView()) return Fail();
 		if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient primary %s"), *PrimarySkill);
 		if (HasWeaponView()) bBagRefresh = true;
 		bShopProbe = TestDirection == 1 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShopProbe"));
 		if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) &&
-			((!TestDirection && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerShop"))) || bShopProbe)) ShopAction = TEXT("browse");
+			((!TestDirection && !bResumeProbe) || bShopProbe ||
+			 (bResumeProbe && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerMarketReview"))))) ShopAction = TEXT("browse");
 		Initial = Position;
 		if (bResumeProbe || (TestDirection && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerBagProbe"))))
 			bBagOpen = bBagRefresh = true;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		// Cold asset loading can outlast the entire market probe.
+		if (MarketRole) Started = FPlatformTime::Seconds();
+#endif
 		UE_LOG(LogTemp, Display, TEXT("SkyClient admitted"));
 	}
 	if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
@@ -232,7 +310,18 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	// Rebase every prediction, including a rejected or obstructed move.
 	Display = Confirmed = Position;
 	Peers = MoveTemp(Snapshot);
+	PeerTitles = MoveTemp(TitlesInView);
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	// Odycer renders the selected actor without possessing a pawn. Only
+	// advertise proximity from a confirmed world snapshot. Zig checks again.
+	if (Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
+	{
+		static const FName Gate(TEXT("CaldeiraDawnglade"));
+		if (FVector::DistSquared2D(Confirmed, FVector(-300, 0, 0)) <= FMath::Square(450.0))
+			Tags.AddUnique(Gate);
+		else
+			Tags.Remove(Gate);
+	}
 	SnapshotAt = FPlatformTime::Seconds();
 	RoundTripMs = (SnapshotAt - SentAt) * 1000.;
 	ConfirmedSequence = Sequence;
@@ -278,14 +367,114 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 	}
 }
 
+void ABSOdycerMode::ToggleFeats()
+{
+	if (!bSheetEnabled) return;
+	if (bSheetOpen && bFeatsOpen) { ToggleSheet(); return; }
+	if (!bSheetOpen) ToggleSheet();
+	bFeatsOpen = true;
+	RequestFeats();
+}
+
+void ABSOdycerMode::RequestFeats()
+{
+	if (bDone || bFeatsPending) return;
+	bFeatsPending = true;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/achievements"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (!Weak.IsValid() || Weak->bDone) return;
+			Weak->bFeatsPending = false;
+			Weak->Feats.Reset();
+			const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+			if (!Reply.bOk || !Reply.Body.IsValid() || !Reply.Body->TryGetArrayField(TEXT("achievements"), Rows) || Rows->Num() != 5) return;
+			TArray<FFeat> Items;
+			for (const auto& Entry : *Rows)
+			{
+				const TSharedPtr<FJsonObject>* Row = nullptr;
+				int32 Category = 0;
+				FFeat Item;
+				if (!Entry.IsValid() || !Entry->TryGetObject(Row) || !Row->IsValid() ||
+					!(*Row)->TryGetNumberField(TEXT("category"), Category) || Category != Items.Num()+1 ||
+					!(*Row)->TryGetNumberField(TEXT("progress"), Item.Progress) || Item.Progress < 0 ||
+					!(*Row)->TryGetNumberField(TEXT("goal"), Item.Goal) || Item.Goal < 1 || Item.Progress > Item.Goal ||
+					!(*Row)->TryGetNumberField(TEXT("title"), Item.Title) || Item.Title < 1 ||
+					!(*Row)->TryGetStringField(TEXT("reward"), Item.Reward) || Item.Reward.IsEmpty() ||
+					!(*Row)->TryGetBoolField(TEXT("earned"), Item.Earned) || (Item.Earned && Item.Progress != Item.Goal)) return;
+				Items.Add(MoveTemp(Item));
+			}
+			Weak->Feats = MoveTemp(Items);
+		}, 15.f);
+}
+
+void ABSOdycerMode::ToggleSheet()
+{
+	bFeatsOpen = false;
+	if (!bSheetEnabled) return;
+	if (!bBagOpen) ToggleBag();
+	bShopOpen = false;
+	bSheetOpen = !bSheetOpen;
+}
+
+void ABSOdycerMode::ToggleBag()
+{
+	bFeatsOpen = false;
+	bSheetOpen = false;
+	bShopOpen = false;
+	bBagOpen = !bBagOpen;
+	bBagRefresh = bBagOpen;
+	ClearBag();
+	BagPage = BagCursor = 0;
+}
+
+bool ABSOdycerMode::BagCanAct() const
+{
+	return !bDone && !bResumeProbe && !TestDirection && bBagOpen && !bBagRefresh && !BagSilver.IsEmpty() &&
+		ShopAction.IsEmpty() && !bGearPending && GearIntent.IsEmpty() && FoodIntent.IsEmpty() && !IsFallen();
+}
+
+bool ABSOdycerMode::ActOnItem(int32 Index, bool bSell)
+{
+	if (!BagCanAct() || !BagIds.IsValidIndex(Index)) return false;
+	if (bSell)
+	{
+		if (!bShopOpen || BagWorn[Index] || Vendor.Actor.IsEmpty() ||
+			!BSOdycerMarket::InReach(FVector::Dist2D(Confirmed, Vendor.Feet))) return false;
+		ShopAction = TEXT("sell");
+		ShopSelector = BagIds[Index];
+	}
+	else if (BagConsumable[Index]) FoodIntent = BagIds[Index];
+	else
+	{
+		GearIntent = BagIds[Index];
+		bRemoveGear = BagWorn[Index];
+	}
+	return true;
+}
+
+bool ABSOdycerMode::BuyOffer(int32 Index)
+{
+	if (!BagCanAct() || !bShopOpen || !OfferIds.IsValidIndex(Index) || Vendor.Actor.IsEmpty() ||
+		!BSOdycerMarket::InReach(FVector::Dist2D(Confirmed, Vendor.Feet))) return false;
+	ShopAction = TEXT("buy");
+	ShopSelector = OfferIds[Index];
+	return true;
+}
+
 void ABSOdycerMode::ClearBag()
 {
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	HideBagPanel();
+#endif
 	BagRows.Reset();
 	BagIds.Reset();
 	BagWorn.Reset();
 	BagConsumable.Reset();
 	if (FoodOperation.IsEmpty()) FoodIntent.Reset();
 	BagSilver.Reset();
+	BagGems.Reset();
 	GearIntent.Reset();
 	GearResult.Reset();
 }
@@ -304,7 +493,7 @@ void ABSOdycerMode::RequestShop()
 		Request->SetStringField(TEXT("operation"), ShopOperation);
 		Request->SetStringField(ShopAction == TEXT("buy") ? TEXT("offer") : TEXT("item"), ShopSelector);
 		GearResult.Reset();
-		ShopResult = TEXT("Waiting for server...");
+		ShopResult = BSLOCX("Waiting for server...", "west");
 	}
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/shop"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
@@ -320,17 +509,18 @@ void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
 		Reply.Text(TEXT("action")) != ShopAction) return Fail();
 	bPending = false;
 	const FString Result = Reply.Text(TEXT("result"));
-	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient shop %d %s %s"), ShopSequence, *ShopAction, *Result);
+	if (TestDirection || bBagInputProbe) UE_LOG(LogTemp, Display, TEXT("SkyClient shop %d %s %s"), ShopSequence, *ShopAction, *Result);
 	if (ShopAction == TEXT("browse"))
 	{
 		ShopAction.Reset();
-		if (Result == TEXT("unavailable") && !bShopProbe) return;
+		if (Result == TEXT("unavailable") && !bShopProbe && !bResumeProbe) return;
 		const TArray<TSharedPtr<FJsonValue>>* Offers = nullptr;
 		Vendor.Actor = Reply.Text(TEXT("vendor"));
 		Vendor.Name = Reply.Text(TEXT("name"));
 		if (Result != TEXT("ok") || Vendor.Actor.IsEmpty() || Vendor.Name.IsEmpty() ||
 			!SkyPosition(*Reply.Body, Vendor.Feet) ||
 			!Reply.Body->TryGetArrayField(TEXT("offers"), Offers) || Offers->Num() != 3) return Fail();
+		Vendor.Name += TEXT("  [H] HDV");
 		for (const auto& Offer : *Offers)
 		{
 			const TSharedPtr<FJsonObject>* Row = nullptr;
@@ -339,9 +529,18 @@ void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
 			if (!Offer->TryGetObject(Row) || !Row->IsValid() ||
 				!(*Row)->TryGetStringField(TEXT("offer"), Id) || Id.IsEmpty() || OfferIds.Contains(Id) ||
 				!(*Row)->TryGetStringField(TEXT("name"), Name) || Name.IsEmpty() ||
-				!(*Row)->TryGetNumberField(TEXT("price"), Price) || !Price) return Fail();
+				!(*Row)->TryGetNumberField(TEXT("price"), Price) || !Price || Price > MAX_uint16) return Fail();
+			OfferNames.Add(Name);
+			OfferPrices.Add(static_cast<int32>(Price));
 			OfferIds.Add(Id);
-			ShopRows.Add(FString::Printf(TEXT("[%d]  %s     %u silver"), OfferIds.Num() + 1, *Name, Price));
+			ShopRows.Add(FString::Printf(TEXT("[%d]  %s     %u %s"), OfferIds.Num() + 1,
+				*FBSText::Tr(Name), Price, *FBSText::Tr(BSLOC("silver"))));
+		}
+		if (bResumeProbe)
+		{
+			if (!BSOdycerMarket::InReach(FVector::Dist2D(Confirmed, Vendor.Feet))) return Fail();
+			bShopOpen = true;
+			UE_LOG(LogTemp, Display, TEXT("SkyClient market review offers=%d"), OfferIds.Num());
 		}
 		return;
 	}
@@ -349,20 +548,20 @@ void ABSOdycerMode::ReceiveShop(const FBSNetAnswer& Reply)
 	if (Reply.Text(TEXT("vendor")) != Vendor.Actor || Reply.Text(TEXT("operation")) != ShopOperation ||
 		Reply.Text(bBuy ? TEXT("offer") : TEXT("item")) != ShopSelector) return Fail();
 	ShopAction.Reset();
-	if (Result == TEXT("ok")) ShopResult = bBuy ? TEXT("Purchased one") : TEXT("Sold one");
-	else if (Result == TEXT("poor")) ShopResult = TEXT("Not enough silver");
-	else if (Result == TEXT("full")) ShopResult = TEXT("Bag full");
-	else if (Result == TEXT("distant")) ShopResult = TEXT("Move closer and clear the counter");
-	else if (Result == TEXT("unavailable")) ShopResult = TEXT("Item unavailable");
-	else if (Result == TEXT("replayed")) ShopResult = TEXT("Already traded");
-	else if (Result == TEXT("stale") || Result == TEXT("conflict")) ShopResult = TEXT("Request rejected");
+	if (Result == TEXT("ok")) ShopResult = bBuy ? BSLOCX("Purchased one", "west") : BSLOCX("Sold one", "west");
+	else if (Result == TEXT("poor")) ShopResult = FBSText::Tr(BSLOC("You do not have enough silver."));
+	else if (Result == TEXT("full")) ShopResult = FBSText::Tr(BSLOC("No room in your bag"));
+	else if (Result == TEXT("distant")) ShopResult = BSLOCX("Move closer and clear the counter", "west");
+	else if (Result == TEXT("unavailable")) ShopResult = BSLOCX("Item unavailable", "west");
+	else if (Result == TEXT("replayed")) ShopResult = BSLOCX("Already traded", "west");
+	else if (Result == TEXT("stale") || Result == TEXT("conflict")) ShopResult = BSLOCX("Request rejected", "west");
 	else return Fail();
 	ReceiveBag(Reply);
 	if (bDone || !bShopProbe) return;
 	if (Result != TEXT("ok")) return Fail();
 	if (ShopSequence == 2)
 	{
-		BagCursor = BagRows.IndexOfByPredicate([](const FString& Row) { return Row.EndsWith(TEXT("Glade Cider")); });
+		BagCursor = BagRows.IndexOfByPredicate([](const FString& Row) { return Row.EndsWith(FBSText::Tr(TEXT("Glade Cider"))); });
 		if (BagCursor == INDEX_NONE) return Fail();
 		ShopAction = TEXT("sell");
 		ShopSelector = BagIds[BagCursor];
@@ -445,6 +644,54 @@ void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
 	PartyResult.Reset();
 }
 
+void ABSOdycerMode::RequestTitles(const FString& Action, int32 Id)
+{
+	if (bDone || bTitlesPending || TitleSequence == MAX_int32) return;
+	bTitlesPending = true;
+	bTitleDenied = false;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"), Session);
+	Request->SetStringField(TEXT("action"), Action);
+	Request->SetNumberField(TEXT("sequence"), ++TitleSequence);
+	Request->SetNumberField(TEXT("title"), Id);
+	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/titles"), Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+		{
+			if (!Weak.IsValid() || Weak->bDone) return;
+			Weak->bTitlesPending = false;
+			Weak->bTitlesReady = false;
+			Weak->TitleIds.Reset();
+			Weak->TitleNames.Reset();
+			Weak->ActiveTitle = 0;
+			const FString Result = Reply.Text(TEXT("result"));
+			const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
+			int32 Active = 0;
+			if (!Reply.bOk || !Reply.Body.IsValid() || (Result != TEXT("ok") && Result != TEXT("denied")) ||
+				!Reply.Body->TryGetNumberField(TEXT("active"), Active) ||
+				!Reply.Body->TryGetArrayField(TEXT("titles"), Rows) || Rows->Num() > 32) return;
+			TArray<int32> Ids;
+			TArray<FString> Names;
+			for (const auto& Entry : *Rows)
+			{
+				const TSharedPtr<FJsonObject>* Row = nullptr;
+				FString Label;
+				int32 Key = 0;
+				if (!Entry.IsValid() || !Entry->TryGetObject(Row) || !Row->IsValid() ||
+					!(*Row)->TryGetNumberField(TEXT("id"), Key) || Key <= 0 || Ids.Contains(Key) ||
+					!(*Row)->TryGetStringField(TEXT("name"), Label) || Label.IsEmpty()) return;
+				Ids.Add(Key);
+				Names.Add(Label);
+			}
+			if (Active && !Ids.Contains(Active)) return;
+			Weak->TitleIds = MoveTemp(Ids);
+			Weak->TitleNames = MoveTemp(Names);
+			Weak->ActiveTitle = Active;
+			Weak->bTitleDenied = Result == TEXT("denied");
+			Weak->bTitlesReady = true;
+			if (Weak->bBagInputProbe) UE_LOG(LogTemp, Display, TEXT("SkyClient titles count=%d active=%d"), Weak->TitleIds.Num(), Active);
+		}, 15.f);
+}
+
 void ABSOdycerMode::RequestFaction()
 {
 	bFactionPoll = true;
@@ -461,27 +708,31 @@ void ABSOdycerMode::ReceiveFaction(const FBSNetAnswer& Reply)
 {
 	bFactionPoll = false;
 	if (bDone) return;
-	if (!Reply.bCame)
-	{
-		FactionResult = TEXT("No answer from the server");
-		return;
-	}
-	if (!Reply.bOk)
-	{
-		FactionResult = Reply.Why;
-		return;
-	}
-	if (!Reply.Body.IsValid()) return;
-	const FString Id = Reply.Text(TEXT("faction"));
-	if (Id.IsEmpty())
+	FactionId.Reset();
+	FactionName.Reset();
+	FactionStanding = 0;
+	double Standing = 0.;
+	if (!Reply.bCame) FactionResult = TEXT("No answer from the server");
+	else if (!Reply.bOk) FactionResult = Reply.Why.IsEmpty() ? TEXT("Faction request failed") : Reply.Why;
+	else if (!Reply.Body || Reply.Text(TEXT("faction")).TrimStartAndEnd().IsEmpty() ||
+		Reply.Text(TEXT("name")).TrimStartAndEnd().IsEmpty() || !Reply.Body->TryGetNumberField(TEXT("standing"), Standing) ||
+		!FMath::IsFinite(Standing) || Standing < MIN_int32 || Standing > MAX_int32 || Standing != double(int32(Standing)))
 	{
 		FactionResult = TEXT("No faction data");
+	}
+	else
+	{
+		FactionId = Reply.Text(TEXT("faction"));
+		FactionName = Reply.Text(TEXT("name"));
+		FactionStanding = int32(Standing);
+		FactionResult.Reset();
 		return;
 	}
-	FactionId = Id;
-	FactionName = Reply.Text(TEXT("name"));
-	FactionStanding = int32(Reply.Int(TEXT("standing"), 0));
-	FactionResult.Reset();
+	if (bPartyProbe)
+	{
+		UE_LOG(LogTemp, Error, TEXT("SkyClient party probe faction failed: %s"), *FactionResult);
+		Fail();
+	}
 }
 
 void ABSOdycerMode::RequestFood()
@@ -489,7 +740,7 @@ void ABSOdycerMode::RequestFood()
 	bGearPending = bPending = true;
 	ShopResult.Reset();
 	BagFeedbackUntil = 0.;
-	GearResult = TEXT("Waiting for server...");
+	GearResult = BSLOCX("Waiting for server...", "west");
 	FoodOperation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
@@ -513,14 +764,19 @@ void ABSOdycerMode::ReceiveFood(const FBSNetAnswer& Reply)
 	bGearPending = false;
 	BagFeedbackUntil = FPlatformTime::Seconds() + 3.;
 	const FString Result = Reply.Text(TEXT("result"));
-	if (Result == TEXT("ok")) GearResult = TEXT("Meal started");
-	else if (Result == TEXT("full")) GearResult = TEXT("Health is full");
-	else if (Result == TEXT("fighting")) GearResult = TEXT("Wait until out of combat");
-	else if (Result == TEXT("eating")) GearResult = TEXT("Already eating");
-	else if (Result == TEXT("replayed")) GearResult = TEXT("Already consumed");
-	else if (Result == TEXT("unavailable")) GearResult = TEXT("Cannot use this item");
-	else if (Result == TEXT("stale") || Result == TEXT("conflict")) GearResult = TEXT("Request rejected");
+	if (Result == TEXT("ok")) GearResult = BSLOCX("Meal started", "west");
+	else if (Result == TEXT("full")) GearResult = BSLOCX("Health is full", "west");
+	else if (Result == TEXT("fighting")) GearResult = BSLOCX("Wait until out of combat", "west");
+	else if (Result == TEXT("eating")) GearResult = BSLOCX("Already eating", "west");
+	else if (Result == TEXT("replayed")) GearResult = BSLOCX("Already consumed", "west");
+	else if (Result == TEXT("unavailable")) GearResult = BSLOCX("Cannot use this item", "west");
+	else if (Result == TEXT("stale") || Result == TEXT("conflict")) GearResult = BSLOCX("Request rejected", "west");
 	else return Fail();
+	if (bBagInputProbe)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient full health response %s"), *Result);
+		if (Result != TEXT("full")) return Fail();
+	}
 	if (TestDirection)
 	{
 		UE_LOG(LogTemp, Display, TEXT("SkyClient food %d %s"), FoodSequence, *Result);
@@ -535,7 +791,7 @@ void ABSOdycerMode::RequestGear()
 	bGearPending = bPending = true;
 	ShopResult.Reset();
 	BagFeedbackUntil = 0.;
-	GearResult = TEXT("Waiting for server...");
+	GearResult = BSLOCX("Waiting for server...", "west");
 	auto Request = MakeShared<FJsonObject>();
 	Request->SetStringField(TEXT("session"), Session);
 	Request->SetStringField(TEXT("item"), GearIntent);
@@ -556,11 +812,16 @@ void ABSOdycerMode::ReceiveGear(const FBSNetAnswer& Reply)
 	bGearPending = false;
 	BagFeedbackUntil = FPlatformTime::Seconds() + 3.;
 	const FString Result = Reply.Text(TEXT("result"));
-	if (Result == TEXT("ok")) GearResult = bRemoveGear ? TEXT("Unequipped") : TEXT("Equipped");
-	else if (Result == TEXT("changed")) GearResult = TEXT("Slot changed");
-	else if (Result == TEXT("unavailable")) GearResult = TEXT("Cannot equip this item");
-	else if (Result == TEXT("stale")) GearResult = TEXT("Request expired");
+	if (Result == TEXT("ok")) GearResult = bRemoveGear ? BSLOCX("Unequipped", "west") : BSLOCX("Equipped", "west");
+	else if (Result == TEXT("changed")) GearResult = BSLOCX("Slot changed", "west");
+	else if (Result == TEXT("unavailable")) GearResult = BSLOCX("Cannot equip this item", "west");
+	else if (Result == TEXT("stale")) GearResult = BSLOCX("Request expired", "west");
 	else return Fail();
+	if (bBagInputProbe)
+	{
+		UE_LOG(LogTemp, Display, TEXT("SkyClient gear response %d %s"), GearSequence, *Result);
+		if (Result != TEXT("ok")) return Fail();
+	}
 	if (TestDirection)
 	{
 		UE_LOG(LogTemp, Display, TEXT("SkyClient equipment %d %s"), GearSequence, *Result);
@@ -578,7 +839,11 @@ void ABSOdycerMode::RequestBag()
 	FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/inventory"), Request,
 		[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
 		{
-			if (Weak.IsValid()) Weak->ReceiveBag(Reply);
+			if (!Weak.IsValid() || Weak->bDone) return;
+			// A missing shop push is different from a confirmed zero. Keep uint64 values as text.
+			const FString Gems = Reply.Text(TEXT("gems"));
+			Weak->BagGems = Gems.Len() <= 20 && Gems.IsNumeric() ? Gems : FString();
+			Weak->ReceiveBag(Reply);
 		}, 15.f);
 }
 
@@ -593,7 +858,7 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	if (Silver.IsEmpty() || !Silver.IsNumeric() || !Reply.Body->TryGetArrayField(TEXT("items"), Items)) return Fail();
 	TArray<FString> Rows, Ids;
 	TArray<bool> Worn, Consumable;
-	bool bMainHand = false;
+	bool bMainHand = false, bBronzeBlade = false;
 	const FString PreviousId = BagIds.IsValidIndex(BagCursor) ? BagIds[BagCursor] : FString();
 	for (const auto& Item : *Items)
 	{
@@ -612,14 +877,20 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 		Ids.Add(Id);
 		Worn.Add(bEquipped);
 		uint32 Slot = 0;
-		if (bEquipped && (*Row)->TryGetNumberField(TEXT("slot"), Slot) && Slot == 13) bMainHand = true;
+		if (bEquipped && (*Row)->TryGetNumberField(TEXT("slot"), Slot) && Slot == 13)
+        {
+            bMainHand = true;
+            // Inventory v5 supplies the catalogue display name. Only choose a local mesh here.
+            bBronzeBlade = Kind == 0 && Name == TEXT("Lame de bronze");
+        }
 		Consumable.Add(Kind == 2 && PlayerMaxHP > 0);
-		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *Name));
+		Rows.Add(FString::Printf(TEXT("%s%u   %s"), bEquipped ? TEXT("* ") : TEXT(""), Quantity, *FBSText::Tr(Name)));
 	}
 	// Each current ranged kit permits a single main hand. Use the admission
 	// hint for the mesh and the inventory response for its equipped state.
 	FName WeaponClass = NAME_None;
-	if (bMainHand && HasWeaponView())
+	if (bBronzeBlade) WeaponClass = TEXT("cl_knight");
+	else if (bMainHand && HasWeaponView())
 		WeaponClass = IsRuneBolt() ? TEXT("cl_mage") : IsTwinCut() ? TEXT("cl_skirmisher") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("cl_mender") : TEXT("cl_archer");
 	Zone.SetPrimaryWeapon(WeaponClass);
 	if (!bBagOpen) return;
@@ -628,6 +899,10 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 	BagIds = MoveTemp(Ids);
 	BagWorn = MoveTemp(Worn);
 	BagConsumable = MoveTemp(Consumable);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (!TestDirection && Zone.bLoaded && (!bResumeProbe || FParse::Param(FCommandLine::Get(), TEXT("BSOdycerOriginalBag"))))
+		ShowBagPanel(*Items);
+#endif
 	const int32 PreviousIndex = BagIds.IndexOfByKey(PreviousId);
 	BagCursor = PreviousIndex == INDEX_NONE ? FMath::Clamp(BagCursor, 0, FMath::Max(0, BagRows.Num() - 1)) : PreviousIndex;
 	BagPage = BagCursor / BagPageSize;
@@ -642,7 +917,7 @@ void ABSOdycerMode::ReceiveBag(const FBSNetAnswer& Reply)
 			{
 				const FString Target = GearSequence == 0 ? TEXT("Millwheel Loaf") :
 					GearSequence >= 4 ? (IsRuneBolt() ? TEXT("Shardtip Staff") : IsTwinCut() ? TEXT("Needle Daggers") : PrimarySkill == TEXT("sk_dawn_spark") ? TEXT("Curlwood Crook") : TEXT("Ashwood Bow")) : TEXT("Reeve's Badge");
-				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(Target); });
+				BagCursor = BagRows.IndexOfByPredicate([&](const FString& Row) { return Row.EndsWith(FBSText::Tr(Target)); });
 				if (BagCursor == INDEX_NONE) return Fail();
 				GearIntent = BagIds[BagCursor];
 				bRemoveGear = BagWorn[BagCursor];
@@ -902,8 +1177,8 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	Journal = FString::Printf(TEXT("The Reeve's Welcome | %s | %s | XP %s | Silver %s | Badges %lld | Loaves %lld"),
 		*QuestPhase, *Result, *Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")),
 		Reply.Int(TEXT("badges")), Reply.Int(TEXT("loaves")));
-	RewardSummary = FString::Printf(TEXT("%s XP    /    %s silver"),
-		*Reply.Text(TEXT("xp")), *Reply.Text(TEXT("silver")));
+	// The journal carries current XP and wallet totals. Neither is the quest reward.
+	RewardSummary = FBSText::Tr(BSLOC("Done"));
 	if (bBagOpen && Result == TEXT("ok"))
 	{
 		ClearBag();
@@ -934,11 +1209,60 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (Now - Started > 150.) return Fail();
 		if (ReadyAt > 0. && Now - ReadyAt >= 14.) return Finish();
 	}
+	if (bBagInputProbe && Now - Started > 145.) return Fail();
 	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
+	bool bRulesOpen = false;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
-	if (!TestDirection) UpdateInspector(*PC, Now);
+	if (MarketRole)
+	{
+		ProbeMarket(PC,Now);
+		if (bDone) return;
+	}
+	else if (!TestDirection && !bResumeProbe && !ActorHasTag(TEXT("CaldeiraView")))
+	{
+		if ((RulesPanel || bReadingRules) && (IsFallen() || PC->WasInputKeyJustPressed(EKeys::Escape)))
+			CloseRules();
+		else if (Zone.bLoaded && !IsFallen() && !MarketWidget && !BSProfessions::IsOpen(GetWorld())
+			&& PC->WasInputKeyJustPressed(EKeys::F1))
+			ToggleRules();
+		bRulesOpen = RulesPanel.IsValid() || bReadingRules;
+		if (!bRulesOpen) UpdateInspector(*PC, Now);
+	}
+	if (HonorRole >= 0 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFeatProbe")))
+		TickFeatProbe(Now);
+	else if (HonorRole >= 0)
+	{
+		if (Now - Started > 360.) return Fail();
+		if (Now >= HonorAt && bTitlesReady && !bTitlesPending)
+		{
+			const int32 Visible = PeerTitles.Num() + int32(ActiveTitle != 0);
+			const int32 Expected = (HonorStep == 2 || HonorStep == 3) ? 3 : 4;
+			if (HonorStep == 5)
+			{
+				UE_LOG(LogTemp, Display, TEXT("SkyClient honor complete role=%d"), HonorRole);
+				return Finish();
+			}
+			if (Peers.Num() == 3 && Visible == Expected)
+			{
+				UE_LOG(LogTemp, Display, TEXT("SkyClient honors role=%d step=%d remote=%d active=%d"), HonorRole, HonorStep, PeerTitles.Num(), ActiveTitle);
+				if (HonorStep == 1 || HonorStep == 3)
+				{
+					if (HonorRole == 0) RequestTitles(HonorStep == 1 ? TEXT("clear") : TEXT("equip"), HonorStep == 1 ? 0 : 710001);
+				}
+				else if (HonorRole < 2)
+				{
+					const FString File = FString::Printf(TEXT("Honor-%d.png"), HonorStep);
+					FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ScreenShotDir(), File), true, false);
+				}
+				HonorAt = Now + (HonorStep == 0 ? 5. : HonorStep == 2 ? 4. : 1.5);
+				++HonorStep;
+			}
+			else if (HonorRole != 0 && (HonorStep == 1 || HonorStep == 3))
+				++HonorStep;
+		}
+	}
 #endif
 	if (BagFeedbackUntil > 0. && Now >= BagFeedbackUntil)
 	{
@@ -946,7 +1270,42 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		BagFeedbackUntil = 0.;
 	}
 	if (BagProofUntil > 0. && Now >= BagProofUntil) return Finish();
-	const bool bManual = !TestDirection && !bResumeProbe;
+	if (Zone.bLoaded && ResourceSites.IsEmpty() && !ActorHasTag(TEXT("CaldeiraView")) &&
+        FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))) PlaceResources();
+    const bool bWorkshopOpen = BSProfessions::IsOpen(GetWorld());
+    if (bWorkshopWasOpen && !bWorkshopOpen && bBagOpen) bBagRefresh=true;
+    bWorkshopWasOpen=bWorkshopOpen;
+    const bool bPlaying = !TestDirection && !bResumeProbe && !ActorHasTag(TEXT("CaldeiraView"));
+	if (bPlaying && !bRulesOpen && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
+	{
+		if (!MarketWidget && !bDone && !IsFallen() && !ActorId.IsEmpty() && (PC->WasInputKeyJustPressed(EKeys::J) || PC->WasInputKeyJustPressed(EKeys::K)))
+		{
+			if (BSProfessions::IsOpen(GetWorld())) BSProfessions::Close(GetWorld());
+			else
+            {
+                bBagOpen = bSheetOpen = bShopOpen = false;
+                ClearBag();
+                BSProfessions::Open(GetWorld(),Session,PC->WasInputKeyJustPressed(EKeys::K)?INDEX_NONE:NearbyRecipe());
+            }
+		}
+		else if (BSProfessions::IsOpen(GetWorld()))
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::Escape) || IsFallen()) BSProfessions::Close(GetWorld());
+		}
+		else if (!MarketWidget && PC->WasInputKeyJustPressed(EKeys::M))
+			ToggleMarket(PC,false,true);
+		else if (PC->WasInputKeyJustPressed(EKeys::H) || (MarketWidget && PC->WasInputKeyJustPressed(EKeys::Escape)))
+			ToggleMarket(PC);
+		else if (MarketWidget)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::Up)) MarketCommand(TEXT("row"), MarketIndex - 1);
+			if (PC->WasInputKeyJustPressed(EKeys::Down)) MarketCommand(TEXT("row"), MarketIndex + 1);
+			if (PC->WasInputKeyJustPressed(EKeys::R)) MarketCommand(TEXT("refresh"));
+			if (PC->WasInputKeyJustPressed(EKeys::Tab)) MarketCommand(TEXT("tab"), (MarketTab + 1) % 3);
+			if (PC->WasInputKeyJustPressed(EKeys::Enter)) MarketCommand(TEXT("act"));
+		}
+	}
+	const bool bManual = bPlaying && !bRulesOpen && !MarketWidget && !BSProfessions::IsOpen(GetWorld());
 	if (bManual && Zone.bLoaded)
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::P))
@@ -986,7 +1345,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				RequestParty();
 			}
 		}
-		if (PC->WasInputKeyJustPressed(EKeys::F))
+		if (PC->WasInputKeyJustPressed(EKeys::G))
 		{
 			bFactionOpen = !bFactionOpen;
 			FactionResult.Reset();
@@ -997,54 +1356,56 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			NextFactionPoll = Now + 3.;
 			RequestFaction();
 		}
-		if (bShopOpen && (IsFallen() || FVector::Dist2D(Confirmed, Vendor.Feet) > 400.)) bShopOpen = false;
-		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() &&
-			FVector::Dist2D(Confirmed, Vendor.Feet) <= 400.)
+		const bool bInReach = BSOdycerMarket::InReach(FVector::Dist2D(Confirmed, Vendor.Feet));
+		if (bShopOpen && (IsFallen() || !bInReach)) bShopOpen = false;
+		if (PC->WasInputKeyJustPressed(EKeys::J) && !IsFallen() &&
+			FParse::Param(FCommandLine::Get(), TEXT("BSOdycerFeatsReview"))) ToggleFeats();
+		if (PC->WasInputKeyJustPressed(EKeys::C) && !IsFallen())
 		{
+			if (bFeatsOpen) bFeatsOpen = false;
+			else ToggleSheet();
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::B) && !IsFallen() && !Vendor.Actor.IsEmpty() && bInReach)
+		{
+			bSheetOpen = false;
 			bShopOpen = !bShopOpen;
 			ShopResult.Reset();
 			if (bShopOpen && !bBagOpen) bBagOpen = bBagRefresh = true;
 		}
-		if (PC->WasInputKeyJustPressed(EKeys::I))
+		if (PC->WasInputKeyJustPressed(EKeys::I) || (bBagOpen && PC->WasInputKeyJustPressed(EKeys::Escape)))
+			ToggleBag();
+		if (BagCanAct())
 		{
-			bShopOpen = false;
-			bBagOpen = !bBagOpen;
-			bBagRefresh = bBagOpen;
-			ClearBag();
-			BagPage = BagCursor = 0;
-		}
-		if (bBagOpen && !BagRows.IsEmpty() && ShopAction.IsEmpty() && !bGearPending && GearIntent.IsEmpty() && FoodIntent.IsEmpty())
-		{
-			int32 Step = 0;
-			if (PC->WasInputKeyJustPressed(EKeys::Up)) Step = -1;
-			if (PC->WasInputKeyJustPressed(EKeys::Down)) Step = 1;
-			if (PC->WasInputKeyJustPressed(EKeys::PageUp)) Step = -BagPageSize;
-			if (PC->WasInputKeyJustPressed(EKeys::PageDown)) Step = BagPageSize;
-			if (Step) GearResult.Reset();
-			BagCursor = FMath::Clamp(BagCursor + Step, 0, BagRows.Num() - 1);
-			BagPage = BagCursor / BagPageSize;
-			if (bShopOpen && PC->WasInputKeyJustPressed(EKeys::X))
+			const int32 Pressed = !bShopOpen ? INDEX_NONE :
+				PC->WasInputKeyJustPressed(EKeys::Two) ? 0 :
+				PC->WasInputKeyJustPressed(EKeys::Three) ? 1 :
+				PC->WasInputKeyJustPressed(EKeys::Four) ? 2 : INDEX_NONE;
+			const int32 Offer = BSOdycerMarket::OfferIndex(Pressed, OfferIds.Num());
+			const bool bSell = bShopOpen && PC->WasInputKeyJustPressed(EKeys::X) && !BagRows.IsEmpty();
+			if (!bSell && Offer != INDEX_NONE) BuyOffer(Offer);
+			else if (!BagRows.IsEmpty())
 			{
-				ShopAction = TEXT("sell");
-				ShopSelector = BagIds[BagCursor];
-			}
-			else if (bShopOpen && (PC->WasInputKeyJustPressed(EKeys::Two) ||
-				PC->WasInputKeyJustPressed(EKeys::Three) || PC->WasInputKeyJustPressed(EKeys::Four)))
-			{
-				ShopAction = TEXT("buy");
-				ShopSelector = OfferIds[PC->WasInputKeyJustPressed(EKeys::Two) ? 0 :
-					PC->WasInputKeyJustPressed(EKeys::Three) ? 1 : 2];
-			}
-			else if (!IsFallen() && PC->WasInputKeyJustPressed(EKeys::Enter))
-			{
-				if (BagConsumable[BagCursor]) FoodIntent = BagIds[BagCursor];
-				else
+				int32 Step = 0;
+				if (PC->WasInputKeyJustPressed(EKeys::Up)) Step = -1;
+				if (PC->WasInputKeyJustPressed(EKeys::Down)) Step = 1;
+				if (PC->WasInputKeyJustPressed(EKeys::PageUp)) Step = -BagPageSize;
+				if (PC->WasInputKeyJustPressed(EKeys::PageDown)) Step = BagPageSize;
+				if (Step)
 				{
-					GearIntent = BagIds[BagCursor];
-					bRemoveGear = BagWorn[BagCursor];
+					GearResult.Reset();
+					BagCursor = FMath::Clamp(BagCursor + Step, 0, BagRows.Num() - 1);
+					BagPage = BagCursor / BagPageSize;
 				}
+				if (bSell || PC->WasInputKeyJustPressed(EKeys::Enter)) ActOnItem(BagCursor, bSell);
 			}
 		}
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		if (bBagInputProbe)
+		{
+			TickBagProbe(Now);
+			if (bDone) return;
+		}
+#endif
 	}
 	if (bPartyProbe && Zone.bLoaded && !ActorId.IsEmpty() && !bPartyPoll && !bFactionPoll)
 	{
@@ -1076,7 +1437,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			else if (Now - Started > 90.)
 			{
 				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for peer"));
-				Finish();
+				Fail();
 				return;
 			}
 		}
@@ -1094,7 +1455,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				}
 				PartyProbePhase = 2;
 				PartyShotAt = Now + 4.0;
-				if (Target.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("SkyClient party probe no peer target")); Finish(); return; }
+				if (Target.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("SkyClient party probe no peer target")); Fail(); return; }
 				PartyResult.Reset();
 				SendParty(TEXT("invite"), Target);
 				UE_LOG(LogTemp, Display, TEXT("SkyClient party probe invite target=%s"), *Target);
@@ -1116,7 +1477,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				else if (Now - Started > 120.)
 				{
 					UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for leave"));
-					Finish();
+					Fail();
 					return;
 				}
 			}
@@ -1128,7 +1489,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				PartyProbePhase = 5;
 				PartyShotAt = Now + 2.0;
 			}
-			else if (PartyProbePhase == 5 && Now >= PartyShotAt && (!FactionId.IsEmpty() || !FactionResult.IsEmpty()))
+			else if (PartyProbePhase == 5 && Now >= PartyShotAt && !FactionId.IsEmpty() && FactionResult.IsEmpty())
 			{
 				TakeShot(TEXT("faction-leader.png"));
 				PartyProbePhase = 6;
@@ -1142,7 +1503,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			if (PartyExitAt == 0. && Now - Started > 160.)
 			{
 				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe watchdog role=1"));
-				Finish();
+				Fail();
 				return;
 			}
 		}
@@ -1180,7 +1541,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				else if (Now - Started > 110.)
 				{
 					UE_LOG(LogTemp, Error, TEXT("SkyClient party probe timeout waiting for leave"));
-					Finish();
+					Fail();
 					return;
 				}
 			}
@@ -1192,7 +1553,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 				PartyProbePhase = 5;
 				PartyShotAt = Now + 2.0;
 			}
-			else if (PartyProbePhase == 5 && Now >= PartyShotAt && (!FactionId.IsEmpty() || !FactionResult.IsEmpty()))
+			else if (PartyProbePhase == 5 && Now >= PartyShotAt && !FactionId.IsEmpty() && FactionResult.IsEmpty())
 			{
 				TakeShot(TEXT("faction-member.png"));
 				PartyProbePhase = 6;
@@ -1206,7 +1567,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			if (PartyExitAt == 0. && Now - Started > 150.)
 			{
 				UE_LOG(LogTemp, Error, TEXT("SkyClient party probe watchdog role=2"));
-				Finish();
+				Fail();
 				return;
 			}
 		}
@@ -1241,7 +1602,9 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		const bool bProbeInReach = bHewProbe && Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(190.);
 		if (bProbeInReach || (bManual && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
 	}
-	if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
+	if (!bPending && !MarketIntent.IsEmpty()) RequestMarket(MarketIntent);
+	else if (!bPending && bMarketReload && MarketWidget) RequestMarket(MarketTab==2 ? TEXT("inbox") : TEXT("browse"));
+	else if (!bPending && bPickup && !LootTarget.IsEmpty()) RequestLoot();
 	else if (!bPending && !HewIntent.IsEmpty() && (!bAwaitingBolt || Now >= NextBoltRead)) RequestHew();
 	else if (!bPending && bBagRefresh) RequestBag();
 	else if (!bPending && !ShopAction.IsEmpty()) RequestShop();
@@ -1253,8 +1616,8 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	if (bManual && Zone.bLoaded) Z = -Z;
 	// The short counter-route can hit its wall before the other client has a first sample.
 	// Wait for observed motion on either axis. Still require the signed movement proof above.
-	if (IsFallen() || (TestDirection == -1 && bWelcome && Zone.bLoaded && !bPeerStarted)) X = Z = 0;
-	if (bWelcome && !IsFallen())
+	if (bRulesOpen || MarketWidget || BSProfessions::IsOpen(GetWorld()) || IsFallen() || (TestDirection == -1 && bWelcome && Zone.bLoaded && !bPeerStarted)) X = Z = 0;
+	if (bWelcome && !bRulesOpen && !IsFallen() && !MarketWidget && !BSProfessions::IsOpen(GetWorld()))
 	{
 		const FVector Delta = QuestPoint - Confirmed;
 		const bool bOffered = QuestPhase == TEXT("offered");
@@ -1347,10 +1710,101 @@ void ABSOdycerMode::CloseInspector()
 	Inspector.Reset();
 }
 
+// Isolated test accounts only. Wait for a peer and the exact stack issued
+// by this fixture. No fallback to a different item, seller, price or amount.
+void ABSOdycerMode::ProbeMarket(APlayerController* PC, double Now)
+{
+	if ((MarketRole!=1 && MarketRole!=2) || Now-Started>165.) return Fail();
+	if (Now<MarketAt || bMarketWait || bMarketReload || !MarketIntent.IsEmpty() || FScreenshotRequest::IsScreenshotRequested()) return;
+	const bool Seller = MarketRole==1;
+	auto Shot = [&](const TCHAR* Name)
+	{
+		const auto Path = FPaths::Combine(FPaths::ScreenShotDir(),FString::Printf(TEXT("HDV-%d-%s.png"),MarketRole,Name));
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(Path),true,false);
+		UE_LOG(LogTemp,Display,TEXT("SkyClient market shot %s role=%d peers=%d"),Name,MarketRole,Peers.Num());
+		MarketAt = Now+1.;
+	};
+	if (MarketStep==0)
+	{
+		if (Peers.Num()!=1 || !AtMarket()) return;
+		ToggleMarket(PC);
+		MarketStep = 1;
+		return;
+	}
+	if (!MarketWidget || !bMarketReady) return Fail();
+	if (MarketStep==1)
+	{
+		MarketCommand(TEXT("tab"),Seller ? 1 : 0);
+		const auto& Rows = MarketRows();
+		const int32 I = Rows.IndexOfByPredicate([this,Seller](const auto& R)
+		{
+			return R.Item==ProbeMarketItem && R.Name==TEXT("Millwheel Loaf") && R.Count==2 && (Seller || (!R.bMine && R.Unit==1));
+		});
+		if (I==INDEX_NONE || Peers.Num()!=1)
+		{
+			if (Seller) return Fail();
+			MarketCommand(TEXT("refresh"));
+			MarketAt = Now+1.;
+			return;
+		}
+		if (MarketSilver!=TEXT("5") || MarketUnit!=1) return Fail();
+		MarketCommand(TEXT("row"),I);
+		MarketCommand(TEXT("act"));
+		MarketStep = 2;
+		MarketAt = Now+1.;
+	}
+	else if (MarketStep==2) { Shot(Seller ? TEXT("vente") : TEXT("achat")); MarketStep = 3; }
+	else if (MarketStep==3)
+	{
+		if (!bMarketConfirm || Peers.Num()!=1) return Fail();
+		MarketCommand(TEXT("act"));
+		MarketStep = 4;
+	}
+	else if (MarketStep==4)
+	{
+		if (MarketSilver!=(Seller ? TEXT("4") : TEXT("3"))) return Fail();
+		MarketCommand(TEXT("tab"),0);
+		MarketStep = 5;
+		MarketAt = Now+.7;
+	}
+	else if (MarketStep==5) { Shot(TEXT("recu")); MarketStep = 6; }
+	else if (MarketStep==6) { MarketCommand(TEXT("tab"),2); MarketStep = 7; }
+	else if (MarketStep==7)
+	{
+		if (MarketLots.IsEmpty()) { MarketCommand(TEXT("refresh")); MarketAt = Now+1.; return; }
+		if (MarketLots.Num()!=1) return Fail();
+		const auto& Parcel = MarketLots[0];
+		if (Seller ? (Parcel.Amount!=TEXT("2") || Parcel.Count!=0) :
+			(Parcel.Amount!=TEXT("0") || Parcel.Count!=2 || Parcel.Name!=TEXT("Millwheel Loaf"))) return Fail();
+		Shot(TEXT("courrier"));
+		MarketCommand(TEXT("act"));
+		MarketStep = 8;
+	}
+	else if (MarketStep==8)
+	{
+		if (!bMarketConfirm) return Fail();
+		MarketCommand(TEXT("act"));
+		MarketStep = 9;
+	}
+	else if (MarketStep==9)
+	{
+		if (!MarketLots.IsEmpty() || MarketSilver!=(Seller ? TEXT("6") : TEXT("3"))) return Fail();
+		const bool Received = MarketBag.ContainsByPredicate([this](const auto& Item)
+		{
+			return Item.Item==ProbeMarketItem && Item.Name==TEXT("Millwheel Loaf") && Item.Count==2;
+		});
+		if (Received==Seller) return Fail();
+		Shot(TEXT("retrait"));
+		MarketStep = 10;
+		MarketAt = Now+3.;
+	}
+	else Finish();
+}
+
 void ABSOdycerMode::UpdateInspector(APlayerController& PC, double Now)
 {
 	const UBSDevSettings* Settings = UBSDevSettings::Get();
-	const bool bToggle = PC.WasInputKeyJustPressed(Settings->OpenKey);
+	const bool bToggle = PC.WasInputKeyJustPressed(Settings->OpenKey == EKeys::F1 ? EKeys::F2 : Settings->OpenKey);
 	if (!Settings->bEnabled || (Inspector && (bToggle || PC.WasInputKeyJustPressed(EKeys::Escape))))
 	{
 		if (Inspector) CloseInspector();
@@ -1364,32 +1818,35 @@ void ABSOdycerMode::UpdateInspector(APlayerController& PC, double Now)
 		NextRefresh = 0;
 		const FLinearColor Gold(1.f, .73f, .32f);
 		SAssignNew(Inspector, SVerticalBox)
-			.Visibility(EVisibility::HitTestInvisible)
+			.Visibility(EVisibility::SelfHitTestInvisible)
 			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right).Padding(18.f)
 			[
-				SNew(SBorder)
-				.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-				.BorderBackgroundColor(FLinearColor(.012f, .025f, .047f, .96f))
-				.Padding(18.f)
+				SNew(SBSMovableWindow, Viewport->GetGameViewportWidget())
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot().AutoHeight()
+					SNew(SBorder)
+					.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+					.BorderBackgroundColor(FLinearColor(.012f, .025f, .047f, .96f))
+					.Padding(18.f)
 					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("ULTIMATE ODYCER   /   INSPECTOR")))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16)).ColorAndOpacity(Gold)
-					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)
-					[
-						SAssignNew(InspectorBody, STextBlock)
-						.MinDesiredWidth(460.f).WrapTextAt(460.f)
-						.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
-						.ColorAndOpacity(FLinearColor::White)
-					]
-					+ SVerticalBox::Slot().AutoHeight()
-					[
-						SNew(STextBlock).Text(FText::FromString(TEXT("Tab   Overview / Nearby      Esc   Close")))
-						.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
-						.ColorAndOpacity(Gold)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("ULTIMATE ODYCER   /   INSPECTOR")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 16)).ColorAndOpacity(Gold)
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0, 10)
+						[
+							SAssignNew(InspectorBody, STextBlock)
+							.MinDesiredWidth(460.f).WrapTextAt(460.f)
+							.Font(FCoreStyle::GetDefaultFontStyle("Regular", 14))
+							.ColorAndOpacity(FLinearColor::White)
+						]
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Text(FText::FromString(TEXT("Tab   Overview / Nearby      Esc   Close")))
+							.Font(FCoreStyle::GetDefaultFontStyle("Bold", 12))
+							.ColorAndOpacity(Gold)
+						]
 					]
 				]
 			];
@@ -1497,12 +1954,15 @@ void ABSOdycerMode::RenderPlayers()
 void ABSOdycerMode::Fail()
 {
 	UE_LOG(LogTemp, Error, TEXT("SkyClient stopped sequence=%d admitted=%d peer=%d moved=%d remote=%d"), Sequence, !ActorId.IsEmpty(), bSawPeer, bMoved, bPeerMoved);
-	Finish();
+	Finish(true);
 }
 
-void ABSOdycerMode::Finish()
+void ABSOdycerMode::Finish(bool bFailed)
 {
+	if (MarketWidget) ToggleMarket(GetWorld()->GetFirstPlayerController());
+	Tags.Remove(TEXT("CaldeiraDawnglade"));
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	CloseRules();
 	CloseInspector();
 #endif
 	ClearBag();
@@ -1531,11 +1991,463 @@ void ABSOdycerMode::Finish()
 		Session.Reset();
 		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/logout"), Request, [](const FBSNetAnswer&) {});
 	}
-	if (TestDirection || bResumeProbe || bPartyProbe) FPlatformMisc::RequestExit(false, TEXT("SkyClient probe ended"));
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (MarketRole) FPlatformMisc::RequestExitWithStatus(false,bFailed ? 1 : 0,TEXT("Market proof ended"));
+#endif
+	if (TestDirection || bResumeProbe || bPartyProbe || bBagInputProbe || HonorRole >= 0) FPlatformMisc::RequestExitWithStatus(false, bFailed ? 1 : 0, TEXT("SkyClient probe ended"));
+}
+
+void ABSOdycerMode::PlaceResources()
+{
+    // Grid-relative (server Z, X, height), centimetres. Keep in step with broken_sky_workshop.sites.
+    ResourceSites = {
+        {FVector(-300,300,1),0,TEXT("Cuivre"),{}}, {FVector(-600,600,7),1,TEXT("\u00c9tain"),{}},
+        {FVector(-600,1000,3),2,TEXT("Fer"),{}}, {FVector(-1000,1400,21),3,TEXT("Argent"),{}},
+        {FVector(300,300,-14),8,TEXT("Feuille de brume"),{}}, {FVector(600,600,-25),9,TEXT("Sauge bleue"),{}},
+        {FVector(600,1000,-31),10,TEXT("Ortie de lune"),{}}, {FVector(1000,1400,-39),11,TEXT("Rose des cimes"),{}}
+    };
+    UStaticMesh* Rock=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Quest/SM_SplitRock.SM_SplitRock"));
+    UStaticMesh* Plant=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Village/Props/SM_Dawnglade_FlowerBedRound.SM_Dawnglade_FlowerBedRound"));
+    for (auto& Site : ResourceSites)
+    {
+        UStaticMesh* Mesh=Site.Recipe<4 ? Rock : Plant;
+        if (!Mesh) continue;
+        const FBox Bounds=Mesh->GetBoundingBox();
+        const double Scale=(Site.Recipe<4 ? 115. : 90.)/FMath::Max(1.,Bounds.GetSize().GetMax());
+        const FVector Offset(Bounds.GetCenter().X,Bounds.GetCenter().Y,Bounds.Min.Z);
+        const FRotator Rotation(0.,Site.Recipe*47.,0.);
+        const FVector Location=Zone.Project(Site.Point)-Rotation.RotateVector(Offset*Scale);
+        FActorSpawnParameters Params;
+        Params.ObjectFlags |= RF_Transient;
+        Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* Model=GetWorld()->SpawnActor<AStaticMeshActor>(Location,Rotation,Params);
+        if (!Model) continue;
+        Model->SetActorEnableCollision(false);
+        auto* Component=Model->GetStaticMeshComponent();
+        Component->SetMobility(EComponentMobility::Movable);
+        Component->SetStaticMesh(Mesh);
+        Model->SetActorScale3D(FVector(Scale));
+        Site.Model=Model;
+    }
+}
+
+int32 ABSOdycerMode::NearbyRecipe() const
+{
+    double Best=300.;
+    int32 Recipe=INDEX_NONE;
+    for (const auto& Site : ResourceSites)
+    {
+        const double D=FVector::Dist2D(Confirmed,Site.Point);
+        if (D<=Best) { Best=D; Recipe=Site.Recipe; }
+    }
+    return Recipe;
 }
 
 void ABSOdycerMode::EndPlay(const EEndPlayReason::Type Reason)
 {
+    for (const auto& Site : ResourceSites) if (Site.Model.IsValid()) Site.Model->Destroy();
+    ResourceSites.Reset();
+	BSProfessions::Close(GetWorld());
+	ClearBag();
 	if (!bDone) Finish();
 	Super::EndPlay(Reason);
+}
+
+// The Odycer profile intentionally has no local inventory or realm UI subsystem.
+// Share the Slate kit, but feed it only acknowledged auction and inventory rows.
+class SBSOdycerMarket final : public SLeafWidget
+{
+public:
+	SLATE_BEGIN_ARGS(SBSOdycerMarket) {}
+	SLATE_END_ARGS()
+	void Construct(const FArguments&, ABSOdycerMode* InMode)
+	{
+		Mode = InMode;
+		Kit.Load(false);
+		// Odycer isolates the local inventory. Read only the visual catalogue.
+		FString Source;
+		TSharedPtr<FJsonObject> Root;
+		const FString Path = FPaths::ProjectContentDir() / TEXT("BrokenSky/Data/items.json");
+		if (FFileHelper::LoadFileToString(Source,*Path) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source),Root))
+		{
+			const auto* Settings = UBSUISettings::Get();
+			FBSUIBag Catalogue;
+			Catalogue.Load(Root,Settings->ItemIconByKind,Settings->ItemIcons,1,1);
+			for (const auto& Entry : Catalogue.GetItems())
+			{
+				const auto& Item = Entry.Value;
+				Art.Add(Item.Name,FMarketArt{Item.Icon,Item.QualityToken});
+			}
+		}
+	}
+	virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(948, 520); }
+
+	virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geo, const FSlateRect&, FSlateWindowElementList& Out,
+		int32 Layer, const FWidgetStyle&, bool) const override
+	{
+		Hits.Reset();
+		const auto* M = Mode.Get();
+		if (!M || !Kit.IsLoaded()) return Layer;
+		FBSUIPaint P(Kit, Geo, Out, Layer+1);
+		const FVector2f Mouse(Geo.AbsoluteToLocal(FSlateApplication::Get().GetCursorPos()));
+		auto Box = [](float X,float Y,float W,float H) { return FBox2f(FVector2f(X,Y),FVector2f(X+W,Y+H)); };
+		const auto Frame = Box(0,0,948,520);
+		const bool Mail = M->MarketTab==2;
+		BSUIPaintWindowFrame(P,Frame,Mail ? TEXT("Courrier") : TEXT("H\u00f4tel des ventes"),Mouse);
+		Hits.Add(FHit{BSUIWindowCloseButton(Frame),TEXT("close"),0});
+		const bool Busy = M->bMarketWait || M->bMarketReload || !M->MarketIntent.IsEmpty();
+		const bool Sell = M->MarketTab == 1;
+		const auto& Rows = M->MarketRows();
+		auto Label = [&](float X,float Y,float W,const FString& Text,FName Ink = TEXT("ivory"),bool Bold = false,EBSUIAlign Align = EBSUIAlign::Left)
+		{
+			P.Text(FBSText::Raw(Text),Kit.Type(Bold ? TEXT("body.bold") : TEXT("body")),Box(X,Y,W,26),Kit.Color(Ink),Align);
+		};
+		auto Coin = [&](float X,float Y,const FString& Sum)
+		{
+			Label(X-160,Y,137,Sum,TEXT("ivory"),true,EBSUIAlign::Right);
+			P.Piece(TEXT("coin_silver"),Box(X-17,Y+5,17,17));
+		};
+		auto Button = [&](float X,float Y,float W,const FString& Title,FName Key,int32 Value = 0,bool Primary = false,bool Enabled = true)
+		{
+			const auto R = Box(X,Y,W,36);
+			P.Button(R,Title,R.IsInside(Mouse),false,Enabled && !Busy,Primary,true);
+			if (Enabled && !Busy) Hits.Add(FHit{R,Key,Value});
+		};
+		const FName Gold(TEXT("thread.300")), Dim(TEXT("ivory.dim"));
+		const auto Rule = Kit.Color(TEXT("thread.400"),.42f);
+		Coin(875,14,M->MarketSilver);
+		Button(22,63,151,TEXT("Acheter"),TEXT("tab"),0,!Sell && !Mail,M->bMarketAccess);
+		Button(180,63,151,TEXT("Vendre"),TEXT("tab"),1,Sell,M->bMarketAccess);
+		Button(338,63,172,TEXT("Courrier [M]"),TEXT("tab"),2,Mail);
+		Label(535,68,210,TEXT("Dawnglade"),Dim);
+		Button(757,63,166,TEXT("Actualiser   [R]"),TEXT("refresh"));
+		P.Fill(Box(22,114,901,1),Rule);
+		P.Fill(Box(344,130,1,325),Rule);
+		P.Fill(Box(634,130,1,325),Rule);
+		Label(24,128,304,Mail ? TEXT("En attente") : Sell ? TEXT("Objets du sac") : TEXT("Lots en vente"),Gold,true);
+		Label(364,128,248,Mail ? TEXT("Pi\u00e8ces jointes") : TEXT("March\u00e9 \u00b7 cette page"),Gold,true);
+		Label(655,128,266,Mail ? TEXT("R\u00e9ception") : Sell ? TEXT("Mise en vente") : TEXT("D\u00e9tail du lot"),Gold,true);
+		auto ItemIcon = [&](const FString& Name, float X, float Y, float Size)
+		{
+			if (Name.IsEmpty())
+			{
+				P.Piece(TEXT("coin_silver"),Box(X+4,Y+4,Size-8,Size-8));
+				return Gold;
+			}
+			const auto* Found = Art.Find(Name);
+			const FName Icon = Found && !Found->Icon.IsNone() ? Found->Icon : FName(TEXT("icon_ui_bag"));
+			const FName Quality = Found ? Found->Quality : FName(TEXT("item.common"));
+			const auto Tile = Box(X,Y,Size,Size);
+			P.Fill(Tile,Kit.Color(TEXT("thread.400"),.55f));
+			P.Fill(Box(X+1,Y+1,Size-2,Size-2),FLinearColor(.008f,.016f,.028f,.97f));
+			P.Item(Icon,Box(X+2,Y+2,Size-4,Size-4),Quality,false);
+			BSUIPaintItemQuality(P,Tile,Quality);
+			return Quality;
+		};
+		const int32 Start = Sell ? M->MarketIndex / 5 * 5 : 0;
+		for (int32 I=Start; I<FMath::Min(Start+5,Rows.Num()); ++I)
+		{
+			const auto& Row = Rows[I];
+			const float Y = 166+(I-Start)*49;
+			const auto R = Box(22,Y,305,46);
+			P.Fill(R,Kit.Color(TEXT("thread.400"),I==M->MarketIndex ? .23f : R.IsInside(Mouse) ? .15f : .055f));
+			if (I==M->MarketIndex) P.Fill(Box(22,Y,3,46),Kit.Color(Gold));
+			const FName Quality = ItemIcon(Mail && !Row.Count ? FString() : Row.Name,30,Y+2,42);
+			Label(80,Y-1,240,Row.Name,Quality,true);
+			if (Mail)
+			{
+				if (Row.Count) Label(80,Y+20,110,FString::Printf(TEXT("\u00d7 %d"),Row.Count),Dim);
+				if (Row.Amount!=TEXT("0")) Coin(318,Y+19,Row.Amount);
+			}
+			else Label(80,Y+20,129,FString::Printf(TEXT("\u00d7 %d  %s"),Row.Count,Row.bMine ? TEXT("\u00b7 votre lot") : TEXT("")),Dim);
+			if (!Sell && !Mail) Coin(318,Y+19,FString::FromInt(Row.Unit));
+			if (!Busy) Hits.Add(FHit{R,TEXT("row"),I});
+		}
+		if (Rows.IsEmpty()) Label(24,181,300,Busy ? TEXT("Chargement\u2026") : Mail ? TEXT("Aucune pi\u00e8ce jointe en attente") : TEXT("Aucun lot \u00e0 afficher"),Dim);
+		Button(22,419,143,TEXT("Pr\u00e9c\u00e9dent"),TEXT("prev"),0,false,Sell ? Start>0 : !M->MarketPages.IsEmpty());
+		Button(178,419,149,TEXT("Suivant"),TEXT("next"),0,false,Sell ? Start+5<Rows.Num() : M->bMarketMore);
+		if (Mail)
+		{
+			Label(655,170,265,TEXT("Votre solde"),Dim);
+			Coin(922,203,M->MarketSilver);
+			if (Rows.IsValidIndex(M->MarketIndex))
+			{
+				const auto& R = Rows[M->MarketIndex];
+				ItemIcon(R.Count ? R.Name : FString(),364,168,60);
+				Label(364,243,250,R.Name,TEXT("ivory"),true);
+				if (R.Count) Label(364,280,250,FString::Printf(TEXT("Quantit\u00e9   \u00d7 %d"),R.Count),Dim);
+				if (R.Amount!=TEXT("0")) Coin(610,313,R.Amount);
+				Label(655,260,266,TEXT("Apr\u00e8s r\u00e9cup\u00e9ration"),Gold);
+				if (R.Count) Label(655,295,266,TEXT("Objets ajout\u00e9s au sac"),Dim);
+				if (R.Amount!=TEXT("0")) Label(655,327,266,TEXT("Argent vers\u00e9 dans la bourse"),Dim);
+				Button(655,419,268,M->bMarketConfirm ? TEXT("Confirmer") : TEXT("R\u00e9cup\u00e9rer"),TEXT("act"),0,true,M->bMarketReady && !M->IsFallen());
+			}
+			else if (!Busy && M->bMarketReady)
+			{
+				Label(364,174,250,TEXT("Dans votre sac"),Gold);
+				for (int32 I=0; I<FMath::Min(4,M->MarketBag.Num()); ++I)
+				{
+					const auto& Item = M->MarketBag[I];
+					const float Y = 211+I*57;
+					ItemIcon(Item.Name,364,Y,42);
+					Label(415,Y-2,200,Item.Name);
+					Label(415,Y+19,200,FString::Printf(TEXT("\u00d7 %d"),Item.Count),Dim);
+				}
+			}
+		}
+		else if (Rows.IsValidIndex(M->MarketIndex))
+		{
+			const auto& R = Rows[M->MarketIndex];
+			const FName Quality = ItemIcon(R.Name,364,162,56);
+			Label(430,164,188,R.Name,Quality,true);
+			Label(430,191,185,TEXT("Prix \u00e0 l\u2019unit\u00e9"),Dim);
+			int32 N = 0;
+			for (const auto& Offer : M->MarketLots)
+			{
+				if (Offer.TemplateId != R.TemplateId) continue;
+				Label(364,240+N*42,106,FString::Printf(TEXT("\u00d7 %d"),Offer.Count),Dim);
+				Coin(610,240+N*42,FString::FromInt(Offer.Unit));
+				++N;
+			}
+			if (!N) Label(364,240,247,TEXT("Aucun prix comparable"),Dim);
+			P.Fill(Box(364,380,249,1),Rule);
+			Label(364,392,248,TEXT("Livraison par courrier"),Gold);
+			Label(364,420,249,TEXT("Objet, paiement ou retour"),Dim);
+			const int32 Price = Sell ? M->MarketUnit : R.Unit;
+			const int64 Total = int64(Price)*R.Count;
+			Label(655,169,125,TEXT("Prix unitaire"),Dim);
+			Coin(922,169,FString::FromInt(Price));
+			if (Sell)
+			{
+				const int32 Steps[] = {-10,-1,1,10};
+				for (int32 I=0; I<4; ++I) Button(655+I*68,204,62,FString::Printf(TEXT("%+d"),Steps[I]),TEXT("price"),Steps[I]);
+			}
+			Label(655,254,265,FString::Printf(TEXT("Lot entier   \u00d7 %d"),R.Count));
+			Label(655,288,265,Sell ? TEXT("Dur\u00e9e   8 heures") : FString::Printf(TEXT("Temps restant   %lld min"),
+				FMath::Max<int64>(0,R.Expires-FDateTime::UtcNow().ToUnixTimestamp()+59)/60),Dim);
+			if (Sell) Label(655,321,268,FString::Printf(TEXT("Frais de d\u00e9p\u00f4t   %lld"),FMath::Max<int64>(1,Total/20)),Dim);
+			P.Fill(Box(655,360,268,1),Rule);
+			Label(655,371,100,TEXT("Total"),Gold,true);
+			Coin(922,371,LexToString(Total));
+			const FString Action = Sell ? TEXT("Publier le lot") : R.bMine ? TEXT("Retirer le lot") : TEXT("Acheter le lot");
+			Button(655,419,268,M->bMarketConfirm ? TEXT("Confirmer") : Action,TEXT("act"),0,true,
+				M->bMarketReady && Total>0 && Total<=MAX_int32 && !M->IsFallen());
+		}
+		P.Fill(Box(22,467,901,1),Rule);
+		Label(24,476,898,Busy ? TEXT("En attente du serveur\u2026") : M->MarketMessage,Dim);
+		return P.GetLayer()+1;
+	}
+
+	virtual FReply OnMouseButtonDown(const FGeometry& Geo,const FPointerEvent& Event) override
+	{
+		const FVector2f Point(Geo.AbsoluteToLocal(Event.GetScreenSpacePosition()));
+		if (Mode.IsValid() && Event.GetEffectingButton()==EKeys::LeftMouseButton)
+			for (const auto& Hit : Hits)
+				if (Hit.Rect.IsInside(Point)) { Mode->MarketCommand(Hit.Name,Hit.Value); break; }
+		return FReply::Handled();
+	}
+private:
+	struct FHit { FBox2f Rect; FName Name; int32 Value; };
+	TWeakObjectPtr<ABSOdycerMode> Mode;
+	struct FMarketArt { FName Icon, Quality; };
+	TMap<FString,FMarketArt> Art;
+	mutable FBSUIStyle Kit;
+	mutable TArray<FHit> Hits;
+};
+
+void ABSOdycerMode::ToggleMarket(APlayerController* PC, bool Admin, bool MailOnly)
+{
+	auto* View = GetWorld()->GetGameViewport();
+	if (MarketWidget)
+	{
+		if (View) View->RemoveViewportWidgetContent(MarketWidget.ToSharedRef());
+		MarketWidget.Reset();
+		if (PC)
+		{
+			PC->SetShowMouseCursor(bMarketCursor);
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+		bMarketConfirm = bMarketReload = false;
+		MarketIntent.Reset();
+		return;
+	}
+	if (!PC || !View || bMarketWait || IsFallen()) return;
+	bMarketAccess = Admin || AtMarket();
+	if (!bMarketAccess && !MailOnly) return;
+	bMarketCursor = PC->bShowMouseCursor;
+	PC->SetShowMouseCursor(true);
+	PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+	bBagOpen = bShopOpen = bPartyOpen = bFactionOpen = false;
+	MarketTab = MailOnly ? 2 : 0;
+	MarketIndex = 0;
+	MarketPages.Reset();
+	MarketBefore.Reset();
+	MarketBag.Reset();
+	MarketLots.Reset();
+	MarketMessage.Reset();
+	bMarketReady = false;
+	bMarketReload = true;
+	MarketWidget = SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
+		[ SNew(SBox).Padding(FMargin(52.f,32.f)) [ SNew(SBSMovableWindow, View->GetGameViewportWidget()) [ SNew(SBSOdycerMarket,this) ] ] ];
+	View->AddViewportWidgetContent(MarketWidget.ToSharedRef(),100);
+}
+
+void ABSOdycerMode::MarketCommand(FName Command,int32 Value)
+{
+	if (Command==TEXT("close")) return ToggleMarket(GetWorld()->GetFirstPlayerController());
+	if (bMarketWait || bMarketReload || !MarketIntent.IsEmpty()) return;
+	const auto& Rows = MarketRows();
+	if (Command==TEXT("act"))
+	{
+		if (!bMarketReady || !Rows.IsValidIndex(MarketIndex) || IsFallen()) return;
+		const auto& Row = Rows[MarketIndex];
+		if (MarketTab!=2 && int64(Row.Count)*(MarketTab ? MarketUnit : Row.Unit)>MAX_int32) return;
+		if (!bMarketConfirm) { bMarketConfirm = true; return; }
+		MarketIntent = MarketTab==2 ? TEXT("claim") : MarketTab ? TEXT("post") : Row.bMine ? TEXT("withdraw") : TEXT("buy");
+	}
+	else if (Command==TEXT("tab"))
+	{
+		if (Value<0 || Value>2 || (Value!=2 && !bMarketAccess)) return;
+		if ((Value==2)!=(MarketTab==2))
+		{
+			MarketLots.Reset();
+			MarketPages.Reset();
+			MarketBefore.Reset();
+			MarketMessage.Reset();
+			bMarketReady = bMarketMore = false;
+			bMarketReload = true;
+		}
+		MarketTab = Value;
+		MarketIndex = 0;
+	}
+	else if (Command==TEXT("row")) MarketIndex = FMath::Clamp(Value,0,FMath::Max(0,Rows.Num()-1));
+	else if (Command==TEXT("price")) MarketUnit = FMath::Clamp<int64>(int64(MarketUnit)+Value,1,MAX_int32);
+	else if (Command==TEXT("refresh")) { MarketBefore.Reset(); MarketPages.Reset(); MarketMessage.Reset(); bMarketReload = true; }
+	else if (MarketTab==1) MarketIndex = FMath::Clamp(MarketIndex+(Command==TEXT("prev") ? -5 : 5),0,FMath::Max(0,Rows.Num()-1));
+	else if (Command==TEXT("next") && bMarketMore && !MarketLots.IsEmpty())
+	{
+		MarketPages.Add(MarketBefore);
+		MarketBefore = MarketLots.Last().Lot;
+		bMarketReload = true;
+	}
+	else if (Command==TEXT("prev") && !MarketPages.IsEmpty())
+	{
+		MarketBefore = MarketPages.Pop();
+		bMarketReload = true;
+	}
+	bMarketConfirm = false;
+}
+
+void ABSOdycerMode::RequestMarket(const FString& Action)
+{
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"),Session);
+	Request->SetNumberField(TEXT("sequence"),++ShopSequence);
+	Request->SetStringField(TEXT("action"),Action);
+	if (Action == TEXT("browse") || Action == TEXT("inbox"))
+	{
+		if (!MarketBefore.IsEmpty()) Request->SetStringField(TEXT("before"),MarketBefore);
+	}
+	else
+	{
+		const auto& Row = MarketRows()[MarketIndex];
+		MarketOperation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+		Request->SetStringField(TEXT("operation"),MarketOperation);
+		if (Action == TEXT("claim")) Request->SetStringField(TEXT("mail"),Row.Lot);
+		else if (MarketTab) Request->SetStringField(TEXT("item"),Row.Item);
+		else Request->SetStringField(TEXT("lot"),Row.Lot);
+		if (Action != TEXT("withdraw") && Action != TEXT("claim"))
+		{
+			Request->SetNumberField(TEXT("quantity"),Row.Count);
+			Request->SetNumberField(TEXT("unit"),MarketTab ? MarketUnit : Row.Unit);
+		}
+	}
+	bPending = bMarketWait = true;
+	bMarketReload = false;
+	FBSNetCall::Post(FBSNetCall::GetPort(),TEXT("/uo/market"),Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this),Action](const FBSNetAnswer& Reply)
+		{
+			if (Weak.IsValid()) Weak->ReceiveMarket(Reply,Action);
+		},20.f);
+	MarketIntent.Reset();
+}
+
+void ABSOdycerMode::ReceiveMarket(const FBSNetAnswer& Reply,const FString& Action)
+{
+	if (bDone) return;
+	bPending = bMarketWait = bMarketConfirm = bMarketReady = false;
+	MarketIndex = 0;
+	MarketLots.Reset();
+	MarketBag.Reset();
+	bMarketMore = false;
+	if (!Reply.bOk || !Reply.Body.IsValid() || Reply.Int(TEXT("sequence"))!=ShopSequence ||
+		Reply.Text(TEXT("action"))!=Action || (Action!=TEXT("browse") && Action!=TEXT("inbox") && Reply.Text(TEXT("operation"))!=MarketOperation))
+	{
+		MarketMessage = TEXT("R\u00e9ponse non confirm\u00e9e. V\u00e9rifiez le sac et les annonces avant de r\u00e9essayer.");
+		return;
+	}
+	const FString Result = Reply.Text(TEXT("result"));
+	MarketSilver = Reply.Text(TEXT("silver"));
+	UE_LOG(LogTemp, Display, TEXT("SkyClient market %d %s %s lot=%s silver=%s"),ShopSequence,*Action,*Result,*Reply.Text(TEXT("lot")),*MarketSilver);
+	if (Action!=TEXT("browse") && Action!=TEXT("inbox"))
+	{
+		MarketPages.Reset();
+		MarketBefore.Reset();
+		if (MarketWidget) bMarketReload = true;
+		if (Result==TEXT("ok")) MarketMessage = Action==TEXT("claim") ? TEXT("Pi\u00e8ces jointes r\u00e9cup\u00e9r\u00e9es. Sac et solde actualis\u00e9s.") :
+			Action==TEXT("post") ? TEXT("Lot publi\u00e9 pour 8 heures.") :
+			Action==TEXT("buy") ? TEXT("Lot achet\u00e9. Objet envoy\u00e9 par courrier.") : TEXT("Annonce retir\u00e9e. Retour par courrier.");
+		else MarketMessage = Result==TEXT("poor") ? TEXT("Solde insuffisant.") :
+			Result==TEXT("full") && Action==TEXT("claim") ? TEXT("Sac plein. Lib\u00e9rez une place avant de r\u00e9essayer.") :
+			Result==TEXT("full") ? TEXT("Bo\u00eete aux lettres pleine. Lib\u00e9rez de la place avant de r\u00e9essayer.") :
+			Result==TEXT("unknown") ? TEXT("R\u00e9sultat incertain. V\u00e9rifiez votre courrier et votre sac.") : TEXT("Transaction refus\u00e9e. V\u00e9rifiez le lot et votre solde.");
+		return;
+	}
+	if (Result!=TEXT("ok"))
+	{
+		MarketMessage = Result==TEXT("distant") ? TEXT("Approchez-vous du comptoir d\u2019Alder.") : TEXT("Service indisponible sur ce serveur.");
+		return;
+	}
+	if (!MarketWidget) return;
+	auto Read = [&](const TCHAR* Field,bool Selling,TArray<FMarketRow>& Dest)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Records = nullptr;
+		if (!Reply.Body->TryGetArrayField(Field,Records)) return false;
+		for (const auto& Value : *Records)
+		{
+			const TSharedPtr<FJsonObject>* Object = nullptr;
+			FMarketRow Row;
+			if (!Value->TryGetObject(Object) || !Object->IsValid()) return false;
+			const auto& O = **Object;
+			if (!Selling && MarketTab==2)
+			{
+				if (!O.TryGetStringField(TEXT("name"),Row.Name) || !O.TryGetStringField(TEXT("mail"),Row.Lot) ||
+					!O.TryGetStringField(TEXT("amount"),Row.Amount) || !O.TryGetNumberField(TEXT("quantity"),Row.Count)) return false;
+				Dest.Add(MoveTemp(Row));
+				continue;
+			}
+			if (!O.TryGetStringField(TEXT("name"),Row.Name) || !O.TryGetStringField(Selling ? TEXT("id") : TEXT("item"),Row.Item) ||
+				!O.TryGetStringField(TEXT("template"),Row.TemplateId) || !O.TryGetNumberField(TEXT("quantity"),Row.Count) || Row.Count<=0) return false;
+			if (Selling)
+			{
+				bool Worn = false;
+				if (!O.TryGetBoolField(TEXT("equipped"),Worn)) return false;
+				if (Worn || O.HasTypedField<EJson::Number>(TEXT("slot"))) continue;
+			}
+			else
+			{
+				FString Until;
+				if (!O.TryGetStringField(TEXT("lot"),Row.Lot) || !O.TryGetNumberField(TEXT("unit"),Row.Unit) ||
+					Row.Unit<=0 || !O.TryGetBoolField(TEXT("mine"),Row.bMine) || !O.TryGetStringField(TEXT("expires"),Until)) return false;
+				Row.Expires = FCString::Atoi64(*Until);
+			}
+			Dest.Add(MoveTemp(Row));
+		}
+		return true;
+	};
+	if (!Read(MarketTab==2 ? TEXT("parcels") : TEXT("listings"),false,MarketLots) || !Read(TEXT("items"),true,MarketBag) ||
+		!Reply.Body->TryGetBoolField(TEXT("more"),bMarketMore)) return Fail();
+	bMarketReady = true;
+	if (MarketMessage.IsEmpty() && MarketTab==2) MarketMessage = TEXT("Les pi\u00e8ces jointes sont vers\u00e9es dans votre sac ou votre bourse.   [R] Actualiser");
+	if (MarketMessage.IsEmpty()) MarketMessage = TEXT("Taxe de vente 2 %   \u00b7   Livraison par courrier   [Tab] Changer d\u2019onglet     [H] Fermer");
 }

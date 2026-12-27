@@ -1494,6 +1494,7 @@ int32 UBSUISubsystem::ChooseInvite(bool bParty, double PartyAt, bool bGuild, dou
 	{
 		return bGuild ? 2 : 0;
 	}
+	if (!Named.IsEmpty()) return 0;
 	if (bParty && bGuild)
 	{
 		return PartyAt <= GuildAt ? 1 : 2;
@@ -2688,6 +2689,11 @@ void UBSUISubsystem::SubmitChat(const FString& Typed)
 			{
 				// /invite Maera asks her into the group; /invite alone asks the target.
 				InviteToParty(Rest);
+			}
+			else if (Command == TEXT("hdv") || Command == TEXT("auction"))
+			{
+				ShowMarket(true, Rest);
+				if (!bMarketOpen) AddLocalError(BSLOC("The auction house is unavailable on this server."));
 			}
 			else if (Command == TEXT("trade"))
 			{

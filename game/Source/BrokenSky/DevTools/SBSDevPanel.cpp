@@ -1,4 +1,7 @@
 #include "SBSDevPanel.h"
+#include "BSDevAddons.h"
+#include "BSText.h"
+#include "Engine/World.h"
 #include "BSDevSettings.h"
 #include "BSUIPaint.h"
 #include "BSUIStyle.h"
@@ -12,9 +15,57 @@ namespace BSDevPanel
 	// The window's sheet, in design pixels from its top left (the frame's header ends at 53).
 	constexpr float TabLeft = 22.f;
 	constexpr float TabRight = 202.f;
-	constexpr float TabTop = 70.f;
-	constexpr float TabHeight = 38.f;
-	constexpr float TabPitch = 42.f;
+	// Presentation order only. Console scripts retain their original page numbers.
+	struct FGroup
+	{
+		const TCHAR* Title;
+		const TCHAR* Pages[5];
+	};
+	constexpr FGroup Groups[] = {
+		{ TEXT("Administration"), { TEXT("Dashboard"), TEXT("Game rules"), TEXT("Addons"), TEXT("Database"), TEXT("Support") } },
+		{ TEXT("Character"), { TEXT("Progression"), TEXT("Heroes"), TEXT("Weapons & gear"), TEXT("Mounts") } },
+		{ TEXT("World"), { TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Story") } }
+	};
+	// Keep tab names stable for console navigation and localize only their displayed text.
+	FString NavigationLabel(const FString& Name)
+	{
+		if (!FBSText::GetLanguage().StartsWith(TEXT("fr"))) return Name;
+		static const TMap<FString, FString> Labels = {
+			{TEXT("Dashboard"), TEXT("Tableau de bord")}, {TEXT("Game rules"), TEXT("Règles du jeu")},
+			{TEXT("Addons"), TEXT("Extensions")}, {TEXT("Database"), TEXT("Base de données")},
+			{TEXT("Support"), TEXT("Assistance")}, {TEXT("Character"), TEXT("Personnage")},
+			{TEXT("Heroes"), TEXT("Héros")}, {TEXT("Players"), TEXT("Joueurs")},
+			{TEXT("Weapons & gear"), TEXT("Armes et équipement")}, {TEXT("Mounts"), TEXT("Montures")},
+			{TEXT("World"), TEXT("Monde")}, {TEXT("Places"), TEXT("Lieux")}, {TEXT("Time"), TEXT("Temps")},
+			{TEXT("Mobs and party"), TEXT("Monstres et groupe")}, {TEXT("Story"), TEXT("Histoire")},
+			{TEXT("Server"), TEXT("Serveur")}
+		};
+		if (const FString* Found = Labels.Find(Name)) return *Found;
+		return Name;
+	}
+	// Resolve the named shortcuts once, outside the paint and mouse paths.
+	const TArray<int32>& PageOrder()
+	{
+		static const TArray<int32> Order = []()
+		{
+			TArray<int32> Result;
+			for (const FGroup& Group : Groups)
+			{
+				for (const TCHAR* Name : Group.Pages)
+				{
+					if (!Name) break;
+					const int32 Page = UBSDevSubsystem::PageByWord(Name);
+					check(Page != INDEX_NONE && !Result.Contains(Page));
+					Result.Add(Page);
+				}
+			}
+			ensure(Result.Num() == UBSDevSubsystem::NumPages());
+			return Result;
+		}();
+		return Order;
+	}
+	constexpr float GroupHeight = 24.f;
+	constexpr float FactHeight = 30.f;
 	constexpr float ContentLeft = 232.f;
 	constexpr float ContentRightGap = 26.f;
 	constexpr float ContentTop = 66.f;
@@ -77,6 +128,7 @@ void SBSDevPanel::Tick(const FGeometry& AllottedGeometry, const double InCurrent
 
 void SBSDevPanel::OnPageChanged()
 {
+	Addons.Reset();
 	Scroll = 0.f;
 	BuiltPage = INDEX_NONE;
 }
@@ -110,7 +162,17 @@ void SBSDevPanel::Refresh(bool bForce) const
 	const double Now = FPlatformTime::Seconds();
 	if (bForce || BuiltPage != Dev->GetPage() || Now - BuiltAt > 0.25)
 	{
-		Dev->BuildPage(Dev->GetPage(), Sections);
+		if (Dev->GetPage() == UBSDevSubsystem::PageByWord(TEXT("Addons")) &&
+			Dev->GetWorld()->GetNetMode() == NM_Standalone && UBSDevSubsystem::IsPanelAllowed())
+		{
+			Sections.Reset();
+			if (!Addons) Addons = MakeShared<FBSDevAddons>();
+		}
+		else
+		{
+			Addons.Reset();
+			Dev->BuildPage(Dev->GetPage(), Sections);
+		}
 		BuiltPage = Dev->GetPage();
 		BuiltAt = Now;
 	}
@@ -137,16 +199,6 @@ void SBSDevPanel::Layout() const
 	Close.Button.Label = TEXT("close");
 	Close.Rect = BSUIWindowCloseButton(Frame);
 	Items.Add(Close);
-	for (int32 Index = 0; Index < UBSDevSubsystem::NumPages(); ++Index)
-	{
-		FItem Tab;
-		Tab.Kind = EKind::Tab;
-		Tab.Index = Index;
-		Tab.Rect = FBox2f(FVector2f(TabLeft, TabTop + TabPitch * Index), FVector2f(TabRight, TabTop + TabPitch * Index + TabHeight));
-		Tab.Button.Label = UBSDevSubsystem::PageName(Index);
-		Items.Add(Tab);
-	}
-
 	const FBox2f Content = ContentBox();
 	const float Width = Content.GetSize().X;
 	const FSlateFontInfo& NoteFont = UI->GetStyle().Type(TEXT("small")).Font;
@@ -160,6 +212,48 @@ void SBSDevPanel::Layout() const
 		Item.Text = Text;
 		Texts.Add(Item);
 	};
+	// Scale the pitch down for installations with the former 492 px window height.
+	const float TabPitch = (Content.GetSize().Y - UE_ARRAY_COUNT(Groups) * (GroupHeight + 4.f)) / UBSDevSubsystem::NumPages();
+	const TArray<int32>& Order = PageOrder();
+	int32 Position = 0;
+	float TopY = Content.Min.Y;
+	for (const FGroup& Group : Groups)
+	{
+		const float Pitch = TabPitch;
+		AddText(EText::Group, FBox2f(FVector2f(TabLeft + 6.f, TopY), FVector2f(TabRight, TopY + GroupHeight)), Group.Title);
+		float TabY = TopY + GroupHeight;
+		for (const TCHAR* Name : Group.Pages)
+		{
+			if (!Name) break;
+			FItem& Tab = Items.AddDefaulted_GetRef();
+			Tab.Kind = EKind::Tab;
+			Tab.Index = Order[Position++];
+			Tab.Button.Label = Dev->HasRealmPanelAccess() && Tab.Index == 5 ? TEXT("Players") : Name;
+			Tab.Rect = FBox2f(FVector2f(TabLeft, TabY), FVector2f(TabRight, TabY + Pitch - 2.f));
+			TabY += Pitch;
+		}
+		TopY = TabY + 4.f;
+	}
+	if (Addons)
+	{
+		ContentHeight = 0.f;
+		if (Addons->HasDialog())
+			for (FItem& Item : Items) Item.Button.bEnabled = false;
+		const auto& Controls = Addons->Layout(Content);
+		for (int32 I = 0; I < Controls.Num(); ++I)
+		{
+			const auto& Control = Controls[I];
+			FItem& Item = Items.AddDefaulted_GetRef();
+			Item.Kind = EKind::Addon;
+			Item.Index = I;
+			Item.Rect = Control.Rect;
+			Item.RowLabel = Control.Row;
+			Item.Button.Label = Control.Label;
+			Item.Button.Line = Control.Command;
+			Item.Button.bEnabled = Control.bEnabled;
+		}
+		return;
+	}
 	for (const FBSDevSection& Section : Sections)
 	{
 		AddText(EText::Title, FBox2f(FVector2f(Content.Min.X, Y), FVector2f(Content.Max.X, Y + TitleHeight - 6.f)), Section.Title);
@@ -176,6 +270,33 @@ void SBSDevPanel::Layout() const
 			}
 			Y += 4.f;
 		}
+		if (!Section.LevelCosts.IsEmpty())
+		{
+			const auto& Costs = Section.LevelCosts;
+			int32 Peak = 1;
+			for (int32 Cost : Costs) Peak = FMath::Max(Peak, Cost);
+			const float Step = Width / FMath::Max(1, Costs.Num());
+			for (int32 I = 0; I < Costs.Num(); ++I)
+			{
+				const float X = Content.Min.X + I * Step;
+				const float H = FMath::Max(2.f, 72.f * Costs[I] / Peak);
+				Rules.Add(FBox2f(FVector2f(X, Y + 72.f - H), FVector2f(X + Step * 0.88f, Y + 72.f)));
+			}
+			Y += 82.f;
+		}
+		if (!Section.Facts.IsEmpty())
+		{
+			const float CellWidth = (Width - 16.f) * 0.5f;
+			for (int32 I = 0; I < Section.Facts.Num(); ++I)
+			{
+				const float X = Content.Min.X + (I % 2) * (CellWidth + 16.f);
+				const float Top = Y + (I / 2) * FactHeight;
+				const float Split = X + CellWidth * 0.53f;
+				AddText(EText::Fact, FBox2f(FVector2f(X, Top), FVector2f(Split, Top + FactHeight - 2.f)), Section.Facts[I].Key);
+				AddText(EText::Value, FBox2f(FVector2f(Split, Top), FVector2f(X + CellWidth, Top + FactHeight - 2.f)), Section.Facts[I].Value);
+			}
+			Y += ((Section.Facts.Num() + 1) / 2) * FactHeight + 6.f;
+		}
 		for (const FBSDevRow& Row : Section.Rows)
 		{
 			const bool bLabelled = !Row.Label.IsEmpty();
@@ -183,7 +304,9 @@ void SBSDevPanel::Layout() const
 			if (bLabelled)
 			{
 				// The label at the left, its note before the buttons, the buttons at the right.
-				const float ButtonsWidth = Row.Buttons.Num() * SmallButton + FMath::Max(Row.Buttons.Num() - 1, 0) * 8.f;
+				const bool bXP = Dev->GetPage() == UBSDevSubsystem::PageByWord(TEXT("Game rules")) && Row.Buttons.Num() >= 3;
+				const float CellWidth = bXP ? (Row.Buttons.Num() == 3 ? 82.f : 60.f) : SmallButton;
+				const float ButtonsWidth = Row.Buttons.Num() * CellWidth + FMath::Max(Row.Buttons.Num() - 1, 0) * 8.f;
 				const float LabelRight = Content.Max.X - ButtonsWidth - 12.f;
 				if (Row.bTall)
 				{
@@ -210,9 +333,9 @@ void SBSDevPanel::Layout() const
 					Item.Button = Each;
 					Item.RowLabel = Row.Label;
 					const float Top = Y + (Height - ButtonHeight) * 0.5f;
-					Item.Rect = FBox2f(FVector2f(X, Top), FVector2f(X + SmallButton, Top + ButtonHeight));
+					Item.Rect = FBox2f(FVector2f(X, Top), FVector2f(X + CellWidth, Top + ButtonHeight));
 					Items.Add(Item);
-					X += SmallButton + 8.f;
+					X += CellWidth + 8.f;
 				}
 			}
 			else
@@ -234,6 +357,22 @@ void SBSDevPanel::Layout() const
 		Y += SectionGap;
 	}
 	ContentHeight = Y + Scroll - Content.Min.Y;
+	// Live lists can shrink while scrolled to their last entry.
+	const float Excess = Scroll - FMath::Max(ContentHeight - Content.GetSize().Y, 0.f);
+	if (Excess > 0.f)
+	{
+		Scroll -= Excess;
+		const FVector2f Shift(0.f, Excess);
+		for (FItem& Item : Items)
+		{
+			if (Item.Kind == EKind::Button) Item.Rect = Item.Rect.ShiftBy(Shift);
+		}
+		for (FTextItem& Text : Texts)
+		{
+			if (Text.Kind != EText::Group) Text.Rect = Text.Rect.ShiftBy(Shift);
+		}
+		for (FBox2f& Rule : Rules) Rule = Rule.ShiftBy(Shift);
+	}
 	// Only what lies wholly inside the content's box is drawn and takes a click.
 	for (FItem& Item : Items)
 	{
@@ -254,6 +393,18 @@ void SBSDevPanel::Activate(const FItem& Item)
 	Dev->NoteActivated(ItemKey(Item));
 	switch (Item.Kind)
 	{
+	case EKind::Addon:
+		if (!Item.Button.Line.IsEmpty())
+		{
+			Dev->Press(Item.Button);
+			if (Addons) Addons->Message = Dev->GetAnswer();
+		}
+		else if (Addons)
+		{
+			if (const UBSUISubsystem* UI = UBSUISubsystem::Get(Dev)) UI->PlaySound(TEXT("click"));
+			Addons->Activate(Item.Index);
+		}
+		break;
 	case EKind::Close:
 		Dev->SetPanelOpen(false, Dev->ClickWhy(TEXT("its X")));
 		break;
@@ -270,6 +421,32 @@ void SBSDevPanel::Activate(const FItem& Item)
 		BuiltPage = INDEX_NONE;   // a switch's state shows at once
 		break;
 	}
+}
+
+FReply SBSDevPanel::OnKeyChar(const FGeometry&, const FCharacterEvent& Event)
+{
+	if (!Owner.IsValid() || !Owner->IsPlayerSearchActive()) return FReply::Unhandled();
+	Owner->PlayerSearchChar(Event.GetCharacter());
+	BuiltPage = INDEX_NONE;
+	return FReply::Handled();
+}
+
+FReply SBSDevPanel::OnKeyDown(const FGeometry&, const FKeyEvent& Event)
+{
+	if (!Owner.IsValid() || !Owner->IsPlayerSearchActive()) return FReply::Unhandled();
+	if (Event.GetKey() == EKeys::Enter || Event.GetKey() == EKeys::Escape)
+	{
+		Owner->EndPlayerSearch();
+		FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		return FReply::Handled();
+	}
+	return FReply::Handled();
+}
+
+void SBSDevPanel::OnFocusLost(const FFocusEvent& Event)
+{
+	SLeafWidget::OnFocusLost(Event);
+	if (Owner.IsValid()) Owner->EndPlayerSearch();
 }
 
 FReply SBSDevPanel::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent)
@@ -294,10 +471,12 @@ FReply SBSDevPanel::OnMouseButtonDown(const FGeometry& MyGeometry, const FPointe
 	Layout();
 	for (const FItem& Item : Items)
 	{
-		if (Item.bShown && BSDevPanel::InBox(Item.Rect, Local))
+		if (Item.bShown && Item.Button.bEnabled && BSDevPanel::InBox(Item.Rect, Local))
 		{
 			const FItem Copy = Item;
 			Activate(Copy);
+			if (Dev->IsPlayerSearchActive()) return FReply::Handled().SetUserFocus(SharedThis(this));
+			if (HasKeyboardFocus()) FSlateApplication::Get().SetAllUserFocusToGameViewport();
 			break;
 		}
 	}
@@ -390,7 +569,7 @@ bool SBSDevPanel::FindButton(const FString& Words, FVector2f& OutAbsolute, FStri
 	for (int32 Pass = 0; Pass < 2 && Found == INDEX_NONE; ++Pass)
 	{
 		// The page's buttons first, then the tabs; the exact words before a beginning of them.
-		for (const EKind Kind : { EKind::Button, EKind::Tab })
+		for (const EKind Kind : { EKind::Addon, EKind::Button, EKind::Tab })
 		{
 			for (int32 Index = 0; Index < Items.Num() && Found == INDEX_NONE; ++Index)
 			{
@@ -442,7 +621,8 @@ int32 SBSDevPanel::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	const FBox2f Frame(FVector2f::ZeroVector, Size);
 	Layout();
 
-	BSUIPaintWindowFrame(Paint, Frame, TEXT("Admin panel"), Pointer);
+	const FString PageTitle = Dev->GetPage() == 9 && Dev->IsServerToolsOpen() ? TEXT("Server") : Dev->HasRealmPanelAccess() && Dev->GetPage() == 5 ? TEXT("Players") : UBSDevSubsystem::PageName(Dev->GetPage());
+	BSUIPaintWindowFrame(Paint, Frame, (FBSText::GetLanguage().StartsWith(TEXT("fr")) ? TEXT("Administration   /   ") : TEXT("Admin panel   /   ")) + BSDevPanel::NavigationLabel(PageTitle), Pointer);
 	// The tabs, the rule beside them, the page.
 	for (const FItem& Item : Items)
 	{
@@ -454,15 +634,17 @@ int32 SBSDevPanel::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 		if (bSelected)
 		{
 			Paint.Piece(TEXT("plate_row_selected"), Item.Rect);
+			Paint.Fill(FBox2f(Item.Rect.Min + FVector2f(3.f, 4.f), FVector2f(Item.Rect.Min.X + 6.f, Item.Rect.Max.Y - 4.f)), Style.Color(TEXT("thread.400")));
 		}
 		else if (BSDevPanel::InBox(Item.Rect, Pointer))
 		{
 			Paint.Piece(TEXT("plate_row_hover"), Item.Rect);
 		}
-		Paint.Text(Item.Button.Label, Style.Type(bSelected ? TEXT("body.bold") : TEXT("body")), FBox2f(Item.Rect.Min + FVector2f(14.f, 0.f), Item.Rect.Max - FVector2f(8.f, 0.f)),
+		Paint.Text(BSDevPanel::NavigationLabel(Item.Button.Label), Style.Type(bSelected ? TEXT("body.bold") : TEXT("body")), FBox2f(Item.Rect.Min + FVector2f(14.f, 0.f), Item.Rect.Max - FVector2f(8.f, 0.f)),
 			Style.Color(bSelected ? TEXT("ivory") : TEXT("thread.300")), EBSUIAlign::Left);
 	}
-	Paint.Text(TEXT("F1 or Esc closes it"), Style.Type(TEXT("small")), FBox2f(FVector2f(BSDevPanel::TabLeft + 14.f, Size.Y - 52.f), FVector2f(BSDevPanel::TabRight, Size.Y - 30.f)),
+	Paint.Fill(FBox2f(FVector2f(BSDevPanel::TabLeft, Size.Y - 58.f), FVector2f(Size.X - 24.f, Size.Y - 57.f)), Style.Color(TEXT("thread.400"), 0.35f));
+	Paint.Text(FBSText::GetLanguage().StartsWith(TEXT("fr")) ? TEXT("F1  /  Échap    Fermer") : TEXT("F1  /  Esc    Close"), Style.Type(TEXT("small")), FBox2f(FVector2f(BSDevPanel::TabLeft + 14.f, Size.Y - 52.f), FVector2f(BSDevPanel::TabRight, Size.Y - 30.f)),
 		Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 	Paint.Fill(FBox2f(FVector2f(BSDevPanel::ContentLeft - 16.f, 64.f), FVector2f(BSDevPanel::ContentLeft - 15.f, Size.Y - 24.f)), Style.Color(TEXT("thread.400"), 0.26f));
 
@@ -483,8 +665,21 @@ int32 SBSDevPanel::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 		}
 		switch (Text.Kind)
 		{
+		case EText::Fact:
+		case EText::Value:
+		{
+			const bool bValue = Text.Kind == EText::Value;
+			Paint.Fill(Text.Rect, Style.Color(TEXT("thread.400"), 0.07f));
+			FBox2f Cell = Text.Rect;
+			Cell.Min.X += 8.f;
+			Cell.Max.X -= 8.f;
+			Paint.Text(Text.Text, Style.Type(bValue ? TEXT("body.bold") : TEXT("body")), Cell,
+				Style.Color(bValue ? TEXT("thread.300") : TEXT("ivory.soft")), bValue ? EBSUIAlign::Right : EBSUIAlign::Left);
+			break;
+		}
+		case EText::Group:
 		case EText::Title:
-			Paint.Text(Text.Text, Style.Type(TEXT("label")), Text.Rect, Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
+			Paint.Text(BSDevPanel::NavigationLabel(Text.Text), Style.Type(TEXT("label")), Text.Rect, Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
 			break;
 		case EText::Note:
 			Paint.Text(Text.Text, Style.Type(TEXT("small")), Text.Rect, Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
@@ -562,7 +757,8 @@ int32 SBSDevPanel::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeom
 	}
 	// The foot: what is happening, or the last answer.
 	const FString Busy = Dev->DescribeBusy();
-	const FString& Said = Busy.IsEmpty() ? Dev->GetAnswer() : Busy;
+	if (Addons) Addons->Draw(Paint, Pointer);
+	const FString& Said = Busy.IsEmpty() ? (Addons ? Addons->Message : Dev->GetAnswer()) : Busy;
 	Paint.Text(Said, Style.Type(TEXT("small")), FBox2f(FVector2f(Content.Min.X, Size.Y - 52.f), FVector2f(Content.Max.X, Size.Y - 30.f)),
 		Style.Color(Busy.IsEmpty() && Dev->IsAnswerBad() ? TEXT("chat.error") : TEXT("ivory.soft")), EBSUIAlign::Left);
 	return Paint.GetLayer();

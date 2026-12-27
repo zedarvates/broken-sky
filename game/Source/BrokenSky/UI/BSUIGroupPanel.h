@@ -133,6 +133,9 @@ public:
 
 	/** Who waits for an answer, the oldest of them, as this frame saw it. */
 	bool HasCall() const { return bCall; }
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	bool bDragTestCall = false;
+#endif
 	const FBSNetPartyCall* GetCall() const { return bCall ? &Call : nullptr; }
 	/** The window's place takes the mouse: while somebody waits, and for the machine's double click time after (FBSUIPressMark). */
 	bool HoldsAsk() const;

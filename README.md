@@ -1,42 +1,48 @@
 # The Broken Sky · Ultimate Odycer
 
-**English** · [Français](README.fr.md) · [Development branch](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) · [Original game](https://github.com/witnesstodark/broken-sky) · [Compare the code](https://github.com/zedarvates/broken-sky/compare/6d76844bbeaf478773c5150b855a810da20c7813...69fc9fd9f0c364a50a8dd354f5d7237d1db077a6)
+**English** · [Français](README.fr.md) · [Build guide](docs/BUILDING.md) · [Menu guide](docs/MENU_INVENTORY.md) · [Original game](https://github.com/witnesstodark/broken-sky)
 
-This fork of Stefan Vaskevich’s Unreal Engine 5.9 MMO adds a choice of servers, in-game administration and a way to test multiplayer rules on Ultimate Odycer. Solo play and Unreal realms remain available.
+Explore the valley on foot or horseback, pick up your first quest at Valley Gate and trade what you find with other players. This fork of Stefan Vaskevich’s game brings together solo play, Unreal multiplayer realms and an experimental Ultimate Odycer integration.
 
-![Opening the micro menu, administration dashboard and add-on manager](docs/media/odycer/admin.webp)
+![Opening the in-game admin panel and add-on settings in a development build](docs/media/odycer/admin.webp)
 
-*From the character window to the admin dashboard and add-on controls in a development build. All six animations use in-game screenshots.*
+## Choose how to play
 
-## Which version should I use?
+| Mode | First steps | Requirements |
+|---|---|---|
+| Solo | Choose **Play solo**. At Valley Gate, press **F** to talk to Hegga and **Y** to accept her quest. | A local build and the valley assets. |
+| Unreal realm | Pick a server to join a party, form a guild or trade with another player. | A [realm and accounts service](server/README.md). |
+| West Field | Try the [character sheet](docs/ODYCER_GEAR.md), inventory and server-confirmed titles. | A [local gateway](server/odycer/README.md) and a separately supplied Zig Server V2 build. This private test covers part of the valley. |
 
-| Version | What you get |
-|---|---|
-| [Original project](https://github.com/witnesstodark/broken-sky/tree/6d76844bbeaf478773c5150b855a810da20c7813) | Solo play, multiplayer realms and six interface languages. This fork’s `main` keeps that game code. |
-| [`ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer) | Build this branch for the server picker, optional Odycer login, micro menu, admin tools, news panel and experimental Zig integration. The comparison above covers 81 commits up to `69fc9fd`. |
-| **Menus and 11 languages** | Also on `ultimate-odycer`, the title and settings update adds the language picker, five more translations, editable announcements and versioned terms. [Illustrated guide](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/MENU_INVENTORY.md) · [Server editing guide](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/server/accounts/README.md) |
+## What’s new
 
-## Playing and hosting
+- **Interface** — Move windows, browse [achievements and trophies](docs/ACHIEVEMENTS.md) and search the Atlas for your next goal. Eleven languages are available.
+- **Economy** — Explore [professions](docs/PROFESSIONS.md), the [realm auction house](docs/AUCTIONS.md) and [West Field trading](docs/HDV_ODYCER.md).
+- **Administration** — In development builds, press **F1** to explore [203 rule settings](docs/F1_RULES_CATALOG.md) or manage [add-ons](docs/F1_ADDONS.md). The [GitHub feed](https://github.com/zedarvates/broken-sky-addons) distributes configuration packages. Available actions depend on the server and your permissions.
 
-- **Choose a server.** Enter the host and ports in the picker. Optional Odycer sign-in lets the accounts service handle login while Unreal continues to run the realm. See [account setup](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/server/odycer/README.md).
-- **Manage a test session.** The micro menu brings character tools together. In development builds, the admin panel lets you inspect server information, check add-on status and toggle modules.
-- **Test server rules.** A separate [private Zig world](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_FULL_AUTHORITY.md) prototype covers selected encounters in West Field, level and XP updates, party controls and faction standings. It needs a compatible external Zig Server V2. The full valley still runs in Unreal.
+## Build on Windows
 
-## What the optimizations change
+Both `main` and `ultimate-odycer` carry this version. Install Unreal Engine 5.9, Visual Studio 2022 with C++ game tools, PowerShell 7, Python 3.11 and Git LFS. Allow about 15 GB for the project, including a separate asset download of about 4.3 GB.
 
-| Change | Effect and limits |
-|---|---|
-| [Distant trees](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | The actor now ticks every 0.2 s. At 60 fps that schedules about 5 checks per second instead of 60, roughly 92% fewer. A tree update can wait until the next check. |
-| [Navigation](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | `DynamicModifiersOnly` reuses baked navigation geometry. Runtime modifiers can change paths, while new walkable geometry needs an updated bake. |
-| [Inventory replication](https://github.com/zedarvates/broken-sky/commit/12681e29cba911d073f8cbb9b66a02f72bed43cc) | Unreal’s Fast Array tracks changed bag slots. A sparse equipment list omits empty slots. The actual bandwidth saving depends on inventory activity. |
+```powershell
+git lfs install
+git clone https://github.com/zedarvates/broken-sky.git broken-sky
+Set-Location broken-sky
+python game/Tools/get_assets.py
+$env:BROKEN_SKY_ENGINE = "C:\Program Files\Epic Games\UE_5.9"
+python game/Tools/setup.py
+pwsh -File game/Tools/build.ps1
+```
 
-**Time on the server’s simulation thread.** In a [single-client selection test](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/evidence/prefetch_43b_proof.json), the external Zig server spent **4.9282 ms → 0.009 ms** claiming the character reference during a tick with prefetch enabled. That freed **4.9192 ms** in this step. Background work took about 11.085 ms. This sample measures neither total login time nor client frame rate. [Test conditions](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ODYCER_AUTHORITY.md)
+Open `game/BrokenSky.uproject` and load `Content/BrokenSky/Maps/L_Zone` to explore the valley. The editor starts on the small test map. For the offline player guide, open `wiki/index.html`.
+
+[Test scenarios](game/Tools/Tests/README.md) · [Contributing](CONTRIBUTING.md) · [Zig integration scope](docs/ODYCER_FULL_AUTHORITY.md) · [Server migration](docs/ULTIMATE_ODYCER_MIGRATION.md)
 
 ## In-game menus · from launch to play
 
 ### A shorter route to solo play
 
-The earlier local title screen put language selection below the main actions. The new one keeps **Play solo** next to the server picker when the accounts service is configured. The last two frames show that layout in English and French. Unavailable actions, including the intro video, appear dimmed.
+The title screen offers solo play and a realm picker when an accounts service is configured. Unavailable actions appear dimmed.
 
 ![Before and after the local title redesign, with the separate language button removed](docs/media/odycer/title.webp)
 
@@ -46,7 +52,7 @@ Open **Settings → General → Language** from the title, or press **Esc** in g
 
 ![General settings and the open language list in French, then settings in English](docs/media/odycer/languages.webp)
 
-The development branch adds **French, Italian, German, Korean and Arabic** to English, Russian, Spanish (Spain), Portuguese (Brazil), Simplified Chinese and Japanese. Automated checks cover 4,710 source entries in each of the ten translated catalogs, including formatting arguments and font coverage. Native-speaker review remains open.
+This fork adds **French, Italian, German, Korean and Arabic** to English, Russian, Spanish (Spain), Portuguese (Brazil), Simplified Chinese and Japanese. Automated checks cover 4,870 source entries in each of the ten translated catalogs, including formatting arguments and font coverage. Native-speaker review remains open.
 
 ### Update announcements and terms without rebuilding the game
 
@@ -63,21 +69,15 @@ Open the pause menu, choose the adventure guide and jump to a character panel. D
 
 ![Pause menu, adventure guide and character sheet on the Unreal test map](docs/media/odycer/guide.webp)
 
-## Build the public development branch
+## What the optimizations change
 
-Use Windows, Unreal Engine 5.9, Visual Studio 2022 with C++ game tools, PowerShell 7, Python 3.11 and Git LFS. Allow about 15 GB of free space. The asset downloader fetches about 4.3 GB and can resume.
+| Change | Effect and limits |
+|---|---|
+| [Distant trees](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | The actor now ticks every 0.2 s. At 60 fps that schedules about 5 checks per second instead of 60, roughly 92% fewer. A tree update can wait until the next check. |
+| [Navigation](https://github.com/zedarvates/broken-sky/commit/497d203104f7dddd23b1673b4b566d8ad87274ab) | `DynamicModifiersOnly` reuses baked navigation geometry. Runtime modifiers can change paths, while new walkable geometry needs an updated bake. |
+| [Inventory replication](https://github.com/zedarvates/broken-sky/commit/12681e29cba911d073f8cbb9b66a02f72bed43cc) | Unreal’s Fast Array tracks changed bag slots. A sparse equipment list omits empty slots. The actual bandwidth saving depends on inventory activity. |
 
-```powershell
-git lfs install
-git clone --branch ultimate-odycer https://github.com/zedarvates/broken-sky.git broken-sky
-Set-Location broken-sky
-python game/Tools/get_assets.py
-$env:BROKEN_SKY_ENGINE = "C:\Program Files\Epic Games\UE_5.9"
-python game/Tools/setup.py
-pwsh -File game/Tools/build.ps1
-```
-
-[Build and run](docs/BUILDING.md) · [Wiki · open `wiki/index.html` locally](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer/wiki) · [Contributing](CONTRIBUTING.md) · [Server migration](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/docs/ULTIMATE_ODYCER_MIGRATION.md) · [Hosting notes](https://github.com/zedarvates/broken-sky/blob/ultimate-odycer/README.md#hostinger-game-server-prompt)
+**Time on the server’s simulation thread.** In a [single-client selection test](docs/evidence/prefetch_43b_proof.json), the external Zig server spent **4.9282 ms → 0.009 ms** claiming the character reference during a tick with prefetch enabled. That freed **4.9192 ms** in this step. Background work took about 11.085 ms. This sample measures neither total login time nor client frame rate. [Test conditions](docs/ODYCER_AUTHORITY.md)
 
 ## Hostinger prompt for the private Zig world
 

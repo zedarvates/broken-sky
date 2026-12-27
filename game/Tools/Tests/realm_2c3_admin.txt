@@ -1,0 +1,38 @@
+# Disposable realm only. See docs/REALM_ADMIN_2C3.md
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -153059 56951 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Dashboard
+14.0 BSDevClick Firewall
+17.0 shot realm_2c3_empty
+18.0 BSDevClick Enter IP
+19.0 BSDev query 192.0.2.58
+20.0 BSDevClick Add IP
+21.0 BSDevClick 1 hour
+22.0 BSDevClick Spam
+23.0 shot realm_2c3_manual
+24.0 BSDevClick Confirm block
+27.0 BSDevClick Enter IP
+28.0 BSDev query 192.0.2.58
+29.0 BSDevClick Search IP
+31.0 shot realm_2c3_search
+32.0 BSDevClick Remove 192.0.2.58
+34.0 BSDevClick Confirm removal
+36.0 shot realm_2c3_removed
+37.0 BSDev page Dashboard
+39.0 BSDevClick Accounts
+42.0 BSDevClick #3
+45.0 shot realm_2c3_profile
+46.0 BSDevClick Block IP
+49.0 shot realm_2c3_target
+50.0 BSDevClick Confirm block
+54.0 shot realm_2c3_active
+55.0 BSNetSee still who=Vaenor
+57.0 BSDev page Dashboard
+59.0 BSDevClick Server controls
+61.0 BSDevClick 30 seconds
+62.0 BSDevClick Confirm restart
+66.0 shot realm_2c3_restart
+115.0 quit

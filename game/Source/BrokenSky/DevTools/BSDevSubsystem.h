@@ -97,11 +97,11 @@ struct FBSDevQuest
 	TArray<TArray<FBSDevQuestObjective>> Steps;
 };
 
-/** A button: its words and the console line it sends. */
 struct FBSDevButton
 {
 	FString Label;
 	FString Line;
+	int32 RealmValue = 0; // For realm buttons Line is a local action key, never a command to execute.
 	bool bOn = false;
 	bool bEnabled = true;
 	FName ItemId;
@@ -129,9 +129,10 @@ struct FBSDevSection
 {
 	FString Title;
 	FString Note;
+	TArray<TPair<FString, FString>> Facts; // Read-only values before the actions.
 	TArray<FBSDevRow> Rows;
-	/** Buttons on a line, for rows without a label. */
-	int32 Columns = 3;
+	int32 Columns = 3; // Buttons on a line for rows without a label.
+	TArray<int32> LevelCosts;
 };
 
 /**
@@ -152,6 +153,12 @@ class BROKENSKY_API UBSDevSubsystem : public UTickableWorldSubsystem
 
 public:
 	static UBSDevSubsystem* Get(const UObject* WorldContext);
+	bool IsRealmAdmin(const APlayerController* Player) const;
+	bool HasRealmPanelAccess() const;
+	bool IsServerToolsOpen() const { return bServerTools; }
+	bool IsPlayerSearchActive() const;
+	void PlayerSearchChar(TCHAR Ch);
+	void EndPlayerSearch();
 	bool IsStoryScene() const { return bRecordingHero && bStoryScene; }
 
 	// UWorldSubsystem
@@ -225,6 +232,69 @@ public:
 	const TArray<FBSDevTime>& GetTimes() const { return Times; }
 
 private:
+	void BuildRulePage(TArray<FBSDevSection>& Out) const;
+	void PressRule(const FBSDevButton& Button);
+	int32 RuleGroup = 0;
+	int32 DraftRevision = 0;
+	TArray<int32> RuleDraft;
+	TSet<int32> RuleStars;
+	FString RuleQuery;
+	bool bRuleSearch = false;
+	void RegisterRealmAdmin();
+	void TickRealmAdmin();
+	void RequestRealmPanel();
+	void PressRealmButton(const FBSDevButton& Button);
+	void BuildRealmPage(int32 InPage, TArray<FBSDevSection>& Out) const;
+	void ServeRealmAction(APlayerController* From, APawn* Pawn, const struct FBSNetArgs& Args);
+	void ReceiveRealmPanel(const struct FBSNetArgs& Args);
+	bool SetRealmAddon(int32 Index, bool bEnabled);
+	int32 RealmAddonState() const;
+	TSet<FString> RealmAdmins;
+	FString GradeDraft;
+	bool bGradeEditor = false;
+	TMap<TWeakObjectPtr<APlayerController>, FTransform> StaffReturns;
+	TSet<TWeakObjectPtr<APlayerController>> StaffJail;
+	TArray<int32> RealmStats;
+	TArray<FString> RealmDetails;
+	TArray<FString> RealmAudit;
+	TArray<FString> RealmJournalView;
+	FString PlayerQuery;
+	FString NoticeDraft;
+	bool bServerTools = false;
+	bool bAccountView = false;
+	bool bFirewallView = false;
+	FString RuleAddress;
+	int32 RemoveIpId = 0;
+	TArray<FString> AccountRows;
+	FString AccountFilter = TEXT("all");
+	FString AccountSearch;
+	FString PendingSanction;
+	FString SanctionReason = TEXT("Rules");
+	int32 SanctionMinutes = 15;
+	int32 AccountSerial = 0;
+	int32 SelectedAccount = 0;
+	int32 AccountPage = 0;
+	int32 PendingRestartSeconds = 0;
+	double ConfirmRestartUntil = 0;
+	int32 ProfileHandle = INDEX_NONE;
+	bool bEditingPlayerQuery = false;
+	bool bShowJournal = false;
+	void AuditIntervention(APlayerController* From, int32 Op, int64 TargetId, const TCHAR* Outcome);
+	double RealmOpenUntil = 0;
+	double RealmAccessUntil = 0;
+	double RealmRefreshAt = 0;
+	bool bOpeningFromServer = false;
+	int32 RealmSequence = 0;
+	int32 RealmOpenRequest = 0;
+	struct FRealmCooldown
+	{
+		double Action = 0;
+		double Refresh = 0;
+		int32 NextTarget = 0;
+		TMap<TWeakObjectPtr<APlayerController>, int32> Targets;
+	};
+	TMap<TWeakObjectPtr<APlayerController>, FRealmCooldown> RealmNextAction;
+
 	struct FHold
 	{
 		bool bActive = false;
@@ -268,7 +338,7 @@ private:
 	// The teleport.
 	void Teleport(const FBSDevPlace& Place);
 	void BeginHold(const FBSDevPlace& Place);
-	bool FindGround(const FBSDevPlace& Place, FVector& OutGround, float& OutAway, bool& bOutOpen) const;
+	bool FindGround(const FBSDevPlace& Place, FVector& OutGround, float& OutAway, bool& bOutOpen, const ACharacter* ForHero = nullptr) const;
 	void TickHold();
 	void FinishHold(bool bReady, const FString& Why);
 	/** A teleport given up: the held body walks again, a loading screen's late call finds no request. */
@@ -333,6 +403,8 @@ private:
 	// The panel and the keys.
 	bool bPanelOpen = false;
 	int32 Page = 0;
+	void RefreshTickets();
+	FBSDevSection RecentTickets;
 	FString Answer;
 	bool bAnswerBad = false;
 	TSharedPtr<SWidget> Root;

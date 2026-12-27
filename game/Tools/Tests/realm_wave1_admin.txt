@@ -1,0 +1,31 @@
+# Wave 1b realm admin: read-only health, roster, freeze and mute. Two disposable verified heroes on L_Zone.
+# Server StartPlace=pl_dawnglade_square, Saelis only in BS_REALM_ADMINS. BSNetStartTogether synchronizes the pair.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+10.0 BSUIKey F1
+13.0 BSDevExpect panel 1
+14.0 BSDevExpect realmhero Saelis none
+15.0 BSDev page Dashboard
+17.0 BSDevExpect page Dashboard
+18.0 BSDevExpect button Dashboard kick
+19.0 BSDevExpect button Dashboard freeze
+20.0 BSDevExpect button Dashboard mute
+21.0 shot realm_1b_dashboard
+23.0 BSDevClick Freeze
+25.0 BSDevClick Mute
+27.0 BSNetStartTogether 2
+28.0 BSDevExpect button Dashboard unfreeze
+29.0 BSDevExpect button Dashboard unmute
+30.0 shot realm_1b_locked
+35.0 BSNetChatSeen blocked 0 say Vaenor blockedwave
+37.0 BSDevClick Unfreeze
+39.0 BSDevClick Unmute
+41.0 BSNetStartTogether 2
+42.0 BSDevExpect button Dashboard freeze
+43.0 BSDevExpect button Dashboard mute
+44.0 shot realm_1b_released
+45.0 BSUIKey F1
+46.0 BSDevExpect panel 0
+50.0 BSNetChatSeen restored 1 say Vaenor clearwave
+51.0 shot realm_1b_received
+54.0 quit

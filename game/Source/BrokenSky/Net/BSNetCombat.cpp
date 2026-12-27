@@ -1,10 +1,15 @@
 #include "BSNetCombat.h"
+#include "BSPlayerState.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSNetChat.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
 #include "BSCombatSubsystem.h"
+#include "BSDuelMath.h"
+#include "BSDuelRules.h"
+#include "BSGameState.h"
 #include "BSNet.h"
+#include "BSNetRealm.h"
 #include "BSNetRequests.h"
 #include "BSNetSettings.h"
 #include "BSNetSkill.h"
@@ -16,6 +21,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "LandscapeHeightfieldCollisionComponent.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "Misc/ScopeExit.h"
@@ -29,6 +35,37 @@ namespace
 	const FName AskStateAgain(TEXT("combat.state_again"));
 	const FName AskRelease(TEXT("combat.release"));
 	const FName AskAttack(TEXT("combat.attack"));
+
+#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+	const FName AskChoice(TEXT("combat.preference"));
+
+	void AskCombatPreference(UWorld* World, const TArray<FString>& Args, bool bCombat)
+	{
+		if (!World || BSIsOdycerClient() || Args.Num() != 1
+			|| (Args[0] != TEXT("0") && Args[0] != TEXT("1") && !(bCombat && Args[0] == TEXT("2")))) return;
+		const int32 Choice = FCString::Atoi(*Args[0]);
+		if (FBSNet::IsJoinedClient(World))
+		{
+			FBSNetRequests::Send(World, AskChoice, FBSNetArgs().AddInt(bCombat ? 1 : 0).AddInt(Choice));
+		}
+		else if (FBSNet::IsSinglePlayer(World) && !bCombat)
+		{
+			APlayerController* PC = World->GetFirstPlayerController();
+			if (PC) UBSDuelRules::SetChoice(PC, PC->GetPawn(), false, Choice);
+		}
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GBSPvP(TEXT("BSPvP"), TEXT("0 opts out, 1 accepts PvP, 2 also accepts common loot loss."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			AskCombatPreference(World, Args, true);
+		}));
+	FAutoConsoleCommandWithWorldAndArgs GBSLockXP(TEXT("BSLockXP"), TEXT("0 resumes XP, 1 freezes personal XP if allowed."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			AskCombatPreference(World, Args, false);
+		}));
+#endif
 
 	/** What came of a skill the server used for a hero, counted: in tests, which skill of whose started and whether its
 	 *  target is one hero's own (his: TargetFor gives him nobody else's); and why it was refused, in tests by hero too
@@ -401,6 +438,21 @@ void UBSNetCombatSubsystem::RegisterOnce()
 	}
 	bDone = true;
 
+#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
+	FBSNetRequests::Handle(AskChoice, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	{
+		if (Args.Ints.Num() != 2 || !Args.Actors.IsEmpty() || !Args.Names.IsEmpty() || !Args.Text.IsEmpty()
+			|| !Args.Floats.IsEmpty() || (Args.Int(0) != 0 && Args.Int(0) != 1)
+			|| !UBSDuelRules::SetChoice(From, Hero, Args.Int(0) == 1, Args.Int(1)))
+		{
+			FBSNetRequests::Refuse(Hero, AskChoice, TEXT("invalid or disabled combat preference"), true);
+			return;
+		}
+		FBSNetRequests::NoteDone();
+		FBSNetRequests::CountFor(Args.Int(0) == 1 ? TEXT("combat.pvp_choice") : TEXT("combat.xp_choice"), Hero);
+	});
+#endif
+
 	// A client: what the player's own hero asks goes to the server. Every other unit on a client asks nothing (its
 	// brain does not run there), and in single player and on the server the unit plays by its rules itself.
 	UBSCombatComponent::AsksServerFor = [](const UBSCombatComponent& Unit) -> bool
@@ -537,7 +589,7 @@ void UBSNetCombatSubsystem::RegisterOnce()
 		TEXT("net.clock_void"), TEXT("net.clock_ran_ahead"), TEXT("net.clock_fixed_step"), TEXT("net.clock_dilation_held"),
 		TEXT("net.clock_guard_new"), TEXT("net.clock_void_told_late"), TEXT("net.drop_rule_checked"), TEXT("net.drop_rule_wrong")});
 	// (Counted for each player's hero as well, in a game started for tests: FBSNetRequests::CountFor.)
-	FBSNetRequests::MayCountForHero({TEXT("combat.aim_taken"), TEXT("combat.aim_left_out"), TEXT("combat.dash_shown_taken"), TEXT("combat.dash_shown_unknown"),
+	FBSNetRequests::MayCountForHero({TEXT("combat.pvp_choice"), TEXT("combat.xp_choice"), TEXT("combat.aim_taken"), TEXT("combat.aim_left_out"), TEXT("combat.dash_shown_taken"), TEXT("combat.dash_shown_unknown"),
 		TEXT("combat.dash_shown_bad_stamp"), TEXT("combat.dash_shown_other_player"),
 		// (tests: his skills that started at a target that is one hero's own; the units of that kind his rings picked; his
 		// blows and skills that hurt such a unit)
@@ -630,12 +682,36 @@ void UBSNetCombatSubsystem::RegisterOnce()
 			Unit->OnSkillRefused.Broadcast(Unit, Skill.Id, AimWhy);
 			return;
 		}
+		if (Slot == 1 && Aimed && !Unit->IsHostileTo(Aimed) && UBSDuelRules::CanFight(Unit, Aimed))
+		{
+			const EBSSkillResult DuelResult = UBSDuelRules::Strike(Unit, Aimed, Skill);
+			if (DuelResult != EBSSkillResult::Started) Unit->OnSkillRefused.Broadcast(Unit, Skill.Id, DuelResult);
+			CountSkillResult(Hero, *Unit, Skill, DuelResult);
+			return;
+		}
+		ABSPlayerState* ManaOwner = nullptr;
+		if (Slot > 1 && Unit->GetClassId() == TEXT("cl_mage") && ABSGameState::Rule(Unit, TEXT("mana"), 0))
+		{
+			ManaOwner = From->GetPlayerState<ABSPlayerState>();
+			if (ManaOwner) ManaOwner->RefreshMana();
+			if (!ManaOwner || ManaOwner->SpellMana < 20.f)
+			{
+				Unit->OnSkillRefused.Broadcast(Unit, Skill.Id, EBSSkillResult::Busy);
+				CountSkillResult(Hero, *Unit, Skill, EBSSkillResult::Busy);
+				return;
+			}
+		}
 		if (Args.Int(3) != 0)
 		{
 			FBSNetRequests::CountFor(TEXT("combat.aim_taken"), Hero);
 			Unit->SetNextAim(Aim);
 		}
 		const EBSSkillResult Result = Unit->UseSkillWithRoom(Slot, Room);
+		if (ManaOwner && Result == EBSSkillResult::Started)
+		{
+			ManaOwner->SpellMana -= 20.f;
+			ManaOwner->ForceNetUpdate();
+		}
 		// (Counted: which skill of whose started, at what; why it was refused. The tests check whose request it was and why.)
 		CountSkillResult(Hero, *Unit, Skill, Result);
 	});
@@ -848,6 +924,31 @@ void UBSNetCombatSubsystem::RegisterOnce()
 	});
 }
 
+bool UBSNetCombatSubsystem::AllowDuelReward(const UBSCombatComponent* First, const UBSCombatComponent* Second)
+{
+	if (!FBSNet::IsDedicatedServer(GetWorld())) return false;
+	if (!ABSGameState::Rule(this, TEXT("pvp_farm"), 0)) return true;
+	auto* Realm = UBSNetRealm::Get(this);
+	auto Identity = [Realm](const UBSCombatComponent* Unit) -> int64
+	{
+		const auto* Body = Cast<APawn>(Unit->GetOwner());
+		const auto* PC = Body ? Cast<APlayerController>(Body->GetController()) : nullptr;
+		if (!PC) return 0;
+		return Realm ? Realm->LoadedAccountId(PC) : int64(PC->GetUniqueID()) + 1;
+	};
+	const int64 A = Identity(First), B = Identity(Second);
+	if (A <= 0 || B <= 0 || A == B) return false;
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (auto It = DuelWins.CreateIterator(); It; ++It)
+	{
+		if (!BSDuelMath::RepeatWin(Now, It.Value())) It.RemoveCurrent();
+	}
+	const TPair<int64, int64> Pair(FMath::Min(A, B), FMath::Max(A, B));
+	if (DuelWins.Contains(Pair) || DuelWins.Num() >= 4096) return false;
+	DuelWins.Add(Pair, Now);
+	return true;
+}
+
 void UBSNetCombatSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
@@ -885,8 +986,32 @@ void UBSNetCombatSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	UE_LOG(LogBrokenSky, Display, TEXT("BSNetCombat: the server plays the fight and tells the clients near each unit"));
 }
 
+bool UBSNetCombatSubsystem::TakeLootPriority(UBSCombatComponent* Unit)
+{
+	FLootTag Tag;
+	return LootTags.RemoveAndCopyValue(Unit, Tag) && Tag.Owner.IsValid() && Tag.Owner.Get() == Unit->GetTagger()
+		&& BSDuelMath::OwnerPriority(GetWorld()->GetTimeSeconds(), Tag.At, ABSGameState::Rule(this, TEXT("loot_owner"), 60));
+}
+
+void UBSNetCombatSubsystem::HandleTagReset(UBSCombatComponent* Unit, bool bInCombat)
+{
+	// A leashing creature clears its tag. Death keeps it until NoteDeath distributes the loot.
+	if (!bInCombat && Unit && !Unit->GetTagger()) LootTags.Remove(Unit);
+}
+
 void UBSNetCombatSubsystem::HandleHit(UBSCombatComponent* Source, UBSCombatComponent* Target, float Amount, FName SkillId, bool bKilled, bool bCritical)
 {
+	// ApplyDamage assigns the first attacker before broadcasting this event, even on a one-hit kill.
+	if (Source && Target && Target->GetCreatureSpec() && Target->GetTagger() == Source)
+	{
+		FLootTag& Tag = LootTags.FindOrAdd(Target);
+		if (Tag.Owner.Get() != Source)
+		{
+			Tag.Owner = Source;
+			Tag.At = GetWorld()->GetTimeSeconds();
+			Target->OnCombatStateChanged.AddUniqueDynamic(this, &UBSNetCombatSubsystem::HandleTagReset);
+		}
+	}
 	if (Source && Target && Target->IsOnlyForOne() && FBSNetTools::TestsAllowed())
 	{
 		// (In tests: a hero's blow or skill hurt a unit that is one hero's own. Only its own hero's ever may. Every such

@@ -1,0 +1,28 @@
+# Paired L_Zone test. Set BSUISettings.StartPlace=pl_dawnglade_square on the disposable host so both heroes stay in observation range after reconnect.
+# Run with synchronized starts. Only Saelis has BS_REALM_ADMINS permission. The server must deny Vaenor five requests.
+# Vaenor. All four direct presets must fail even without the window.
+2.0 EnableCheats
+10.0 BSUIKey F1
+13.0 BSDevExpect panel 0
+14.0 BSDevExpect realmhero Vaenor none
+15.0 BSDev mount 0
+17.0 BSDev visit 7
+19.0 BSDev spawn 1
+20.0 BSDevExpect mount none
+21.0 BSDevExpect realmhero Saelis RidingHorse
+22.0 shot ride
+24.0 BSDevExpect creature cr_furrow_boar 16 none
+31.0 BSDevExpect realmhero Saelis WhiteStag
+33.0 shot stag
+40.0 BSDevExpect realmhero Saelis none
+47.0 BSDev clear 0
+50.0 BSDevExpect creature cr_furrow_boar 30
+51.0 shot summons
+59.0 BSDevExpect creature cr_furrow_boar 30 none
+60.0 shot cleared
+70.0 BSDevExpect realmhero Vaenor none
+71.0 shot stayed
+84.0 BSDevExpect realmhero Saelis none dawnglade
+85.0 BSDevExpect panel 0
+86.0 shot return
+90.0 quit

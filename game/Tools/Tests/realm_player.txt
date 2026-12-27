@@ -1,0 +1,15 @@
+# Ordinary account. Ask for the same window and send a level request without it.
+2.0 EnableCheats
+9.0 BSUIKey F1
+12.0 BSDevExpect panel 0
+13.0 BSDev level 7
+16.0 BSDevExpect level 1
+18.5 shot realm_player_denied
+20.0 BSDevPanel 1
+23.0 BSDevExpect panel 0
+27.0 BSDevExpect level 1
+33.0 BSUIKey F10
+35.0 shot realm_player_inspect
+38.0 BSDevExpect panel 0
+43.0 BSDevExpect level 1
+45.0 quit

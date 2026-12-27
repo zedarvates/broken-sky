@@ -110,7 +110,8 @@ def main():
     args=parser.parse_args()
     require(sys.stdin.isatty(),'Terminal interactif requis')
     api=WebAdmin(args.origin,args.gm_id)
-    with caldera.HTTPServer(('127.0.0.1',8766),caldera.Handler) as httpd:
+    with caldera.open_workshop() as httpd:
+        print(f'http://127.0.0.1:{httpd.server_port}/#rank')
         identity=api.login(input('Compte WebAdmin : '),getpass.getpass('Mot de passe : '),
                            lambda:getpass.getpass('Code MFA : '))
         api.verify(identity)

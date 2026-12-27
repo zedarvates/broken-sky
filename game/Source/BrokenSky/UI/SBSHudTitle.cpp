@@ -2,6 +2,7 @@
 // and New Hero. A choice changes the body on that stage at once.
 
 #include "SBSHud.h"
+#include "BSWindowDrag.h"
 #include "BSHeroCharacter.h"
 #include "BSSaveSubsystem.h"
 #include "BSUISettings.h"
@@ -744,10 +745,10 @@ namespace
 	{
 		FBox2f Box;
 		int32 Rows;
-		explicit FTitleReaderLayout(const FVector2f& Screen)
+		FTitleReaderLayout(const SWidget& Widget, const FVector2f& Screen)
 		{
 			const FVector2f Size(FMath::Min(Screen.X - 64.f, 760.f), FMath::Min(Screen.Y - 64.f, 580.f));
-			Box = FBox2f((Screen - Size) * .5f, (Screen + Size) * .5f);
+			Box = FBSWindowDrag::Modal(Widget, (Screen - Size) * .5f, Size, Screen);
 			Rows = FMath::Max(1, FMath::FloorToInt((Size.Y - 188.f) / 26.f));
 		}
 		FBox2f Row(float Y, float H) const
@@ -804,7 +805,7 @@ void SBSTitleLayer::CloseReader(UBSUISubsystem& UI)
 void SBSTitleLayer::PaintReader(FBSUIPaint& Paint, const FBSAccountTitle& A, const FVector2f& Screen, const FVector2f& Pointer) const
 {
 	if (!A.bReadingTerms && Reader == EReader::Closed) return;
-	const FTitleReaderLayout Layout(Screen);
+	const FTitleReaderLayout Layout(*this, Screen);
 	FBSUIStyle& Style = Paint.Style;
 	const FBSUITypeStyle& Body = Style.Type(TEXT("body"));
 	const bool bTerms = A.bReadingTerms;
@@ -1134,7 +1135,7 @@ FReply SBSTitleLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 	FReply Focused = FReply::Handled().SetUserFocus(SharedThis(this), EFocusCause::SetDirectly);
 	if (Model.Account.bReadingTerms || Reader != EReader::Closed)
 	{
-		const FTitleReaderLayout Layout(Screen);
+		const FTitleReaderLayout Layout(*this, Screen);
 		if (TitleInBox(Layout.Button(0), Local)) ReaderPage = FMath::Max(0, ReaderPage - 1);
 		else if (TitleInBox(Layout.Button(1), Local)) ReaderPage = FMath::Min(ReaderPages - 1, ReaderPage + 1);
 		else if (TitleInBox(Layout.Button(3), Local)) CloseReader(*Subsystem);
@@ -1411,6 +1412,8 @@ int32 SBSTitleLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 	FBSUIPaint Paint(Style, AllottedGeometry, OutDrawElements, LayerId + 2, InWidgetStyle.GetColorAndOpacityTint().A);
 	const FVector2f Pointer(GetTickSpaceGeometry().AbsoluteToLocal(Subsystem->GetPointerAbsolute()));
 	const FVector2f Screen(AllottedGeometry.GetLocalSize());
+	// Only the reader floats over the title. Its grip disappears with the modal.
+	if (const auto Drag = GetMetaData<FBSWindowDrag>()) Drag->Grip = FBox2f(ForceInit);
 	const FLinearColor Dark = Style.Color(TEXT("cloak.950"), 0.78f);
 	const FLinearColor Soft = Style.Color(TEXT("cloak.950"), 0.5f);
 	const FLinearColor Clear = Style.Color(TEXT("cloak.950"), 0.f);

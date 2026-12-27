@@ -1,5 +1,7 @@
 #include "SBSHud.h"
+#include "BSWindowDrag.h"
 #include "BSUIIcons.h"
+#include "BSNetP2PTrade.h"
 #include "BSUIMapSigns.h"
 #include "BSInventoryComponent.h"
 #include "BSUISettings.h"
@@ -9,7 +11,6 @@
 #include "BSKeyMap.h"
 #include "DevTools/BSDevSubsystem.h"
 #include "DevTools/BSDevSettings.h"
-#include "BSNetTools.h"
 #include "Dom/JsonObject.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -265,15 +266,14 @@ namespace
 		{
 			return false;
 		}
-		return World->GetNetMode() == NM_Standalone
-#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
-			|| FBSNetTools::TestsAllowed()
-#endif
-			;
+		const UBSDevSubsystem* Dev = UBSDevSubsystem::Get(WorldContext);
+		return World->GetNetMode() == NM_Standalone || (Dev && Dev->HasRealmPanelAccess());
 	}
 
+	using FShownMenuButtons = TArray<const FMenuButton*, TInlineAllocator<8>>;
+
 	/** The buttons shown now: an admin's button only where the panel can open. Never more than the sheet's group holds. */
-	void ShownMenuButtons(const UObject* WorldContext, int32 Most, TArray<const FMenuButton*>& Out)
+	void ShownMenuButtons(const UObject* WorldContext, int32 Most, FShownMenuButtons& Out)
 	{
 		Out.Reset();
 		const bool bAdmin = AdminPanelReachable(WorldContext);
@@ -289,20 +289,86 @@ namespace
 
 // ---------------------------------------------------------------------------------------------- the round buttons
 
-FBox2f SBSMenuBar::ButtonRect(const FBSUIGroup& Group, int32 Index, int32 Count)
+void SBSMenuBar::ArrangeButtons(const FBSUIGroup& Group, FVector2f Design, TArrayView<FBox2f> Obstacles)
 {
-	// Fewer buttons than the group holds keep to its right end, as WoW's micro menu does.
-	const FBox2f First = Group.Part(TEXT("button"));
-	const int32 Slots = FMath::Max(Group.RepeatCount, Count);
-	const FVector2f Shift = Group.RepeatPitch * static_cast<float>(Index + Slots - Count);
-	return FBox2f(First.Min + Shift, First.Max + Shift);
+	FShownMenuButtons Shown;
+	ShownMenuButtons(Owner.Get(), FMath::Max(Group.RepeatCount, 1), Shown);
+	ButtonCount = Shown.Num();
+	Bounds = FBox2f(ForceInit);
+	if (!ButtonCount)
+	{
+		return;
+	}
+
+	// Scan each free interval from the corner inwards. Tighten the gaps before shrinking the discs.
+	const float Diameter = Group.Part(TEXT("button")).GetSize().X;
+	const float Gap = FMath::Max(0.f, Group.RepeatPitch.X - Diameter);
+	const float MinGap = FMath::Min(Gap, 3.f);
+	const float Clearance = 8.f;
+	const FVector2f Corner = Design + Group.Offset;
+	Obstacles.Sort([](const FBox2f& A, const FBox2f& B) { return A.Max.X > B.Max.X; });
+	float Bottom = Corner.Y;
+	while (Bottom >= Diameter)
+	{
+		float Right = Corner.X;
+		float Next = 0.f;
+		auto Fit = [&](float Left)
+		{
+			const float Room = Right - Left;
+			const float Size = FMath::Min(Diameter, (Room - MinGap * (ButtonCount - 1)) / ButtonCount);
+			if (Size < FMath::Min(32.f, Diameter))
+			{
+				return false;
+			}
+			const float Space = ButtonCount > 1 ? FMath::Min(Gap, (Room - Size * ButtonCount) / (ButtonCount - 1)) : 0.f;
+			Pitch = Size + Space;
+			const float Y = Bottom - (Diameter + Size) * 0.5f;
+			Bounds = FBox2f(FVector2f(Right - Size - (ButtonCount - 1) * Pitch, Y), FVector2f(Right, Y + Size));
+			return true;
+		};
+		for (const FBox2f& Box : Obstacles)
+		{
+			if (Box.Min.Y - Clearance >= Bottom || Box.Max.Y <= Bottom - Diameter - Clearance || Box.Min.X >= Corner.X + Clearance)
+			{
+				continue;
+			}
+			if (Fit(FMath::Max(Clearance, Box.Max.X + Clearance)))
+			{
+				return;
+			}
+			Right = FMath::Min(Right, Box.Min.X - Clearance);
+			Next = FMath::Max(Next, Box.Min.Y - Clearance);
+		}
+		if (Fit(Clearance))
+		{
+			return;
+		}
+		// A dragged window can fill the corner. Try the next clear strip just above a blocking edge.
+		Bottom = Next;
+	}
+	ButtonCount = 0;
 }
 
-int32 SBSMenuBar::ButtonAt(const FBSUIGroup& Group, const FVector2f& Local, int32 Count)
+FBox2f SBSMenuBar::ButtonRect(int32 Index) const
 {
-	for (int32 Index = 0; Index < Count; ++Index)
+	const FVector2f Min(Index * Pitch, 0.f);
+	const float Size = Bounds.GetSize().Y;
+	return FBox2f(Min, Min + FVector2f(Size, Size));
+}
+
+void SBSMenuBar::Footprint(const FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, TArray<FBox2f>& Out) const
+{
+	if (ButtonCount)
 	{
-		const FBox2f Rect = ButtonRect(Group, Index, Count);
+		Out.Add(FBox2f(FVector2f::ZeroVector, Bounds.GetSize()));
+	}
+}
+
+int32 SBSMenuBar::ButtonAt(const FVector2f& Local) const
+{
+	for (int32 Index = 0; Index < ButtonCount; ++Index)
+	{
+		const FBox2f Rect = ButtonRect(Index);
 		const float Radius = Rect.GetSize().X * 0.5f;
 		if (FVector2f::DistSquared(Local, Rect.GetCenter()) <= Radius * Radius)
 		{
@@ -314,18 +380,16 @@ int32 SBSMenuBar::ButtonAt(const FBSUIGroup& Group, const FVector2f& Local, int3
 
 bool SBSMenuBar::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const
 {
-	TArray<const FMenuButton*> Shown;
-	ShownMenuButtons(Owner.Get(), FMath::Max(Group.RepeatCount, 1), Shown);
-	return ButtonAt(Group, Local, Shown.Num()) != INDEX_NONE;
+	return ButtonAt(Local) != INDEX_NONE;
 }
 
 void SBSMenuBar::OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent)
 {
 	UBSUISubsystem* Subsystem = Owner.Get();
-	TArray<const FMenuButton*> Shown;
+	FShownMenuButtons Shown;
 	ShownMenuButtons(Subsystem, FMath::Max(Group.RepeatCount, 1), Shown);
-	const int32 Index = ButtonAt(Group, Local, Shown.Num());
-	if (!Subsystem || Index == INDEX_NONE)
+	const int32 Index = ButtonAt(Local);
+	if (!Subsystem || Shown.Num() != ButtonCount || !Shown.IsValidIndex(Index))
 	{
 		return;
 	}
@@ -364,21 +428,26 @@ void SBSMenuBar::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBS
 		return;
 	}
 	FBSUIStyle& Style = Paint.Style;
-	TArray<const FMenuButton*> Shown;
+	FShownMenuButtons Shown;
 	ShownMenuButtons(Subsystem, FMath::Max(Group.RepeatCount, 1), Shown);
-	const int32 Hovered = ButtonAt(Group, Pointer, Shown.Num());
+	if (Shown.Num() != ButtonCount)
+	{
+		return;
+	}
+	const int32 Hovered = ButtonAt(Pointer);
 	const UBSDevSubsystem* Dev = UBSDevSubsystem::Get(Subsystem);
 	for (int32 Index = 0; Index < Shown.Num(); ++Index)
 	{
 		const FMenuButton& Button = *Shown[Index];
-		const FBox2f Rect = ButtonRect(Group, Index, Shown.Num());
+		const FBox2f Rect = ButtonRect(Index);
 		const FVector2f Centre = Rect.GetCenter();
 		const bool bAdminButton = Button.Window == TEXT("admin");
 		const bool bBuilt = !Button.Window.IsEmpty() || !Button.Line.IsEmpty();
 		const bool bOpen = bAdminButton ? (Dev && Dev->IsPanelOpen()) : (!Button.Window.IsEmpty() && Subsystem->IsWindowOpen(FName(*Button.Window)));
-		// The icon through a disc of 38 pixels, the gold ring over it; a window that is open lights its ring amber.
-		Paint.DiscFill(Centre, 19.f, Style.Color(TEXT("cloak.900")));
-		Paint.DiscPiece(FName(*Button.Icon), Centre, 19.f, bBuilt ? FLinearColor::White : FLinearColor(0.32f, 0.33f, 0.38f, 1.f));
+		// Keep the icon inset proportional to the ring_button_44 artwork.
+		const float IconRadius = Rect.GetSize().X * (19.f / 44.f);
+		Paint.DiscFill(Centre, IconRadius, Style.Color(TEXT("cloak.900")));
+		Paint.DiscPiece(FName(*Button.Icon), Centre, IconRadius, bBuilt ? FLinearColor::White : FLinearColor(0.32f, 0.33f, 0.38f, 1.f));
 		Paint.Piece(TEXT("ring_button_44"), Rect, bOpen ? Style.Color(TEXT("rune.amber")) : (bBuilt ? FLinearColor::White : FLinearColor(0.6f, 0.6f, 0.65f, 1.f)));
 		if (Index == Hovered)
 		{
@@ -414,6 +483,14 @@ FBox2f SBSBagWindow::SlotRect(const FBSUIGroup& Group, int32 Index)
 	return FBox2f(First.Min + Shift, First.Max + Shift);
 }
 
+FBox2f SBSBagWindow::WornRect(const FBox2f& Money, int32 Count, int32 Index)
+{
+	const float Pitch = FMath::Min(37.f, (Money.GetSize().X - 72.f) / FMath::Max(1, Count));
+	const FVector2f Centre(Money.Min.X + 72.f + Pitch * (Index + 0.5f), Money.Min.Y - 27.f);
+	const FVector2f Half(Pitch * 0.46f, Pitch * 0.46f);
+	return FBox2f(Centre - Half, Centre + Half);
+}
+
 FBox2f SBSBagWindow::CloseRect(const FBSUIGroup& Group)
 {
 	return CloseButton(FBox2f(FVector2f::ZeroVector, Group.Size));
@@ -443,19 +520,24 @@ void SBSBagWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const F
 	{
 		return;
 	}
-	FBSUIStyle& Style = Paint.Style;
-	const FBSUIBag& Bag = Subsystem->GetBag();
-
 	// It comes up in a sixth of a second: fading in, rising twelve pixels.
 	const float Opening = static_cast<float>(Model.Now - Model.BagChanged) / 0.16f;
 	Paint.Alpha *= Clamped(Opening);
 	Paint.Origin = FVector2f(0.f, 12.f * (1.f - EaseOutCube(Opening)));
 
+	PaintContents(Paint, Group, Subsystem->GetBag(), nullptr, Subsystem, &Model, Pointer, DragFrom);
+}
+
+void SBSBagWindow::PaintContents(FBSUIPaint& Paint, const FBSUIGroup& Group, const FBSUIBag& Bag,
+	const FBSBagReview* Review, const UBSUISubsystem* Subsystem, const FBSUIModel* Model,
+	const FVector2f& Pointer, int32 HeldSlot)
+{
+	FBSUIStyle& Style = Paint.Style;
 	PaintWindowFrame(Paint, FBox2f(FVector2f::ZeroVector, Group.Size), BSLOC("Bag"), Pointer);
 
-	const TArray<FBSUIBagSlot>& Slots = Bag.GetSlots();
-	const int32 Hovered = DragFrom == INDEX_NONE ? SlotAt(Group, Pointer, Slots.Num()) : INDEX_NONE;
-	const int32 DropOn = DragFrom != INDEX_NONE ? SlotAt(Group, Pointer, Slots.Num()) : INDEX_NONE;
+	const TArray<FBSUIBagSlot>& Slots = Review ? Review->Slots : Bag.GetSlots();
+	const int32 Hovered = HeldSlot == INDEX_NONE ? SlotAt(Group, Pointer, Slots.Num()) : INDEX_NONE;
+	const int32 DropOn = HeldSlot != INDEX_NONE ? SlotAt(Group, Pointer, Slots.Num()) : INDEX_NONE;
 	const FBSUITypeStyle Count = Style.Outlined(Style.Type(TEXT("tiny")));
 	const UBSInventoryComponent* Inventory = Bag.GetSource();
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
@@ -474,7 +556,7 @@ void SBSBagWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const F
 		const FBSUIItem* Item = Bag.FindItem(Slot.ItemId);
 		Paint.Piece(TEXT("slot_normal"), Rect);
 		// The one being dragged leaves a faint copy behind.
-		const float Held = Index == DragFrom ? 0.35f : 1.f;
+		const float Held = Index == HeldSlot ? 0.35f : 1.f;
 		Paint.Item(Item && !Item->Icon.IsNone() ? Item->Icon : FName(TEXT("icon_ui_bag")), Rect.ExpandBy(-3.f), Item ? Item->QualityToken : NAME_None, Bag.IsWorn(Slot.ItemId), FLinearColor(1.f, 1.f, 1.f, Held));
 		{
 			// Its quality on its edge (bag-001), as faint as the icon while it is dragged away.
@@ -497,15 +579,15 @@ void SBSBagWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const F
 			Paint.Wedge(Rect.ExpandBy(-3.f), FMath::Clamp(Wait / WaitOf, 0.f, 1.f), Style.Color(TEXT("cloak.950"), Style.Opacity(TEXT("cooldown"), 0.72f)));
 		}
 		// The right button held at a trader: a ring round the slot fills clockwise; full, the whole stack is sold.
-		if (Index == Model.SellHoldSlot && Model.SellHoldShare > 0.f)
+		if (Model && Index == Model->SellHoldSlot && Model->SellHoldShare > 0.f)
 		{
 			const FVector2f Centre = Rect.GetCenter();
 			const float Outer = Rect.GetSize().X * 0.5f + 3.f;
 			Paint.Ring(Centre, Outer - 4.f, Outer, Style.Color(TEXT("cloak.950"), 0.7f), Style.Color(TEXT("cloak.950"), 0.7f));
-			Paint.Ring(Centre, Outer - 4.f, Outer, Style.Color(TEXT("thread.300")), Style.Color(TEXT("thread.400")), FMath::Clamp(Model.SellHoldShare, 0.f, 1.f));
+			Paint.Ring(Centre, Outer - 4.f, Outer, Style.Color(TEXT("thread.300")), Style.Color(TEXT("thread.400")), FMath::Clamp(Model->SellHoldShare, 0.f, 1.f));
 		}
 		FBSUITooltip Tip;
-		if (Index == Hovered && Subsystem->BuildItemTooltip(Index, Tip))
+		if (Index == Hovered && Subsystem && Subsystem->BuildItemTooltip(Index, Tip))
 		{
 			// Beside the window, level with the slot: it hides none of the bag.
 			Tip.Side = 2;
@@ -518,29 +600,30 @@ void SBSBagWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const F
 	const FBox2f Money = Group.Part(TEXT("money"));
 	// Equipping moves a piece out of the inventory. Keep the actual worn pieces visible in
 	// the wide bag, independently of any spare copies. They are separate from its drop targets.
-	if (Inventory && Group.RepeatCount == 48)
+	if ((Inventory || Review) && Group.RepeatCount == 48)
 	{
 		TArray<FBSWornPiece> Worn;
-		Inventory->GetWornPieces(Worn);
+		if (Review)
+		{
+			for (FName Id : Review->Worn) Worn.AddDefaulted_GetRef().ItemId = Id;
+		}
+		else Inventory->GetWornPieces(Worn);
 		Worn.RemoveAll([](const FBSWornPiece& Piece) { return Piece.ItemId.IsNone(); });
 		const float Y = Money.Min.Y - 54.f;
 		const float Left = Money.Min.X;
 		Paint.Line(FVector2f(Left, Y), FVector2f(Money.Max.X, Y), Paint.Hairline(), Style.Color(TEXT("thread.400"), 0.55f));
 		Paint.Text(BSLOC("Worn"), Style.Type(TEXT("small.bold")), FBox2f(FVector2f(Left, Y + 5.f), FVector2f(Left + 68.f, Y + 50.f)),
 			Style.Color(TEXT("ok")), EBSUIAlign::Left);
-		const float Pitch = FMath::Min(37.f, (Money.Max.X - Left - 72.f) / FMath::Max(1, Worn.Num()));
 		for (int32 I = 0; I < Worn.Num(); ++I)
 		{
 			const FBSUIItem* Item = Bag.FindItem(Worn[I].ItemId);
 			if (!Item) continue;
-			const FVector2f Centre(Left + 72.f + Pitch * (I + 0.5f), Y + 27.f);
-			const FVector2f Half(Pitch * 0.46f, Pitch * 0.46f);
-			const FBox2f Icon(Centre - Half, Centre + Half);
+			const FBox2f Icon = WornRect(Money, Worn.Num(), I);
 			Paint.Item(Item->Icon, Icon, Item->QualityToken, true);
-			const bool bHover = DragFrom == INDEX_NONE && InBox(Icon, Pointer);
+			const bool bHover = HeldSlot == INDEX_NONE && InBox(Icon, Pointer);
 			Paint.Piece(bHover ? TEXT("slot_line_hover") : TEXT("slot_line"), Icon);
 			FBSUITooltip Tip;
-			if (bHover && Subsystem->BuildItemTooltipById(Item->Id, 1, Tip))
+			if (bHover && Subsystem && Subsystem->BuildItemTooltipById(Item->Id, 1, Tip))
 			{
 				Tip.Side = 2;
 				Tip.Anchor = Paint.ToAbsolute(FBox2f(FVector2f(0.f, Icon.Min.Y), FVector2f(Group.Size.X, Icon.Max.Y)));
@@ -551,21 +634,21 @@ void SBSBagWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const F
 	const FBSUITypeStyle& Small = Style.Type(TEXT("small.bold"));
 	// What did not fit waits outside the slots and comes in by itself: said in red while anything waits.
 	const int32 Waiting = Inventory ? Inventory->GetWaitingCount() : 0;
-	Paint.Text(Waiting > 0 ? BSFMT("{Used} of {Slots}, {Waiting} more wait", { TEXT("Used"), Bag.UsedSlots() }, { TEXT("Slots"), Bag.GetSlotCount() }, { TEXT("Waiting"), Waiting })
+	Paint.Text(Review ? FString::FromInt(Review->Used) : Waiting > 0 ? BSFMT("{Used} of {Slots}, {Waiting} more wait", { TEXT("Used"), Bag.UsedSlots() }, { TEXT("Slots"), Bag.GetSlotCount() }, { TEXT("Waiting"), Waiting })
 		: BSFMT("{Used} of {Slots}", { TEXT("Used"), Bag.UsedSlots() }, { TEXT("Slots"), Bag.GetSlotCount() }),
 		Style.Type(TEXT("small")), Money, Style.Color(Waiting > 0 ? TEXT("danger") : TEXT("ivory.dim")), EBSUIAlign::Left, false);
 	const FBox2f Coin(FVector2f(Money.Max.X - 18.f, Money.GetCenter().Y - 9.f), FVector2f(Money.Max.X, Money.GetCenter().Y + 9.f));
 	Paint.Piece(TEXT("coin_silver"), Coin);
-	Paint.Text(FString::FromInt(Bag.GetMoney()), Small, FBox2f(Money.Min, FVector2f(Coin.Min.X - 5.f, Money.Max.Y)), Style.Color(TEXT("ivory")), EBSUIAlign::Right, false);
+	Paint.Text(Review ? Review->Silver : FString::FromInt(Bag.GetMoney()), Small, FBox2f(Money.Min, FVector2f(Coin.Min.X - 5.f, Money.Max.Y)), Style.Color(TEXT("ivory")), EBSUIAlign::Right, false);
 
 	// What is being dragged follows the pointer.
-	if (Slots.IsValidIndex(DragFrom) && !Slots[DragFrom].ItemId.IsNone())
+	if (Slots.IsValidIndex(HeldSlot) && !Slots[HeldSlot].ItemId.IsNone())
 	{
-		const FBSUIItem* Item = Bag.FindItem(Slots[DragFrom].ItemId);
+		const FBSUIItem* Item = Bag.FindItem(Slots[HeldSlot].ItemId);
 		const FVector2f Half(20.f, 20.f);
 		const FVector2f Before = Paint.Origin;
 		Paint.Origin = FVector2f::ZeroVector;
-		Paint.Item(Item && !Item->Icon.IsNone() ? Item->Icon : FName(TEXT("icon_ui_bag")), FBox2f(Pointer - Half, Pointer + Half), Item ? Item->QualityToken : NAME_None, Bag.IsWorn(Slots[DragFrom].ItemId));
+		Paint.Item(Item && !Item->Icon.IsNone() ? Item->Icon : FName(TEXT("icon_ui_bag")), FBox2f(Pointer - Half, Pointer + Half), Item ? Item->QualityToken : NAME_None, Bag.IsWorn(Slots[HeldSlot].ItemId));
 		BSUIPaintItemQuality(Paint, FBox2f(Pointer - Half, Pointer + Half).ExpandBy(3.f), Item ? Item->QualityToken : NAME_None);
 		Paint.Origin = Before;
 	}
@@ -700,7 +783,7 @@ FBox2f SBSMapWindow::WindowRect(const FGeometry& Geometry) const
 	const FVector2f Screen(Geometry.GetLocalSize());
 	const FVector2f Size = Subsystem ? Subsystem->GetStyle().Group(TEXT("win.map")).Size : FVector2f(1276.f, 852.f);
 	const FVector2f Min = (Screen - Size) * 0.5f;
-	return FBox2f(Min, Min + Size);
+	return FBSWindowDrag::Modal(*this, Min, Size, Screen);
 }
 
 FBox2f SBSMapWindow::PictureRect(const FGeometry& Geometry) const

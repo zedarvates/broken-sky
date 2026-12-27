@@ -76,6 +76,7 @@ public class BrokenSky : ModuleRules
 		// Online: the line to the realm is encrypted with the engine's own packets (Source/BrokenSky/Net/BSNetLine.h).
 		PrivateDependencyModuleNames.AddRange(new string[] { "PacketHandler", "AESGCMHandlerComponent" });
 		PrivateIncludePathModuleNames.Add("PlatformCryptoTypes");
+		PrivateDependencyModuleNames.AddRange(new[] { "PlatformCrypto", "PlatformCryptoContext" });
 
 		// The loading screen: the engine's loading thread draws it while a level loads (Source/BrokenSky/UI/BSLoadingSubsystem.cpp).
 		PrivateDependencyModuleNames.Add("MoviePlayer");

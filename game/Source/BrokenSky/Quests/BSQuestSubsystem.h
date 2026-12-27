@@ -987,6 +987,9 @@ public:
 	 * words are cut in either language (Tools/Tests/fx2_quest_texts.txt). False: no such quest.
 	 */
 	bool CheatShowDialog(FName QuestId, int32 Which);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	void ShowMountsForDragTest() { OpenMountChoice(); }
+#endif
 
 	/**
 	 * Tests: the log and the tracker as they were before board-001 (the log every step at once, the tracker the step at

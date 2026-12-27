@@ -1,4 +1,8 @@
 #include "BSCombatComponent.h"
+#include "BSDuelRules.h"
+#include "BSGameState.h"
+#include "BSWorldRules.h"
+#include "BSWorldRuleMath.h"
 #include "BSCombatSettings.h"
 #include "BSCombatSubsystem.h"
 #include "BSActionAnimator.h"
@@ -73,12 +77,26 @@ void UBSCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 // ------------------------------------------------------------------------------------------------ setting up
 
+// Older catalogs listed different values for these two dormant rules. Keep the original
+// gameplay until the host actually enables the controls in the catalog.
+static bool BSCombatRuleEnabled(const TCHAR* Key)
+{
+	const FBSWorldRules& Rules = FBSWorldRules::Get();
+	const int32* Index = Rules.Indices.Find(Key);
+	return Index && Rules.Specs.IsValidIndex(*Index) && Rules.Specs[*Index].bActive;
+}
+
+static float BSCreatureHealth(const UBSCombatComponent* Unit, const FBSCreatureSpec& Spec)
+{
+	return FMath::Max(1.f, Spec.Health * Spec.RuleScale(Unit, EBSCreatureStat::Health));
+}
+
 void UBSCombatComponent::RecomputeHealth(bool bFill)
 {
 	const float Share = MaxHealth > 0.f ? Health / MaxHealth : 1.f;
 	if (bCreature)
 	{
-		MaxHealth = Creature.Health;
+		MaxHealth = BSCreatureHealth(this, Creature);
 	}
 	else if (GetCombat())
 	{
@@ -109,13 +127,21 @@ float UBSCombatComponent::MaxHealthWith(const FBSGearBonus& Bonus, bool bBlessed
 
 float UBSCombatComponent::DamageFactorWith(float WeaponPower, const FBSGearBonus& Bonus, bool bBlessed) const
 {
+	if (bCreature)
+	{
+		const float Enemy = ABSGameState::Rule(this, TEXT("mob_damage"), 100) / 100.f;
+		const float Power = Enemy * Creature.RuleScale(this, EBSCreatureStat::Damage);
+		if (Creature.Rank != EBSCreatureRank::WorldBoss) return Power;
+		return Power * BSWorldRuleMath::BossPower(GetHealthShare(), ABSGameState::Rule(this, TEXT("wb_phases"), 0) != 0,
+			BossSeconds, ABSGameState::Rule(this, TEXT("wb_enrage"), 600));
+	}
 	const UBSCombatSubsystem* Combat = GetCombat();
-	if (bCreature || !Combat)
+	if (!Combat)
 	{
 		return 1.f;
 	}
 	return const_cast<UBSCombatSubsystem*>(Combat)->GetData().PowerScale(Level) * FMath::Max(WeaponPower, 0.f) * FMath::Max(1.f + Bonus.DamagePercent / 100.f, 0.f)
-		* (bBlessed ? FMath::Max(Blessing.Damage, 0.f) : 1.f);
+		* (bBlessed ? FMath::Max(Blessing.Damage, 0.f) : 1.f) * (ABSGameState::Rule(this, TEXT("damage"), 100) / 100.f);
 }
 
 float UBSCombatComponent::HealFactorWith(float WeaponPower, const FBSGearBonus& Bonus, bool bBlessed) const
@@ -202,7 +228,7 @@ void UBSCombatComponent::GetSkillHeal(const FBSSkillSpec& Skill, float& OutMin, 
 float UBSCombatComponent::GetAutoAttackInterval() const
 {
 	const FBSSkillSpec* First = FindSkill(1);
-	return FMath::Max(UBSCombatSettings::Get()->AutoAttackSeconds, First ? First->Cooldown : 0.f);
+	return FMath::Max(UBSCombatSettings::Get()->AutoAttackSeconds, First ? First->Cooldown * CooldownScale() : 0.f);
 }
 
 void UBSCombatComponent::SetupHero(FName InClassId, int32 InLevel, const FString& InName)
@@ -385,6 +411,17 @@ void UBSCombatComponent::RebuildSkills()
 	Skills.StableSort([](const FBSSkillSpec& A, const FBSSkillSpec& B) { return A.Slot < B.Slot; });
 }
 
+// Keep the race lookup with its storage. UI callers need no knowledge of the component's field offsets.
+FName UBSCombatComponent::GetRaceId() const
+{
+	return RaceId;
+}
+
+const FBSRaceSpec* UBSCombatComponent::GetRace() const
+{
+	return bHasRace ? &RaceSpec : nullptr;
+}
+
 void UBSCombatComponent::ReadRace()
 {
 	if (bCreature)
@@ -541,6 +578,13 @@ int32 UBSCombatComponent::ForgetChoice()
 
 float UBSCombatComponent::GetHoldsShorterShare() const
 {
+	if (bCreature && Creature.Rank != EBSCreatureRank::Normal)
+	{
+		if (ABSGameState::Rule(this, TEXT("immunities"), 0)) return 1.f;
+		// 100 keeps the authored duration. Double resistance halves it, zero at most doubles it.
+		const int32 Resistance = ABSGameState::Rule(this, TEXT("resistance"), 100);
+		return Resistance < 100 ? (Resistance - 100) / 100.f : 1.f - 100.f / Resistance;
+	}
 	return bHasRace ? FMath::Clamp(RaceSpec.TraitHoldsShorter, 0.f, 0.9f) : 0.f;
 }
 
@@ -705,7 +749,7 @@ void UBSCombatComponent::ApplySlowFor(float Share, float Seconds, FName SkillId)
 		return;
 	}
 	const float Duration = Seconds * (1.f - GetHoldsShorterShare());
-	if (Duration >= SlowLeft)
+	if (Duration > 0.f && Duration >= SlowLeft)
 	{
 		SlowSource = { SkillId, Duration };
 		SlowLeft = Duration;
@@ -1055,7 +1099,7 @@ FVector UBSCombatComponent::GetPlateLocation() const
 int32 UBSCombatComponent::GetExperienceForNextLevel() const
 {
 	UBSCombatSubsystem* Combat = GetCombat();
-	return (Combat && !bCreature) ? Combat->GetData().XpForNextLevel(Level) : 0;
+	return Combat && !bCreature && Level < ABSGameState::EffectiveRule(this, TEXT("level_cap"), 25) ? Combat->GetData().XpForNextLevel(Level) : 0;
 }
 
 const FBSSkillSpec* UBSCombatComponent::FindSkill(int32 Slot) const
@@ -1084,11 +1128,13 @@ void UBSCombatComponent::GetSkillViews(TArray<FBSSkillView>& OutSkills) const
 {
 	OutSkills.Reset();
 	const UBSCombatSubsystem* Combat = GetCombat();
-	const float GlobalTotal = Combat ? const_cast<UBSCombatSubsystem*>(Combat)->GetData().GlobalCooldown : 1.f;
+	const float Scale = CooldownScale();
+	const float GlobalTotal = Combat ? const_cast<UBSCombatSubsystem*>(Combat)->GetData().GlobalCooldown * Scale : 1.f;
 	for (const FBSSkillSpec& Skill : Skills)
 	{
 		FBSSkillView View;
 		View.Spec = Skill;
+		View.Spec.Cooldown *= Scale;
 		View.bKnown = Knows(Skill);
 		const FVector2D* Own = Cooldowns.Find(Skill.Id);
 		const float OwnLeft = Own ? static_cast<float>(Own->X) : 0.f;
@@ -1124,6 +1170,7 @@ FString UBSCombatComponent::ResultText(EBSSkillResult Result)
 	case EBSSkillResult::TooClose: return BSLOC("too close");
 	case EBSSkillResult::NotFacing: return BSLOC("not facing the target");
 	case EBSSkillResult::Moving: return BSLOC("cannot cast while moving");
+	case EBSSkillResult::DisabledByRule: return TEXT("Dash disabled by world rules");
 	case EBSSkillResult::NotInSight: return BSLOC("not in line of sight");
 	default: return BSLOC("not built yet");
 	}
@@ -1594,6 +1641,15 @@ void UBSCombatComponent::EndAutoAttackForClick(bool bLetTargetGo)
 	EndAutoAttackFor(TEXT("a click chose another"));
 }
 
+static bool BSIsDashDisabled(const UBSCombatComponent& Unit, const FBSSkillSpec& Skill)
+{
+	if (!Skill.bDashThrough) return false;
+	const APawn* Pawn = Cast<APawn>(Unit.GetOwner());
+	if (!Pawn || !Pawn->IsPlayerControlled()) return false;
+	const ABSGameState* Rules = Pawn->GetWorld()->GetGameState<ABSGameState>();
+	return Rules && !Rules->bAllowDash;
+}
+
 EBSSkillResult UBSCombatComponent::CanUseSkill(int32 Slot) const
 {
 	const FBSSkillSpec* Skill = FindSkill(Slot);
@@ -1601,6 +1657,7 @@ EBSSkillResult UBSCombatComponent::CanUseSkill(int32 Slot) const
 	{
 		return EBSSkillResult::NoSuchSkill;
 	}
+	if (BSIsDashDisabled(*this, *Skill)) return EBSSkillResult::DisabledByRule;
 	UBSCombatComponent* Ignored = nullptr;
 	return CheckSkill(Armed(*Skill), Ignored, false);
 }
@@ -1617,6 +1674,14 @@ EBSSkillResult UBSCombatComponent::UseSkillWithRoom(int32 Slot, float Room)
 	{
 		OnSkillRefused.Broadcast(this, NAME_None, EBSSkillResult::NoSuchSkill);
 		return EBSSkillResult::NoSuchSkill;
+	}
+	// Check the original skill before free aiming can convert a dash to a self move.
+	if (BSIsDashDisabled(*this, *Skill))
+	{
+		bHasNextAim = false;
+		NextAim = FBSSkillAim();
+		OnSkillRefused.Broadcast(this, NAME_None, EBSSkillResult::DisabledByRule);
+		return EBSSkillResult::DisabledByRule;
 	}
 	// Online, on a client: the server plays it (a refusal comes back from there). Whether it started, and so whether
 	// it was an order to attack, is the server's to know: a click judged after it is judged there (EndAutoAttackForClick).
@@ -1678,6 +1743,20 @@ EBSSkillResult UBSCombatComponent::UseSkillWithRoom(int32 Slot, float Room)
 	return EBSSkillResult::Started;
 }
 
+float UBSCombatComponent::CooldownScale() const
+{
+	return bCreature ? 1.f : ABSGameState::Rule(this, TEXT("cooldown"), 100) / 100.f;
+}
+
+void UBSCombatComponent::StartSkillCooldown(const FBSSkillSpec& Skill)
+{
+	const float Duration = Skill.Cooldown * CooldownScale();
+	if (Duration > 0.f)
+	{
+		Cooldowns.Add(Skill.Id, FVector2D(Duration, Duration));
+	}
+}
+
 void UBSCombatComponent::StartSkill(const FBSSkillSpec& Skill, UBSCombatComponent* SkillTarget, bool bSwing)
 {
 	// The aim UseSkill worked out (mixed aiming), kept to the release; none for a swing of the plain attack.
@@ -1719,13 +1798,13 @@ void UBSCombatComponent::StartSkill(const FBSSkillSpec& Skill, UBSCombatComponen
 	// Heroes share one pause after any skill; a creature's attack has its own interval and no more.
 	if (!(bSwing && Skill.CastTime <= 0.f))
 	{
-		GlobalCooldownLeft = (!bCreature && Combat) ? Combat->GetData().GlobalCooldown : 0.f;
+		GlobalCooldownLeft = (!bCreature && Combat) ? Combat->GetData().GlobalCooldown * CooldownScale() : 0.f;
 	}
 	bCastIsAuto = bSwing;
 	// (A free swing's cooldown begins only if it strikes someone: LandFreeSwing.)
-	if (Skill.Cooldown > 0.f && SkillTarget)
+	if (SkillTarget)
 	{
-		Cooldowns.Add(Skill.Id, FVector2D(Skill.Cooldown, Skill.Cooldown));
+		StartSkillCooldown(Skill);
 	}
 	if (bAttack)
 	{
@@ -2199,10 +2278,7 @@ void UBSCombatComponent::LandFreeSwing()
 		{
 			AddHit(Skill, Unit, Index * 0.18f, false);
 		}
-		if (Skill.Cooldown > 0.f)
-		{
-			Cooldowns.Add(Skill.Id, FVector2D(Skill.Cooldown, Skill.Cooldown));
-		}
+		StartSkillCooldown(Skill);
 		TouchCombat();
 		Combat->Note(FString::Printf(TEXT("%s's free %s lands on %s"), *UnitName, *Skill.Name, *Unit->UnitName));
 		return;
@@ -2724,7 +2800,7 @@ void UBSCombatComponent::LandHit(const FBSPendingHit& Hit)
 		const bool bHolds = Hit.Skill.StunSeconds > 0.f || Hit.Skill.RootSeconds > 0.f || (Hit.Skill.SlowSeconds > 0.f && Hit.Skill.Slow > 0.f);
 		bool bRooted = false;   // this hit's own root took (a refused one neither marks nor is told as a hold)
 		// A race may shake holds off sooner (the dark elves): every stun, hold and slow on him is that much shorter.
-		const float Shorter = 1.f - Struck->GetHoldsShorterShare();
+		const float Shorter = bHolds ? 1.f - Struck->GetHoldsShorterShare() : 1.f;
 		if (Hit.Skill.StunSeconds > 0.f) { Struck->ApplyStun(Hit.Skill.StunSeconds * Shorter, Hit.Skill.Id); }
 		if (Hit.Skill.RootSeconds > 0.f)
 		{
@@ -2763,7 +2839,7 @@ void UBSCombatComponent::LandHit(const FBSPendingHit& Hit)
 		}
 		// Told as a hold only for what took (the judge's third read, 3 Dec 2026). A hold that was refused is still an
 		// attack: it begins the fight and provokes, as a blow that misses does.
-		const bool bTook = Hit.Skill.StunSeconds > 0.f || bRooted || (Hit.Skill.SlowSeconds > 0.f && Hit.Skill.Slow > 0.f);
+		const bool bTook = Shorter > 0.f && (Hit.Skill.StunSeconds > 0.f || bRooted || (Hit.Skill.SlowSeconds > 0.f && Hit.Skill.Slow > 0.f));
 		if (bHolds && !bTook)
 		{
 			TouchCombat();
@@ -2801,14 +2877,48 @@ void UBSCombatComponent::TouchCombat()
 	CombatLeft = UBSCombatSettings::Get()->CombatSeconds;
 	if (!bInCombat)
 	{
+		if (bCreature && Creature.Rank == EBSCreatureRank::WorldBoss)
+		{
+			BossSeconds = 0.f;
+			BossCredit.Reset();
+		}
 		bInCombat = true;
 		OnCombatStateChanged.Broadcast(this, true);
 	}
 }
 
+void UBSCombatComponent::CreditBossFight(UBSCombatComponent* Hero, float Points)
+{
+	if (Hero->GetCreditTo()) Hero = Hero->GetCreditTo();
+	Hero->LastBoss = this;
+	BossCredit.FindOrAdd(Hero) += Points;
+}
+
+FString UBSCombatComponent::BossRanking() const
+{
+	TArray<TPair<float, FString>> Ranked;
+	for (const auto& Entry : BossCredit)
+		if (Entry.Key.IsValid() && Entry.Value > 0.f) Ranked.Emplace(Entry.Value, Entry.Key->GetUnitName());
+	Ranked.Sort([](const auto& A, const auto& B) { return A.Key != B.Key ? A.Key > B.Key : A.Value < B.Value; });
+	FString Line;
+	for (int32 I = 0; I < FMath::Min(3, Ranked.Num()); ++I)
+		Line += FString::Printf(TEXT("  #%d %s (%.0f)"), I + 1, *Ranked[I].Value.Left(20), Ranked[I].Key);
+	return Line;
+}
+
+bool UBSCombatComponent::HasBossShare(UBSCombatComponent* Hero, int32 Percent) const
+{
+	if (Percent <= 0) return true;
+	const float* Score = BossCredit.Find(Hero);
+	if (!Score || *Score <= 0.f) return false;
+	double Total = 0.0;
+	for (const auto& Entry : BossCredit) Total += Entry.Value;
+	return *Score * 100.0 >= Total * Percent;
+}
+
 float UBSCombatComponent::ApplyDamage(float Amount, UBSCombatComponent* Source, FName SkillId, bool bCritical)
 {
-	if (bDead || Amount <= 0.f)
+	if (bStaffGuard || bDead || Amount <= 0.f)
 	{
 		return 0.f;
 	}
@@ -2837,6 +2947,7 @@ float UBSCombatComponent::ApplyDamage(float Amount, UBSCombatComponent* Source, 
 	// A fall costs a share of maximum health, regardless of armour, wards or combat modifiers.
 	// Shelter above, god mode below and the normal death and return still apply.
 	const bool bFall = !Source && SkillId == TEXT("fall_impact");
+	if (bFall && BSCombatRuleEnabled(TEXT("fall_damage")) && !ABSGameState::Rule(this, TEXT("fall_damage"), 1)) return 0.f;
 	if (!bFall)
 	{
 		Amount *= GetDamageTakenFactor() * (GuardLeft > 0.f ? GuardMultiplier : 1.f) * (MarkLeft > 0.f ? MarkMultiplier : 1.f)
@@ -2915,6 +3026,14 @@ float UBSCombatComponent::ApplyDamage(float Amount, UBSCombatComponent* Source, 
 	if (Source)
 	{
 		Source->TouchCombat();
+		if (bCreature && Creature.Rank == EBSCreatureRank::WorldBoss && !Source->bCreature)
+		{
+			CreditBossFight(Source, Taken);
+		}
+		else if (!bCreature && Source->bCreature && Source->Creature.Rank == EBSCreatureRank::WorldBoss && !Source->bDead)
+		{
+			Source->CreditBossFight(this, ABSGameState::Rule(this, TEXT("wb_tank"), 0) ? Taken : 0.f);
+		}
 	}
 	OnHealthChanged.Broadcast(this, Health, MaxHealth, -Taken);
 	OnDamageTaken.Broadcast(Source, this, Taken, SkillId, bKilled);
@@ -3003,6 +3122,12 @@ void UBSCombatComponent::ApplyHeal(float Amount, UBSCombatComponent* Source, FNa
 	}
 	const float Given = FMath::Min(Amount, MaxHealth - Health);
 	Health += Given;
+	// Count actual healing of a current participant only, excluding self-heals and overheal.
+	if (Given > 0.f && Source && Source != this && !Source->bCreature && LastBoss.IsValid() && LastBoss->IsInCombat()
+		&& LastBoss->BossCredit.Contains(this) && ABSGameState::Rule(this, TEXT("wb_heal"), 0))
+	{
+		LastBoss->CreditBossFight(Source, Given);
+	}
 	OnHealthChanged.Broadcast(this, Health, MaxHealth, Given);
 	OnHealed.Broadcast(Source, this, Given, SkillId);
 	if (UBSCombatSubsystem* Combat = GetCombat())
@@ -3038,9 +3163,22 @@ void UBSCombatComponent::Restore(float Amount)
 	}
 }
 
+float UBSCombatComponent::GetReviveDelay() const
+{
+	const float Original = UBSCombatSettings::Get()->PlayerReviveSeconds;
+	if (!BSCombatRuleEnabled(TEXT("respawn_delay"))) return Original;
+	return ABSGameState::Rule(this, TEXT("respawn_delay"), FMath::RoundToInt32(Original));
+}
+
 void UBSCombatComponent::Die(UBSCombatComponent* Killer)
 {
 	bDead = true;
+	if (!bCreature && Experience > 0 && FBSNet::RunsWorldRules(GetWorld()))
+	{
+		// Only unspent experience may be lost. Never take a level away.
+		const int32 Loss = BSWorldRuleMath::Reward(Experience, ABSGameState::Rule(this, TEXT("death_loss"), 0));
+		Experience = FMath::Max(0, Experience - Loss);
+	}
 	Health = 0.f;
 	SecondsDead = 0.f;
 	CancelCast();
@@ -3157,18 +3295,29 @@ void UBSCombatComponent::Revive(const FVector& Where, float HealthShare)
 	}
 }
 
-void UBSCombatComponent::GiveExperience(int32 Amount, const FString& From)
+int32 UBSCombatComponent::GiveExperience(int32 Amount, const FString& From, EExperienceSource SourceKind)
 {
 	UBSCombatSubsystem* Combat = GetCombat();
-	if (Amount <= 0 || bCreature || !Combat || Combat->GetData().XpForNextLevel(Level) <= 0)
+	if (Amount <= 0 || !Combat || bCreature || !FBSNet::RunsWorldRules(GetWorld())
+		|| ABSGameState::Rule(this, TEXT("xp_lock"), 0))
 	{
-		return;   // nothing to gain at the top level
+		return 0;
 	}
-	Experience += Amount;
-	// Enough for the next level: the hero rises and stands at full health.
-	for (int32 Need = Combat->GetData().XpForNextLevel(Level); Need > 0 && Experience >= Need; Need = Combat->GetData().XpForNextLevel(Level))
+	Amount = BSWorldRuleMath::Reward(Amount, ABSGameState::EffectiveRule(this, TEXT("xp_percent"), 100));
+	if (Amount == 0)
 	{
-		Experience -= Need;
+		return 0;
+	}
+	const bool bCapped = GetExperienceForNextLevel() == 0;
+	if (bCapped && !ABSGameState::Rule(this, TEXT("overflow"), 0)) return 0;
+	if (!bCapped && ((SourceKind == EExperienceSource::Combat && ABSGameState::Rule(this, TEXT("rest_combat"), 1))
+			|| (SourceKind == EExperienceSource::Quest && ABSGameState::Rule(this, TEXT("rest_quest"), 1))))
+		Amount = ABSGameState::ApplyRestedXP(this, Amount);
+	int64 Remaining = static_cast<int64>(Experience) + Amount;
+	// Enough for the next level: the hero rises and stands at full health.
+	for (int32 Need = GetExperienceForNextLevel(); Need > 0 && Remaining >= Need; Need = GetExperienceForNextLevel())
+	{
+		Remaining -= Need;
 		SetLevel(Level + 1, false);
 		// What the new level opens (the design: slot 3 at level 2, slot 4 at level 4): his class's trainer teaches it.
 		for (const FBSSkillSpec& Skill : Skills)
@@ -3181,10 +3330,22 @@ void UBSCombatComponent::GiveExperience(int32 Amount, const FString& From)
 			}
 		}
 	}
+	if (GetExperienceForNextLevel() == 0)
+	{
+		// Only the new grant may be converted. Preserve progress when the realm cap was lowered.
+		const int32 Excess = int32(FMath::Min<int64>(Remaining, Amount));
+		const int32 Current = bCapped ? Experience : 0;
+		const int32 Bank = UBSDuelRules::Overflow(this, Current, Excess, Combat->GetData().XpForNextLevel(Level));
+		Amount -= Excess - Bank;
+		if (bCapped && Amount == 0) return 0;
+		Remaining = int64(Current) + Bank;
+	}
+	Experience = static_cast<int32>(Remaining);
 	Combat->Note(FString::Printf(TEXT("%s gains %d experience%s%s: level %d, %d of %d to the next"), *UnitName, Amount, From.IsEmpty() ? TEXT("") : TEXT(" from "), *From,
-		Level, Experience, Combat->GetData().XpForNextLevel(Level)));
+		Level, Experience, GetExperienceForNextLevel()));
 	TGuardValue<FString> Source(ExperienceFrom, From);
 	OnExperienceGained.Broadcast(this, Amount, Experience, Level);
+	return Amount;
 }
 
 // ------------------------------------------------------------------------------------------------ every frame
@@ -3230,6 +3391,11 @@ void UBSCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 			TickShownDash(DeltaTime);
 		}
 		return;
+	}
+	// A live edit preserves each elite's health fraction, including zero on a corpse.
+	if (bCreature && MaxHealth != BSCreatureHealth(this, Creature))
+	{
+		RecomputeHealth(false);
 	}
 	if (bDead)
 	{
@@ -3290,6 +3456,7 @@ void UBSCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 
 	if (bInCombat)
 	{
+		if (bCreature && Creature.Rank == EBSCreatureRank::WorldBoss) BossSeconds += DeltaTime;
 		CombatLeft -= DeltaTime;
 		if (CombatLeft <= 0.f)
 		{
@@ -3301,7 +3468,8 @@ void UBSCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		// Out of combat a hero gets its breath back; the interface hears of it a whole point at a time.
 		const float Old = Health;
-		Health = FMath::Min(Health + MaxHealth * Settings->RegenShare * (1.f + (bHasRace ? RaceSpec.TraitRegen : 0.f)) * DeltaTime, MaxHealth);
+		const float Regen = Settings->RegenShare * (ABSGameState::Rule(this, TEXT("regen_percent"), 100) / 100.f);
+		Health = FMath::Min(Health + MaxHealth * Regen * (1.f + (bHasRace ? RaceSpec.TraitRegen : 0.f)) * DeltaTime, MaxHealth);
 		if (FMath::FloorToFloat(Health) != FMath::FloorToFloat(Old) || Health >= MaxHealth)
 		{
 			OnHealthChanged.Broadcast(this, Health, MaxHealth, Health - Old);

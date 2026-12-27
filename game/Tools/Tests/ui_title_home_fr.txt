@@ -1,0 +1,7 @@
+#! -Extra -BSTitle
+#! -Extra -BSLanguage=fr
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+2.0 BSUIState
+2.4 shot title_home_fr
+3.0 quit

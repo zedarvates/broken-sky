@@ -20,7 +20,7 @@ struct FBSCreatureSlot
 	bool bDead = false;
 	double RespawnAt = 0.0;
 	double CorpseUntil = 0.0;
-	/** The other of its pair in the same camp (the design's group "pairs"), or none. */
+	bool bBossNoticePending = false;
 	int32 Mate = INDEX_NONE;
 	/** Its home has been looked at on the ground (not in water, not on a steep face, not down a drop). */
 	bool bPlaced = false;

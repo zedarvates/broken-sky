@@ -2,6 +2,8 @@
 // Uses Broken Sky's FBSUIPaint kit (window frame, slots, item icons, quality edges, silver coin, buttons and tooltips).
 
 #include "SBSHudP2PTrade.h"
+#include "BSGameState.h"
+#include "BSWindowDrag.h"
 #include "BSInventoryComponent.h"
 #include "BSNetGuild.h"
 #include "BSNetP2PTrade.h"
@@ -110,8 +112,8 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 			Subsystem->PlaySound(TEXT("window_open"));
 		}
 		const FVector2f Size(440.f, 186.f);
-		const FVector2f Origin((DesignView.X - Size.X) * 0.5f, (DesignView.Y - Size.Y) * 0.42f);
-		Frame = FBox2f(Origin, Origin + Size);
+		Frame = FBSWindowDrag::Modal(*this, (DesignView - Size) * FVector2f(0.5f, 0.42f), Size, DesignView);
+		const FVector2f Origin = Frame.Min;
 		bPaintedInvite = true;
 
 		Paint.WindowPanel(Frame);
@@ -137,8 +139,8 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 	// ------------------------------------------------------------------ active two-column P2P trade window
 	InviteShownFrom.Reset();
 	const FVector2f Size(680.f, 540.f);
-	const FVector2f Origin((DesignView.X - Size.X) * 0.5f, (DesignView.Y - Size.Y) * 0.46f);
-	Frame = FBox2f(Origin, Origin + Size);
+	Frame = FBSWindowDrag::Modal(*this, (DesignView - Size) * FVector2f(0.5f, 0.46f), Size, DesignView);
+	const FVector2f Origin = Frame.Min;
 	bPaintedActive = true;
 
 	const FString Title = BSFMT("Trade with {Name}", FBSArg::Plain(TEXT("Name"), View.PartnerName));
@@ -228,10 +230,12 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 
 		// Silver row
 		const float SilverY = Origin.Y + 234.f;
-		Paint.Text(BSLOC("Silver"), SmallType,
+		const int32 TransferTax = ABSGameState::Rule(Subsystem, TEXT("trade_tax"), 0);
+		Paint.Text(!bOwn && TransferTax ? FString::Printf(TEXT("Net (-%d%%)"), TransferTax) : FString(BSLOC("Silver")), SmallType,
 			FBox2f(FVector2f(ColLeft, SilverY - 10.f), FVector2f(ColLeft + 90.f, SilverY + 12.f)),
 			Style.Color(TEXT("ivory.dim")), EBSUIAlign::Left, false);
-		const int32 ShownSilver = bOwn ? View.OwnSilver : View.OtherSilver;
+		const int32 Rate = ABSGameState::Rule(Subsystem, TEXT("trade_tax"), 0);
+		const int32 ShownSilver = bOwn ? View.OwnSilver : int32(int64(View.OtherSilver) * (100 - Rate) / 100);
 		PaintP2PSilver(Paint, ShownSilver, BoldType, ColRight, SilverY, Style.Color(TEXT("ivory")));
 
 		if (bOwn)

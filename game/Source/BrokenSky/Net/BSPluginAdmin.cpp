@@ -1,4 +1,6 @@
 #include "BSPluginAdmin.h"
+#include "BSWindowDrag.h"
+#include "DevTools/BSDevSubsystem.h"
 #include "BSGameState.h"
 #include "BSNetRealm.h"
 #include "BSNetRequests.h"
@@ -115,14 +117,8 @@ void UBSPluginAdmin::OnWorldBeginPlay(UWorld& InWorld)
 		const UBSPluginAdmin* Admin = World ? World->GetSubsystem<UBSPluginAdmin>() : nullptr;
 		const UBSNetRealm* Realm = UBSNetRealm::Get(From);
 		const ABSGameState* State = World ? World->GetGameState<ABSGameState>() : nullptr;
-		const bool bDevWildcardGrant =
-#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
-			Admin && Admin->Grants.Contains(TEXT("*"))
-#else
-			false
-#endif
-			;
-		if (!Admin || !State || (!bDevWildcardGrant && (!Realm || !Realm->CanInspectPlugins(From, Admin->Grants)))
+		const UBSDevSubsystem* Dev = UBSDevSubsystem::Get(From);
+		if (!Admin || !State || (!(Dev && Dev->IsRealmAdmin(From)) && (!Realm || !Realm->CanInspectPlugins(From, Admin->Grants)))
 			|| !Args.Names.IsEmpty() || !Args.Ints.IsEmpty() || !Args.Floats.IsEmpty()
 			|| !Args.Actors.IsEmpty() || !Args.Text.IsEmpty())
 		{
@@ -235,17 +231,20 @@ void UBSPluginAdmin::Show(int32 Limit, int32 Gap, bool bPreview, const FString& 
 	Box->AddSlot().AutoHeight()
 	[ Row(FBSText::Tr(bPreview ? BSLOC("Offline preview  /  F10 to close") : BSLOC("Read only  /  F10 to close")), 12, Gold) ];
 
-	Window = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center).Visibility(EVisibility::HitTestInvisible)
+	Window = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center).Visibility(EVisibility::SelfHitTestInvisible)
 	[
 		SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
 		[
-			SNew(SBox).WidthOverride(472.f)
+			SNew(SBSMovableWindow, Viewport->GetGameViewportWidget())
 			[
-				SNew(SBorder).BorderImage(White).BorderBackgroundColor(Gold).Padding(1.f)
+				SNew(SBox).WidthOverride(472.f)
 				[
-					SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.009f, 0.024f, 0.044f, 0.98f)).Padding(26.f)
+					SNew(SBorder).BorderImage(White).BorderBackgroundColor(Gold).Padding(1.f)
 					[
-						Box
+						SNew(SBorder).BorderImage(White).BorderBackgroundColor(FLinearColor(0.009f, 0.024f, 0.044f, 0.98f)).Padding(26.f)
+						[
+							Box
+						]
 					]
 				]
 			]

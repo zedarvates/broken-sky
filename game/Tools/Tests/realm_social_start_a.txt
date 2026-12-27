@@ -1,0 +1,19 @@
+# Disposable accounts only. Join the same realm with both players. See docs/REALM_TRANSACTIONS.md.
+2.0 EnableCheats
+14.0 BSNetStartTogether 2
+16.0 BSNetPlace -136340 53543 ground 42
+17.0 BSNetGive silver 20
+18.0 BSNetGive it_road_biscuit 3
+20.0 BSGuild found Dawn Watch
+23.0 BSGuildExpect rank leader
+24.0 BSGuild invite Vaenor
+30.0 BSGuildExpect members 2
+31.0 BSGuild promote Vaenor
+34.0 BSP2PTrade invite Vaenor
+38.0 BSP2PTrade offer 0 2 it_road_biscuit
+39.0 BSP2PTrade silver 5
+42.0 BSP2PTradeExpect own_silver 5
+43.0 BSP2PTrade lock
+47.0 BSP2PTrade confirm
+53.0 BSP2PTradeExpect completed 1
+56.0 quit

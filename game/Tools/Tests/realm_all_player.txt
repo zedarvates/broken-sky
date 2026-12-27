@@ -1,0 +1,101 @@
+# Two disposable verified heroes on L_Zone. Server StartPlace=pl_dawnglade_square, Saelis only in BS_REALM_ADMINS.
+# BSNetStartTogether synchronizes the two scripts on a private test host.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+10.0 BSUIKey F1
+13.0 BSDevExpect panel 0
+14.0 BSDevExpect realmhero Vaenor none
+17.0 BSDev mount 0
+21.0 BSDevExpect realmhero Saelis RidingHorse
+21.4 BSDevExpect mount none
+22.0 shot ride0
+24.0 BSDev mount 1
+28.0 BSDevExpect realmhero Saelis WhiteStag
+28.4 BSDevExpect mount none
+29.0 shot ride1
+31.0 BSDev mount 2
+35.0 BSDevExpect realmhero Saelis WarBoar
+35.4 BSDevExpect mount none
+36.0 shot ride2
+38.0 BSDev mount 3
+42.0 BSDevExpect realmhero Saelis Wyrmling
+42.4 BSDevExpect mount none
+43.0 shot ride3
+45.0 BSDev mount 4
+49.0 BSDevExpect realmhero Saelis DuskLizard
+49.4 BSDevExpect mount none
+50.0 shot ride4
+52.0 BSDev mount 5
+56.0 BSDevExpect realmhero Saelis RiftStrider
+56.4 BSDevExpect mount none
+57.0 shot ride5
+59.0 BSDev mount -1
+63.0 BSDevExpect realmhero Saelis none
+63.4 BSDevExpect mount none
+64.0 shot ride6
+67.0 BSDev visit 1
+73.0 BSDevExpect realmhero Vaenor none
+74.0 shot place1
+76.0 BSDev visit 2
+82.0 BSDevExpect realmhero Vaenor none
+85.0 BSDev visit 3
+91.0 BSDevExpect realmhero Vaenor none
+94.0 BSDev visit 4
+100.0 BSDevExpect realmhero Vaenor none
+103.0 BSDev visit 5
+109.0 BSDevExpect realmhero Vaenor none
+112.0 BSDev visit 6
+118.0 BSDevExpect realmhero Vaenor none
+121.0 BSDev visit 7
+127.0 BSDevExpect realmhero Vaenor none
+130.0 BSDev visit 8
+136.0 BSDevExpect realmhero Vaenor none
+139.0 BSDev visit 9
+145.0 BSDevExpect realmhero Vaenor none
+148.0 BSDev visit 10
+154.0 BSDevExpect realmhero Vaenor none
+157.0 BSDev visit 11
+163.0 BSDevExpect realmhero Vaenor none
+166.0 BSDev visit 0
+172.0 BSDevExpect realmhero Vaenor none
+173.0 shot place0
+174.0 BSDevExpect realmhero Saelis none dawnglade
+176.0 BSDevExpect creature cr_furrow_boar 30 none
+176.5 BSNetStartTogether 2
+177.0 BSDev spawn 0
+179.0 BSDev clear 0
+181.0 BSDevExpect creature cr_furrow_boar 30
+182.0 shot spawn0
+188.0 BSDevExpect creature cr_furrow_boar 30 none
+189.0 BSDevExpect creature cr_furrow_boar 30 none
+189.5 BSNetStartTogether 2
+190.0 BSDev spawn 1
+192.0 BSDev clear 0
+194.0 BSDevExpect creature cr_furrow_boar 30
+195.0 shot spawn1
+201.0 BSDevExpect creature cr_furrow_boar 30 none
+202.0 BSDevExpect creature cr_grey_wolf 30 none
+202.5 BSNetStartTogether 2
+203.0 BSDev spawn 2
+205.0 BSDev clear 0
+207.0 BSDevExpect creature cr_grey_wolf 30
+208.0 shot spawn2
+214.0 BSDevExpect creature cr_grey_wolf 30 none
+215.0 BSDevExpect creature cr_grey_wolf 30 none
+215.5 BSNetStartTogether 2
+216.0 BSDev spawn 3
+218.0 BSDev clear 0
+220.0 BSDevExpect creature cr_grey_wolf 30
+221.0 shot spawn3
+227.0 BSDevExpect creature cr_grey_wolf 30 none
+228.0 BSDevExpect creature cr_rimcutter_chiseler 30 none
+228.5 BSNetStartTogether 2
+229.0 BSDev spawn 4
+231.0 BSDev clear 0
+233.0 BSDevExpect creature cr_rimcutter_chiseler 30
+234.0 shot spawn4
+240.0 BSDevExpect creature cr_rimcutter_chiseler 30 none
+241.0 shot cleared
+244.0 BSDevExpect panel 0
+245.0 BSDevExpect realmhero Vaenor none
+250.0 quit

@@ -1,0 +1,22 @@
+# Vaenor on fixture account #3. Exercise denial and server health transitions.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 0
+12.0 BSDev heal 0
+13.0 BSDevExpect panel 0
+15.0 BSNetPlace -152000 57000 ground 0
+25.0 BSNetStartTogether 2
+29.5 shot realm_2a_visit
+36.5 shot realm_2a_brought
+37.0 BSNetStartTogether 2
+38.0 BSNetHurt self 65
+39.0 BSNetSee wounded who=Vaenor dead=0
+42.0 shot realm_2a_healed
+45.0 BSNetStartTogether 2
+46.0 BSNetHurt self 100000
+47.0 BSNetSee fallen who=Vaenor dead=1
+47.3 shot realm_2a_fallen
+51.0 shot realm_2a_revived
+56.0 BSDevExpect panel 0
+63.0 quit

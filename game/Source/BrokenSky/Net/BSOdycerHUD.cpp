@@ -1,5 +1,11 @@
 #include "BSOdycerHUD.h"
+#include "BSProfessions.h"
+#include "GameFramework/PlayerController.h"
 #include "BSOdycerMode.h"
+#include "BSOdycerMarket.h"
+#include "BSText.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -8,11 +14,15 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+#include "BSOdycerDragProbe.inl"
+#endif
+
 void ABSOdycerHUD::DrawHUD()
 {
 	Super::DrawHUD();
-	const ABSOdycerMode* Mode = GetWorld()->GetAuthGameMode<ABSOdycerMode>();
-	if (!Mode || !Mode->Zone.bLoaded || !Canvas || !GEngine) return;
+	ABSOdycerMode* Mode = GetWorld()->GetAuthGameMode<ABSOdycerMode>();
+	if (!Mode || Mode->ActorHasTag(TEXT("CaldeiraView")) || !Mode->Zone.bLoaded || !Canvas || !GEngine) return;
 	const float U = FMath::Clamp(Canvas->SizeY / 800.f, .75f, 2.f);
 	const FLinearColor Ink(.009f, .021f, .037f, .90f);
 	const FLinearColor Gold(1.f, .71f, .28f);
@@ -23,12 +33,73 @@ void ABSOdycerHUD::DrawHUD()
 	{
 		DrawText(Text, Color, X, Y, GEngine->GetMediumFont(), Size * U, false);
 	};
+	auto FitLabel = [&](const FString& Text, float X, float Y, float Size, float Width, FLinearColor Color)
+	{
+		float Measured, Height;
+		GetTextSize(Text, Measured, Height, GEngine->GetMediumFont(), 1.f);
+		Label(Text, X, Y, FMath::Min(Size, Width / FMath::Max(1.f, Measured)), Color);
+	};
 	const bool bReady = !Mode->ActorId.IsEmpty() && !Mode->bDone;
-	const FString Status = Mode->bDone ? TEXT("Connection closed") : !bReady ? TEXT("Joining Dawnglade...") :
-		FString::Printf(TEXT("Dawnglade    /    %d nearby"), Mode->Peers.Num());
+	if (bReady && !Mode->bBagOpen && !BSProfessions::IsOpen(GetWorld()))
+    {
+        const int32 Nearby=Mode->NearbyRecipe();
+        for (const auto& Site : Mode->ResourceSites)
+        {
+            const double M=FVector::Dist2D(Mode->Confirmed,Site.Point)/100.;
+            if (M>22.) continue;
+            const FVector Screen=Project(Mode->Zone.Project(Site.Point)+FVector(0,0,110));
+            if (Screen.Z<=0 || Screen.X<75*U || Screen.X>Canvas->SizeX-75*U || Screen.Y<50*U || Screen.Y>Canvas->SizeY-75*U) continue;
+            const bool Active=Site.Recipe==Nearby;
+            const FLinearColor Tint=Site.Recipe<4 ? Gold : FLinearColor(.49f,1.f,.63f);
+            const FString Title=FString::Printf(TEXT("%s%s  %.0f m"),Active?TEXT("[J] "):TEXT(""),Site.Label,M);
+            float Width=0,Height=0;
+            GetTextSize(Title,Width,Height,GEngine->GetMediumFont(),U);
+            DrawRect(Ink,Screen.X-Width*.5f-6*U,Screen.Y-3*U,Width+12*U,Height+6*U);
+            Label(Title,Screen.X-Width*.5f,Screen.Y,1.f,Tint);
+        }
+    }
+	if (bReady && PlayerOwner && PlayerOwner->PlayerCameraManager)
+	{
+		// Project the same terrain-adjusted origin used by the local and remote models.
+		TArray<FBox2f, TInlineAllocator<12>> Placed;
+		auto Banner = [&](const FVector& Relative, const FString& Title, bool Local)
+		{
+			const FVector Head = Mode->Zone.Project(Relative) + FVector(0.,0.,208.);
+			const FVector Point = Project(Head);
+			if (Point.Z <= 0. || Point.Y < 36*U || Point.Y > Canvas->SizeY-85*U ||
+				Point.X < 0. || Point.X >= Canvas->SizeX) return;
+			const FVector Eye = PlayerOwner->PlayerCameraManager->GetCameraLocation();
+			if (FVector::DistSquared(Eye, Head) > FMath::Square(3100.) ||
+				GetWorld()->LineTraceTestByChannel(Eye, Head, ECC_Visibility)) return;
+			float W, H;
+			GetTextSize(Title, W, H, GEngine->GetMediumFont(), 1.f);
+			const float Scale = FMath::Min(1.05f, 226.f / FMath::Max(W, 1.f)) * U;
+			const float Width = W*Scale + 26*U, Height = H*Scale + 8*U;
+			float X = Point.X - Width*.5f, Y = Point.Y - Height;
+			if (X < 0 || X+Width > Canvas->SizeX) return;
+			for (int32 N = 0; N < 4; ++N, Y -= Height+3*U)
+			{
+				if (Y < 12*U) return;
+				const FBox2f Box(FVector2f(X,Y), FVector2f(X+Width,Y+Height));
+				if (Placed.ContainsByPredicate([&](const FBox2f& Other){ return Other.Intersect(Box); })) continue;
+				Placed.Add(Box);
+				const FLinearColor Hue = Local ? Gold : Mist;
+				DrawRect(Ink,X,Y,Width,Height);
+				DrawRect(Hue,X+6*U,Y+Height-1*U,Width-12*U,1*U);
+				DrawText(Title,Hue,X+13*U,Y+3*U,GEngine->GetMediumFont(),Scale,false);
+				break;
+			}
+		};
+		const int32 ActiveIndex = Mode->TitleIds.IndexOfByKey(Mode->ActiveTitle);
+		if (Mode->TitleNames.IsValidIndex(ActiveIndex)) Banner(Mode->Display, Mode->TitleNames[ActiveIndex], true);
+		for (const auto& Entry : Mode->PeerTitles)
+			if (const FVector* Location = Mode->Peers.Find(Entry.Key)) Banner(*Location, Entry.Value, false);
+	}
+	const FString Status = Mode->bDone ? BSLOCX("Connection closed", "west") : !bReady ? BSLOCX("Joining Dawnglade...", "west") :
+		FString::Printf(TEXT("Dawnglade    /    %s  %d"), *BSLOCX("Nearby", "west"), Mode->Peers.Num());
 	DrawRect(Ink, Left, Left, U * 238, U * 39);
 	DrawRect(Mist, Left, Left, U * 3, U * 39);
-	Label(Status, Left + 14 * U, Left + 9 * U, 1.1f, White);
+	FitLabel(Status, Left + 14 * U, Left + 9 * U, 1.1f, 210.f, White);
 	if (bReady && Mode->PlayerMaxHP)
 	{
 		const float W = 238 * U;
@@ -37,8 +108,8 @@ void ABSOdycerHUD::DrawHUD()
 		const FLinearColor Red(1.f, .28f, .18f);
 		const bool bProgress = Mode->HeroLevelCap != 0;
 		DrawRect(Ink, L, Left, W, (bProgress ? 82 : 45) * U);
-		const FString Vitals = Mode->IsFallen() ? TEXT("Fallen  /  Returning to Dawnglade") :
-			FString::Printf(TEXT("Health     %u / %u"), Mode->PlayerHP, Mode->PlayerMaxHP);
+		const FString Vitals = Mode->IsFallen() ? BSLOCX("Fallen  /  Returning to Dawnglade", "west") :
+			FString::Printf(TEXT("%s     %u / %u"), *FBSText::Tr(BSLOC("Health")), Mode->PlayerHP, Mode->PlayerMaxHP);
 		Label(Vitals, L + 12 * U, Left + 6 * U, Mode->IsFallen() ? .85f : 1.f, bHurt ? Red : White);
 		DrawRect(Ink, L + 12 * U, Left + 31 * U, 214 * U, 6 * U);
 		DrawRect(bHurt ? Red : FLinearColor(.19f, .83f, .58f), L + 12 * U, Left + 31 * U,
@@ -46,21 +117,82 @@ void ABSOdycerHUD::DrawHUD()
 		if (bProgress)
 		{
 			const bool bCapped = Mode->HeroLevel == Mode->HeroLevelCap;
+			const FString Level = BSFMT("Level {Level}", { TEXT("Level"), int32(Mode->HeroLevel) });
 			const FString Progress = bCapped
-				? FString::Printf(TEXT("Level %u  /  Max level"), Mode->HeroLevel)
-				: FString::Printf(TEXT("Level %u  /  %u / %u XP"), Mode->HeroLevel, Mode->HeroXP, Mode->HeroNextXP);
+				? FString::Printf(TEXT("%s  /  %s"), *Level, *BSLOCX("Max level", "west"))
+				: FString::Printf(TEXT("%s  /  %u / %u XP"), *Level, Mode->HeroXP, Mode->HeroNextXP);
 			Label(Progress, L + 12 * U, Left + 43 * U, .94f, Gold);
 			const float Fraction = bCapped ? 1.f : float(Mode->HeroXP) / Mode->HeroNextXP;
 			DrawRect(Ink, L + 12 * U, Left + 68 * U, 214 * U, 5 * U);
 			DrawRect(Gold, L + 12 * U, Left + 68 * U, 214 * U * Fraction, 5 * U);
 		}
 	}
+	bool bOverlay = Mode->MarketWidget.IsValid() || Mode->bWorkshopWasOpen;
+	bool bInspecting = false;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	bOverlay |= Mode->RulesPanel.IsValid();
+	bInspecting = Mode->Inspector.IsValid();
+#endif
+	APlayerController* PC = GetOwningPlayerController();
+	const bool bPanels = bReady && !Mode->TestDirection && (Mode->bBagOpen || Mode->bShopOpen || Mode->bPartyOpen || Mode->bFactionOpen || bInspecting);
+	if (PC && !bOverlay)
+	{
+		if (bPanels && !PC->bShowMouseCursor)
+		{
+			PC->SetShowMouseCursor(true);
+			PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+			bPanelCursor = true;
+		}
+		else if (!bPanels && bPanelCursor)
+		{
+			PC->SetShowMouseCursor(false);
+			PC->SetInputMode(FInputModeGameOnly());
+			bPanelCursor = false;
+		}
+	}
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	static const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerDragTest")) &&
+		FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")) && FParse::Param(FCommandLine::Get(), TEXT("unattended"));
+	if (bProbe && PC)
+	{
+		ProbeDrag(*Mode, *PC);
+		PaintedPanels.Reset();
+	}
+#endif
+	FVector2f Mouse;
+	const bool bPointer = PC && !bOverlay && !bInspecting && PC->bShowMouseCursor && PC->GetMousePosition(Mouse.X, Mouse.Y);
+	const bool bPress = bPointer && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+	if (!bPointer || !PC->IsInputKeyDown(EKeys::LeftMouseButton) || bPress) HeldPanel = EPanel::None;
+	if (Mode->MarketWidget) return;
+
+	auto PanelOrigin = [&](EPanel Id, float X, float Y, float W, float H)
+	{
+		FVector2f Origin(X, Y);
+		if (const auto* Saved = Positions.Find(Id)) Origin = *Saved * U;
+		if (bPress && FBox2f(Origin, Origin + FVector2f(W, 32.f * U)).IsInside(Mouse))
+		{
+			HeldPanel = Id;
+			Grab = Mouse - Origin;
+		}
+		if (HeldPanel == Id) Origin = Mouse - Grab;
+		Origin.X = FMath::Clamp(Origin.X, 0.f, FMath::Max(0.f, Canvas->SizeX - W));
+		Origin.Y = FMath::Clamp(Origin.Y, 0.f, FMath::Max(0.f, Canvas->SizeY - H));
+		if (HeldPanel == Id) Positions.Add(Id, Origin / U);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		if (bProbe) PaintedPanels.Add(Id, Origin);
+#endif
+		return Origin;
+	};
 	if (bReady && !Mode->bBagOpen)
 	{
-		DrawRect(Ink, Left, Left + 44 * U, 112 * U, 32 * U);
-		Label(TEXT("[I]   Inventory"), Left + 14 * U, Left + 50 * U, .94f, Mist);
+		DrawRect(Ink, Left, Left + 44 * U, 405 * U, 32 * U);
+		Label(FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")) ? TEXT("[I] Sac   [K] Compétences   [J] Récolte   [H] Marché") : TEXT("[I]   Inventory"), Left + 14 * U, Left + 50 * U, .94f, Mist);
 	}
-	if (bReady && Mode->bBagOpen)
+	bool bReview = false;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	bReview = Mode->BagPanel.IsValid();
+#endif
+	if (bReady && Mode->bBagOpen && !bReview)
 	{
 		const float Top = Left + 46 * U;
 		const int32 Size = ABSOdycerMode::BagPageSize;
@@ -70,11 +202,11 @@ void ABSOdycerHUD::DrawHUD()
 		const float Footer = Top + (54 + 27 * FMath::Max(Count, 1)) * U;
 		DrawRect(Ink, Left, Top, 320 * U, Footer - Top + 60 * U);
 		DrawRect(Gold, Left, Top, 320 * U, 2 * U);
-		Label(TEXT("INVENTORY"), Left + 15 * U, Top + 14 * U, 1.05f, Gold);
+		Label(FBSText::Upper(FBSText::Tr(BSLOC("Bag"))), Left + 15 * U, Top + 14 * U, 1.05f, Gold);
 		if (!Mode->BagSilver.IsEmpty())
-			Label(Mode->BagSilver + TEXT(" silver"), Left + 153 * U, Top + 15 * U, .92f, White);
+			Label(Mode->BagSilver + TEXT(" ") + FBSText::Tr(BSLOC("silver")), Left + 153 * U, Top + 15 * U, .92f, White);
 		if (!Count)
-			Label(Mode->BagSilver.IsEmpty() ? TEXT("Loading...") : TEXT("Empty bag"), Left + 15 * U, Top + 49 * U, 1.f, Mist);
+			Label(Mode->BagSilver.IsEmpty() ? FString(BSLOCX("Loading...", "west")) : FBSText::Tr(BSLOC("Empty!")), Left + 15 * U, Top + 49 * U, 1.f, Mist);
 		for (int32 Row = 0; Row < Count; ++Row)
 		{
 			const float RowY = Top + (45 + Row * 27) * U;
@@ -92,31 +224,39 @@ void ABSOdycerHUD::DrawHUD()
 		}
 		if (Count)
 		{
-			const FString Action = Mode->BagConsumable[Mode->BagCursor] ? TEXT("Use") :
-				Mode->BagWorn[Mode->BagCursor] ? TEXT("Unequip") : TEXT("Equip");
-			Label(TEXT("Up / Down     [Enter] ") + Action + TEXT("     [I] Close"), Left + 15 * U, Footer, .88f, Mist);
-			Label(Mode->GearResult.IsEmpty() ? TEXT("* Equipped") : Mode->GearResult, Left + 15 * U, Footer + 23 * U, .88f, Gold);
+			const FString Action = Mode->BagConsumable[Mode->BagCursor] ? BSLOCX("Use", "west") :
+				Mode->BagWorn[Mode->BagCursor] ? BSLOCX("Unequip", "west") : BSLOCX("Equip", "west");
+			FitLabel(FString::Printf(TEXT("%s / %s   ·   [%s] %s   ·   [I] %s"),
+				*FBSText::Tr(BSLOC("Up")), *FBSText::Tr(BSLOC("Down")), *FBSText::Tr(BSLOC("Enter")),
+				*Action, *FBSText::Tr(BSLOC("Close"))), Left + 15 * U, Footer, .88f, 290.f, Mist);
+			FitLabel(Mode->GearResult.IsEmpty() ? TEXT("* ") + FBSText::Tr(BSLOC("Worn")) : Mode->GearResult, Left + 15 * U, Footer + 23 * U, .88f, Pages > 1 ? 197 : 290.f, Gold);
 			if (Pages > 1)
 				Label(FString::Printf(TEXT("PgUp/Dn  %d/%d"), Mode->BagPage + 1, Pages), Left + 218 * U, Footer + 23 * U, .75f, Mist);
 		}
 	}
-	if (bReady && !Mode->IsFallen() && !Mode->Vendor.Actor.IsEmpty())
+	bool bSlateVendor = false;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	bSlateVendor = Mode->HasVendorPanel();
+#endif
+	if (bReady && !bSlateVendor && !Mode->IsFallen() && !Mode->Vendor.Actor.IsEmpty())
 	{
-		const double Range = FVector::Dist2D(Mode->Confirmed, Mode->Vendor.Feet) / 100.;
-		if (Range <= 4. || Mode->QuestPhase == TEXT("completed"))
+		const double DistanceCm = FVector::Dist2D(Mode->Confirmed, Mode->Vendor.Feet);
+		const bool bInReach = BSOdycerMarket::InReach(DistanceCm);
+		if (bInReach || Mode->QuestPhase == TEXT("completed"))
 		{
-			const float L = Canvas->SizeX - 338 * U;
-			const float T = 152 * U;
+			const FVector2f Vendor = PanelOrigin(EPanel::Vendor, Canvas->SizeX - 338 * U, 152 * U, 313 * U, (Mode->bShopOpen ? 194 : 43) * U);
+			const float L = Vendor.X;
+			const float T = Vendor.Y;
 			DrawRect(Ink, L, T, 313 * U, (Mode->bShopOpen ? 194 : 43) * U);
 			DrawRect(Gold, L, T, 313 * U, 2 * U);
-			Label(FString::Printf(TEXT("%s%s    %.1f m"), Range <= 4. ? TEXT("[B]  ") : TEXT(""),
-				*Mode->Vendor.Name, Range), L + 15 * U, T + 11 * U, 1.05f, Gold);
+			Label(FString::Printf(TEXT("%s%s    %.1f m"), bInReach ? TEXT("[B]  ") : TEXT(""),
+				*Mode->Vendor.Name, DistanceCm / 100.), L + 15 * U, T + 11 * U, 1.05f, Gold);
 			if (Mode->bShopOpen)
 			{
 				for (int32 I = 0; I < Mode->ShopRows.Num(); ++I)
-					Label(Mode->ShopRows[I], L + 15 * U, T + (45 + I * 26) * U, .98f, White);
-				Label(TEXT("2 / 3 / 4   Buy one     [X] Sell selected"), L + 15 * U, T + 132 * U, .88f, Mist);
-				Label(Mode->ShopResult, L + 15 * U, T + 159 * U, .88f, Gold);
+					FitLabel(Mode->ShopRows[I], L + 15 * U, T + (45 + I * 26) * U, .98f, 283.f, White);
+				FitLabel(TEXT("2 / 3 / 4   ") + FBSText::Tr(BSLOC("Buy")) + TEXT("     [X] ") + BSLOCX("Sell selected", "west"), L + 15 * U, T + 132 * U, .88f, 283.f, Mist);
+				FitLabel(Mode->ShopResult, L + 15 * U, T + 159 * U, .88f, 283.f, Gold);
 			}
 		}
 	}
@@ -125,8 +265,9 @@ void ABSOdycerHUD::DrawHUD()
 		const float W = 313 * U;
 		const int32 Rows = Mode->PartyRows.Num();
 		const float H = (62 + 26 * FMath::Max(Rows, 1) + 24) * U;
-		const float L = Canvas->SizeX - W;
-		const float T = Canvas->SizeY - H - 12 * U;
+		const FVector2f Panel = PanelOrigin(EPanel::Party, Canvas->SizeX - W, Canvas->SizeY - H - 12 * U, W, H);
+		const float L = Panel.X;
+		const float T = Panel.Y;
 		DrawRect(Ink, L, T, W, H);
 		DrawRect(Gold, L, T, W, 2 * U);
 		Label(TEXT("PARTY"), L + 15 * U, T + 11 * U, 1.05f, Gold);
@@ -144,11 +285,12 @@ void ABSOdycerHUD::DrawHUD()
 	{
 		const float W = 313 * U;
 		const float H = 62 * U;
-		const float L = Canvas->SizeX - W;
-		const float T = Canvas->SizeY - H - 12 * U;
+		const FVector2f Panel = PanelOrigin(EPanel::Faction, Canvas->SizeX - W, Canvas->SizeY - H - 12 * U, W, H);
+		const float L = Panel.X;
+		const float T = Panel.Y;
 		DrawRect(Ink, L, T, W, H);
 		DrawRect(Gold, L, T, W, 2 * U);
-		Label(TEXT("FACTION"), L + 15 * U, T + 11 * U, 1.05f, Gold);
+		Label(TEXT("[G]  FACTION"), L + 15 * U, T + 11 * U, 1.05f, Gold);
 		if (!Mode->FactionResult.IsEmpty())
 			Label(Mode->FactionResult, L + 15 * U, T + 34 * U, .9f, FLinearColor(1.f, .28f, .18f));
 		else if (Mode->FactionId.IsEmpty())
@@ -217,17 +359,18 @@ void ABSOdycerHUD::DrawHUD()
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
 	const bool bOffered = Mode->QuestPhase == TEXT("offered");
-	const float X = Canvas->SizeX - 338 * U;
-	const float Y = Left;
+	const FVector2f Quest = PanelOrigin(EPanel::Quest, Canvas->SizeX - 338 * U, Left, 313 * U, 109 * U);
+	const float X = Quest.X;
+	const float Y = Quest.Y;
 	DrawRect(Ink, X, Y, U * 313, U * 109);
 	DrawRect(Gold, X, Y, U * 313, U * 2);
-	Label(bComplete ? TEXT("QUEST COMPLETE") : TEXT("VALLEY QUEST"), X + 16 * U, Y + 12 * U, .85f, Gold);
-	Label(TEXT("The Reeve's Welcome"), X + 16 * U, Y + 34 * U, 1.35f, White);
+	Label(FBSText::Upper(bComplete ? BSLOCX("Quest complete", "west") : FBSText::Tr(BSLOC("Quest"))), X + 16 * U, Y + 12 * U, .85f, Gold);
+	FitLabel(FBSText::Tr(TEXT("The Reeve's Welcome")), X + 16 * U, Y + 34 * U, 1.35f, 281.f, White);
 	const FVector Delta = Mode->QuestPoint - Mode->Confirmed;
 	const float Distance = Delta.Size() / 100.;
 	if (bComplete)
 	{
-		Label(Mode->ShopSequence > 1 ? FString(TEXT("Rewards collected")) : Mode->RewardSummary,
+		Label(Mode->RewardSummary,
 			X + 16 * U, Y + 73 * U, .98f, Mist);
 	}
 	else
@@ -238,7 +381,7 @@ void ABSOdycerHUD::DrawHUD()
 			Label(TEXT("Contact unavailable"), X + 16 * U, Y + 73 * U, 1.f, Mist);
 			return;
 		}
-		const FString Hint = Distance <= 3.f ? FString::Printf(TEXT("[E]  Talk to %s"), *Target) :
+		const FString Hint = Distance <= 3.f ? TEXT("[E]  ") + BSFMT("Talk to {Name}", { TEXT("Name"), Target }) :
 			FString::Printf(TEXT("%s    %.1f m"), *Target, Distance);
 		Label(Hint, X + 16 * U, Y + 73 * U, 1.f, Mist);
 		if (Distance > 3.f)
@@ -260,7 +403,7 @@ void ABSOdycerHUD::DrawHUD()
 		FPlatformTime::Seconds() - Mode->ReadyAt >= 10. && !FScreenshotRequest::IsScreenshotRequested())
 	{
 		const FString File = FPaths::Combine(FPaths::ScreenShotDir(), TEXT("Dawnglade-resumed.png"));
-		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), false, false);
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(File), bReview, false);
 		++Captured;
 		UE_LOG(LogTemp, Display, TEXT("SkyClient resume frame requested"));
 	}

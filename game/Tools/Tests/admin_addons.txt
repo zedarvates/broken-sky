@@ -1,0 +1,38 @@
+# Fresh -UserDir only. Local v1.0.0 catalogue and no inherited host overrides.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+5.0 BSDevClick Addons
+5.4 BSDevClick Check updates
+6.0 BSDevClick Caldeira: Settings
+6.4 BSDevClick Difficulty: +1
+6.8 BSDevClick Time limit: +10
+7.2 shot addons_caldeira
+7.7 BSDevClick Cancel
+8.1 BSDevClick P2P Trade: Settings
+8.5 BSDevClick Distance: +1
+8.9 BSDevClick Timeout: +10
+9.3 BSDevClick Save
+9.8 BSDevClick P2P Trade: Enable
+10.2 BSDevClick P2P Trade: Settings
+10.6 shot addons_trade
+11.1 BSDevClick Cancel
+11.5 BSDevClick UO Respawn: Settings
+11.9 BSDevClick Respawn: +10
+12.3 BSDevClick Save
+12.7 BSDevClick LLM Bots: Settings
+13.1 BSDevClick Confidence: -10
+13.5 BSDevClick Save
+13.9 BSDevClick Compact Tracker: Settings
+14.3 BSDevClick Quest limit: +1
+14.7 BSDevClick Save
+15.1 BSDevClick Compact Tracker: Enable
+15.5 BSDevClick Compact Tracker: Disable
+15.9 BSDevClick Compact Tracker: Enable
+16.3 BSDevClick Dashboard
+16.7 BSDevClick Addons
+17.1 BSDevExpect page Addons
+17.5 shot addons_saved
+18.0 BSUIKey Escape
+18.4 BSDevExpect panel 0
+18.8 BSDevExpect total 2
+19.0 quit

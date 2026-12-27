@@ -1,4 +1,5 @@
 #include "BSDevSubsystem.h"
+#include "BSWindowDrag.h"
 #include "Net/BSOdycerIsolation.h"
 #include "Net/BSPluginAdmin.h"
 #include "BSDevCheats.h"
@@ -8,6 +9,7 @@
 #include "BSAIPlayerSubsystem.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
+#include "BSGameState.h"
 #include "BSCreature.h"
 #include "BSCreatureSubsystem.h"
 #include "BSInventoryComponent.h"
@@ -24,7 +26,6 @@
 #include "BSPhotoSubsystem.h"
 #include "BSQuestSubsystem.h"
 #include "BSSun.h"
-#include "BSNetTools.h"
 #include "BSSaveSubsystem.h"
 #include "BSSwimComponent.h"
 #include "BSUISubsystem.h"
@@ -69,6 +70,14 @@ namespace
 			{TEXT("llm_bots"), TEXT("LLM Bots"), TEXT("AI / Debug"), TEXT("BS_LLM_BOTS_ADDON"), TEXT("LLM-driven bot addon.")},
 		};
 	}
+	static FString TicketPath() { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Logs/bs_tickets.json")); }
+	static bool ReadTickets(TArray<TSharedPtr<FJsonValue>>& Out)
+	{
+		const FString Path = TicketPath();
+		FString Source;
+		return !FPaths::FileExists(Path) || (FFileHelper::LoadFileToString(Source, *Path)
+			&& FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Source), Out));
+	}
 	static FString BSAddonsConfigPath() { return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Config/bs_addons.json")); }
 	static TSharedPtr<FJsonObject> LoadAddonsConfig()
 	{
@@ -81,11 +90,10 @@ namespace
 		if (!Root.IsValid()) Root = MakeShared<FJsonObject>();
 		return Root;
 	}
-	static void SaveAddonsConfig(const TSharedPtr<FJsonObject>& Root)
+	static bool SaveAddonsConfig(const TSharedPtr<FJsonObject>& Root)
 	{
 		FString Out; const TSharedRef<TJsonWriter<>> W = TJsonWriterFactory<>::Create(&Out);
-		FJsonSerializer::Serialize(Root.ToSharedRef(), W);
-		FFileHelper::SaveStringToFile(Out, *BSAddonsConfigPath());
+		return FJsonSerializer::Serialize(Root.ToSharedRef(), W) && FFileHelper::SaveStringToFile(Out, *BSAddonsConfigPath());
 	}
 	static bool BSAddonEnabled(const FBSAddonDef& D, FString* OutSource = nullptr)
 	{
@@ -93,7 +101,7 @@ namespace
 		if (!Env.IsEmpty())
 		{
 			const bool bOn = Env == TEXT("1") || Env.Equals(TEXT("true"), ESearchCase::IgnoreCase) || Env.Equals(TEXT("on"), ESearchCase::IgnoreCase);
-			if (OutSource) *OutSource = FString::Printf(TEXT("env %s=%s"), *D.Env, *Env);
+			if (OutSource) *OutSource = FString::Printf(TEXT("env %s"), *D.Env);
 			return bOn;
 		}
 		const TSharedPtr<FJsonObject> Root = LoadAddonsConfig();
@@ -121,7 +129,7 @@ namespace
 
 namespace BSDev
 {
-	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story"), TEXT("Addons"), TEXT("Dashboard"), TEXT("Database"), TEXT("Support") };
+	const TCHAR* const PageNames[] = { TEXT("Progression"), TEXT("Places"), TEXT("Time"), TEXT("Mobs and party"), TEXT("Weapons & gear"), TEXT("Heroes"), TEXT("Mounts"), TEXT("Story"), TEXT("Addons"), TEXT("Dashboard"), TEXT("Database"), TEXT("Support"), TEXT("Game rules") };
 	constexpr int32 PageCount = UE_ARRAY_COUNT(PageNames);
 
 	struct FRace { const TCHAR* Id; const TCHAR* Name; };
@@ -353,6 +361,7 @@ void UBSDevSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 	UBSDevCheats::RegisterWithCheatManagers();
 	LoadData();
+	RegisterRealmAdmin();
 }
 
 void UBSDevSubsystem::Deinitialize()
@@ -393,6 +402,7 @@ TStatId UBSDevSubsystem::GetStatId() const
 
 void UBSDevSubsystem::Tick(float DeltaTime)
 {
+	if (GetWorld()->GetNetMode() == NM_Client) TickRealmAdmin();
 	// The slot has been resumed or replaced. Do not leave the rehearsal sun or the spawned pack on the real hero.
 	if (bRecordingHero || !TimeId.IsNone())
 	{
@@ -627,7 +637,13 @@ void UBSDevSubsystem::EnsureWidget()
 			return FMargin(Self.IsValid() && Panel.IsValid() ? UBSDevSettings::Get()->WindowLeft * Panel->GetInnerScale() : 0.f, 0.f, 0.f, 0.f);
 		})
 		[
-			Panel.ToSharedRef()
+			SNew(SBSMovableWindow, GEngine->GameViewport->GetGameViewportWidget())
+			.HeaderScale_Lambda([Weak = TWeakPtr<SBSDevPanel>(Panel)]()
+			{
+				const auto Current = Weak.Pin();
+				return Current ? Current->GetInnerScale() : 1.f;
+			})
+			[ Panel.ToSharedRef() ]
 		];
 	// Over the interface (10), under the loading screen (10000).
 	GEngine->GameViewport->AddViewportWidgetContent(Root.ToSharedRef(), 50);
@@ -638,12 +654,12 @@ void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 	if (bOpen)
 	{
 		const UBSUISubsystem* UI = UBSUISubsystem::Get(this);
-		const bool bNetAllowed = GetWorld()->GetNetMode() == NM_Standalone
-#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
-			|| FBSNetTools::TestsAllowed()
-#endif
-			;
-		if (!bNetAllowed || (UI && UI->GetModel().bTitle) || UBSLoadingSubsystem::IsShowing(this)) return;
+		if ((UI && UI->GetModel().bTitle) || UBSLoadingSubsystem::IsShowing(this)) return;
+		if (GetWorld()->GetNetMode() != NM_Standalone && !bOpeningFromServer)
+		{
+			if (!bPanelOpen && IsPanelAllowed()) RequestRealmPanel();
+			return;
+		}
 	}
 	if (bOpen && !IsPanelAllowed())
 	{
@@ -657,8 +673,29 @@ void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 		return;
 	}
 	const bool bChanged = bOpen != bPanelOpen;
-	if (bOpen && bChanged && Page == PageByWord(TEXT("Heroes"))) RefreshRoster();
-	if (bOpen && bChanged && Page == PageByWord(TEXT("Weapons"))) RefreshGear();
+	if (!bOpen)
+	{
+		RealmOpenRequest = 0;
+		EndPlayerSearch();
+		PlayerQuery.Reset();
+		NoticeDraft.Reset();
+		bAccountView = false;
+		AccountRows.Reset();
+		AccountSearch.Reset();
+		PendingSanction.Reset();
+		SelectedAccount = 0;
+		bServerTools = false;
+		PendingRestartSeconds = 0;
+		ProfileHandle = INDEX_NONE;
+		bShowJournal = false;
+		RealmJournalView.Reset();
+	}
+	if (bOpen && bChanged && GetWorld()->GetNetMode() == NM_Standalone)
+	{
+		if (Page == PageByWord(TEXT("Heroes"))) RefreshRoster();
+		if (Page == PageByWord(TEXT("Weapons"))) RefreshGear();
+		if (Page == PageByWord(TEXT("Support"))) RefreshTickets();
+	}
 	bPanelOpen = bOpen;
 	Panel->ForgetPress();
 	Panel->SetVisibility(bOpen ? EVisibility::Visible : EVisibility::Collapsed);
@@ -687,9 +724,26 @@ void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 
 void UBSDevSubsystem::SetPage(int32 InPage)
 {
+	EndPlayerSearch();
+	if (bFirewallView) PlayerQuery.Reset();
+	GradeDraft.Reset();
+	bGradeEditor = false;
+	bFirewallView = false;
+	RuleAddress.Reset();
+	RemoveIpId = 0;
+	bAccountView = false;
+	PendingSanction.Reset();
+	bServerTools = false;
+	PendingRestartSeconds = 0;
+	ProfileHandle = INDEX_NONE;
+	bShowJournal = false;
 	Page = FMath::Clamp(InPage, 0, BSDev::PageCount - 1);
-	if (Page == PageByWord(TEXT("Heroes"))) RefreshRoster();
-	if (Page == PageByWord(TEXT("Weapons"))) RefreshGear();
+	if (GetWorld()->GetNetMode() == NM_Standalone)
+	{
+		if (Page == PageByWord(TEXT("Heroes"))) RefreshRoster();
+		if (Page == PageByWord(TEXT("Weapons"))) RefreshGear();
+		if (Page == PageByWord(TEXT("Support"))) RefreshTickets();
+	}
 	if (Panel.IsValid())
 	{
 		Panel->OnPageChanged();
@@ -811,6 +865,17 @@ void UBSDevSubsystem::Enqueue(const TArray<FString>& Lines)
 
 void UBSDevSubsystem::Press(const FBSDevButton& Button)
 {
+	if (Page == PageByWord(TEXT("Game rules")) && Button.Line.StartsWith(TEXT("rule.")))
+	{
+		if (bPanelOpen && Button.bEnabled && IsPanelAllowed() && (GetWorld()->GetNetMode() == NM_Standalone || HasRealmPanelAccess()))
+			PressRule(Button);
+		return;
+	}
+	if (GetWorld()->GetNetMode() != NM_Standalone)
+	{
+		if (bPanelOpen && HasRealmPanelAccess() && Button.bEnabled) PressRealmButton(Button);
+		return;
+	}
 	if (const UBSUISubsystem* UI = UBSUISubsystem::Get(this))
 	{
 		UI->PlaySound(TEXT("click"));
@@ -1164,6 +1229,33 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	}
 	const FString Verb = W[0].ToLower();
 	auto Arg = [&W](int32 Index) { return W.IsValidIndex(Index) ? W[Index] : FString(); };
+	if (GetWorld()->GetNetMode() == NM_Client)
+	{
+		// Exercise the real permission boundary even when the panel is not visible.
+		// Scripted negative tests use the same integer presets as clicks, without opening F1.
+		const bool bWorldProbe = FApp::IsUnattended() && (Verb == TEXT("mount") || Verb == TEXT("visit")
+			|| Verb == TEXT("spawn") || Verb == TEXT("clear") || Verb == TEXT("kick") || Verb == TEXT("freeze") || Verb == TEXT("mute")
+			|| Verb == TEXT("heal") || Verb == TEXT("bring") || Verb == TEXT("goto") || Verb == TEXT("resurrect")
+			|| Verb == TEXT("setgrade") || Verb == TEXT("guard") || Verb == TEXT("ipblock") || Verb == TEXT("iplist") || Verb == TEXT("banaccount") || Verb == TEXT("directory") || Verb == TEXT("maintenance") || Verb == TEXT("restart") || Verb == TEXT("saveall"));
+		if (Verb == TEXT("query") && FApp::IsUnattended() && IsPlayerSearchActive())
+		{
+			for (TCHAR Ch : BSDev::Rest(W, 1))
+				FSlateApplication::Get().ProcessKeyCharEvent(FCharacterEvent(Ch, FModifierKeysState(), 0, false));
+			UE_LOG(LogBrokenSky, Display, TEXT("RealmSearch input matched=%d"), (bServerTools ? NoticeDraft : PlayerQuery) == BSDev::Rest(W, 1));
+			EndPlayerSearch();
+			FSlateApplication::Get().SetAllUserFocusToGameViewport();
+			return true;
+		}
+		if ((Verb == TEXT("level") || bWorldProbe) && W.Num() == 2 && Arg(1).IsNumeric())
+		{
+			FBSDevButton Request;
+			Request.Line = Verb;
+			Request.RealmValue = FCString::Atoi(*Arg(1));
+			PressRealmButton(Request);
+			return true;
+		}
+		if (Verb != TEXT("panel") && Verb != TEXT("page")) return false;
+	}
 	ACharacter* Hero = GetHero();
 
 	if (Verb == TEXT("record"))
@@ -1512,30 +1604,33 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	}
 	if (Verb == TEXT("tickets"))
 	{
-		const FString Path = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Logs/bs_tickets.json"));
 		const FString Sub = Arg(1).ToLower();
 		if (Sub == TEXT("add"))
 		{
 			FString Msg; for (int32 I = 2; I < W.Num(); ++I) { if (I > 2) Msg += TEXT(" "); Msg += W[I]; }
 			if (Msg.IsEmpty()) { Say(TEXT("BSDev tickets add <message>"), true); return false; }
 			TArray<TSharedPtr<FJsonValue>> Arr;
-			FString Text; TSharedPtr<FJsonValue> RootVal;
-			if (FFileHelper::LoadFileToString(Text, *Path)) { const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text); FJsonSerializer::Deserialize(R, RootVal); }
-			if (RootVal.IsValid() && RootVal->Type == EJson::Array) Arr = RootVal->AsArray();
+			if (!ReadTickets(Arr))
+			{
+				Say(TEXT("Could not read the local tickets. Nothing was saved."), true);
+				return false;
+			}
 			TSharedRef<FJsonObject> O = MakeShared<FJsonObject>();
 			O->SetStringField(TEXT("time"), FDateTime::UtcNow().ToIso8601());
 			O->SetStringField(TEXT("msg"), Msg);
 			Arr.Add(MakeShared<FJsonValueObject>(O));
 			FString Out; const TSharedRef<TJsonWriter<>> Wr = TJsonWriterFactory<>::Create(&Out); FJsonSerializer::Serialize(Arr, Wr);
-			FFileHelper::SaveStringToFile(Out, *Path);
+			if (!FFileHelper::SaveStringToFile(Out, *TicketPath()))
+			{
+				Say(TEXT("Could not save this ticket."), true);
+				return false;
+			}
+			RefreshTickets();
 			Say(FString::Printf(TEXT("Ticket saved (%d total): %s"), Arr.Num(), *Msg));
 			return true;
 		}
-		// list
-		FString Text; TSharedPtr<FJsonValue> RootVal;
-		if (FFileHelper::LoadFileToString(Text, *Path)) { const TSharedRef<TJsonReader<>> R = TJsonReaderFactory<>::Create(Text); FJsonSerializer::Deserialize(R, RootVal); }
-		int32 Count = (RootVal.IsValid() && RootVal->Type == EJson::Array) ? RootVal->AsArray().Num() : 0;
-		Say(FString::Printf(TEXT("Tickets: %d. File: %s. Use 'BSDev tickets add <message>'."), Count, *Path));
+		RefreshTickets();
+		Say(RecentTickets.Title, !RecentTickets.Note.IsEmpty());
 		return true;
 	}
 	if (Verb == TEXT("server"))
@@ -1590,11 +1685,11 @@ bool UBSDevSubsystem::Run(const FString& Line)
 		if (Sub == TEXT("enable") || Sub == TEXT("disable"))
 		{
 			const FString Id = Arg(2).ToLower();
-			const FBSAddonDef* Def = nullptr;
-			for (const FBSAddonDef& D : BSAddonDefs()) { if (D.Id == Id) { Def = &D; break; } }
+			const TArray<FBSAddonDef> Definitions = BSAddonDefs();
+			const FBSAddonDef* Def = Definitions.FindByPredicate([&Id](const FBSAddonDef& D) { return D.Id == Id; });
 			if (!Def) { Say(TEXT("BSDev addons enable/disable wants: caldeira | p2p_trade | uo_respawn | llm_bots"), true); return false; }
 			const FString Env = FPlatformMisc::GetEnvironmentVariable(*Def->Env);
-			if (!Env.IsEmpty()) { Say(FString::Printf(TEXT("%s is controlled by env %s=%s (env overrides local config)."), *Def->Name, *Def->Env, *Env), true); return false; }
+			if (!Env.IsEmpty()) { Say(FString::Printf(TEXT("%s is controlled by %s."), *Def->Name, *Def->Env), true); return false; }
 			TSharedPtr<FJsonObject> Cfg = LoadAddonsConfig();
 			Cfg->SetBoolField(Def->Id, Sub == TEXT("enable"));
 			SaveAddonsConfig(Cfg);
@@ -1852,10 +1947,10 @@ void UBSDevSubsystem::BeginHold(const FBSDevPlace& Place)
 	Say(FString::Printf(TEXT("%s: waiting for the place to load"), *Place.Name));
 }
 
-bool UBSDevSubsystem::FindGround(const FBSDevPlace& Place, FVector& OutGround, float& OutAway, bool& bOutOpen) const
+bool UBSDevSubsystem::FindGround(const FBSDevPlace& Place, FVector& OutGround, float& OutAway, bool& bOutOpen, const ACharacter* ForHero) const
 {
 	const UWorld* World = GetWorld();
-	const ACharacter* Hero = GetHero();
+	const ACharacter* Hero = ForHero ? ForHero : GetHero();
 	if (!World || !Hero)
 	{
 		return false;
@@ -2370,7 +2465,7 @@ void UBSDevSubsystem::TickCheats(float DeltaTime)
 void UBSDevSubsystem::SetTime(const FBSDevTime* Time)
 {
 	// Leave the authored actor and its properties alone. Only the movable lights of this world change.
-	if (GetWorld()->GetNetMode() != NM_Standalone)
+	if (GetWorld()->GetNetMode() != NM_Standalone && !(GetWorld()->GetNetMode() == NM_Client && (!Time || HasRealmPanelAccess())))
 	{
 		return;
 	}
@@ -3121,9 +3216,65 @@ void UBSDevSubsystem::LogStatus() const
 
 // ---------------------------------------------------------------------------------------------- the pages
 
+int32 UBSDevSubsystem::RealmAddonState() const
+{
+	int32 Mask = 0;
+	const auto Definitions = BSAddonDefs();
+	for (int32 I = 0; I < Definitions.Num(); ++I)
+	{
+		if (BSAddonEnabled(Definitions[I])) Mask |= 1 << I;
+		if (!FPlatformMisc::GetEnvironmentVariable(*Definitions[I].Env).IsEmpty()) Mask |= 1 << (I + 8);
+	}
+	return Mask;
+}
+
+bool UBSDevSubsystem::SetRealmAddon(int32 Index, bool bEnabled)
+{
+	const auto Definitions = BSAddonDefs();
+	if (!Definitions.IsValidIndex(Index) || !FPlatformMisc::GetEnvironmentVariable(*Definitions[Index].Env).IsEmpty()) return false;
+	TSharedPtr<FJsonObject> Config = LoadAddonsConfig();
+	Config->SetBoolField(Definitions[Index].Id, bEnabled);
+	return SaveAddonsConfig(Config);
+}
+
+void UBSDevSubsystem::RefreshTickets()
+{
+	// Read only when the page opens or the operator requests an update.
+	RecentTickets = FBSDevSection();
+	TArray<TSharedPtr<FJsonValue>> Tickets;
+	if (!ReadTickets(Tickets))
+	{
+		RecentTickets.Title = TEXT("Tickets unavailable");
+		RecentTickets.Note = TEXT("Could not read the local ticket file.");
+		return;
+	}
+	RecentTickets.Title = FString::Printf(TEXT("Recent tickets   /   %d total"), Tickets.Num());
+	for (int32 I = Tickets.Num() - 1; I >= 0 && RecentTickets.Rows.Num() < 5; --I)
+	{
+		const TSharedPtr<FJsonObject>* Object = nullptr;
+		FString Message, Time;
+		if (!Tickets[I].IsValid() || !Tickets[I]->TryGetObject(Object) || !Object || !Object->IsValid()
+			|| !(*Object)->TryGetStringField(TEXT("msg"), Message)) continue;
+		(*Object)->TryGetStringField(TEXT("time"), Time);
+		FBSDevRow& Row = RecentTickets.Rows.AddDefaulted_GetRef();
+		Row.Label = FString::Printf(TEXT("#%d    %s"), I + 1, *Message.Left(120).Replace(TEXT("\n"), TEXT(" ")).Replace(TEXT("\r"), TEXT(" ")));
+		Row.Note = Time.Left(10);
+	}
+}
+
 void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 {
 	Out.Reset();
+	if (InPage == PageByWord(TEXT("Game rules")))
+	{
+		BuildRulePage(Out);
+		return;
+	}
+	if (GetWorld()->GetNetMode() == NM_Client)
+	{
+		if (HasRealmPanelAccess()) BuildRealmPage(InPage, Out);
+		return;
+	}
 	const ACharacter* Hero = GetHero();
 	auto Button = [](const FString& Label, const FString& Line, bool bOn = false)
 	{
@@ -3154,6 +3305,17 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	{
 	case 0:
 	{
+		if (Unit)
+		{
+			FBSDevSection& Profile = Out.AddDefaulted_GetRef();
+			Profile.Title = TEXT("Current character");
+			Profile.Facts.Emplace(TEXT("Hero"), Unit->GetUnitName());
+			Profile.Facts.Emplace(TEXT("Class"), BSDev::ClassName(Unit->GetClassId()));
+			Profile.Facts.Emplace(TEXT("Level"), FString::FromInt(Unit->GetLevel()));
+			Profile.Facts.Emplace(TEXT("Health"), FString::Printf(TEXT("%.0f / %.0f"), Unit->GetHealth(), Unit->GetMaxHealth()));
+			Profile.Facts.Emplace(TEXT("Experience"), FString::FromInt(Unit->GetExperience()));
+			Profile.Facts.Emplace(TEXT("Recording"), bRecordingHero ? TEXT("Active") : TEXT("Off"));
+		}
 		TArray<FBSDevButton> Levels;
 		for (int32 Level : { 1, 3, 5, 7, 8, 10, 15, 20, 25 })
 		{
@@ -3279,32 +3441,31 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	}
 	case 8:
 	{
-		Grid(TEXT("Add-ons manager"), TEXT("WoW-style addon control. Status is read from env or local config. Env vars override local toggles. Some server add-ons apply only after server restart."), {
+		Grid(TEXT("Add-ons"), TEXT("Environment settings lock the local switches. Some server changes take effect after restart."), {
 			Button(TEXT("Refresh"), TEXT("BSDev addons refresh")),
 			Button(TEXT("Inspect (F10)"), TEXT("BSDev addons inspect")),
 			Button(TEXT("Server config"), TEXT("BSDev addons servers")),
 		}, 3);
 
-		// Per-addon rows (mod-manager style): status + enable/disable + inspect.
+		FBSDevSection& Addons = Out.AddDefaulted_GetRef();
+		Addons.Title = TEXT("Local settings");
 		for (const FBSAddonDef& D : BSAddonDefs())
 		{
-			FString Src; const bool bOn = BSAddonEnabled(D, &Src);
-			FBSDevSection S;
-			S.Title = D.Name;
-			S.Note = FString::Printf(TEXT("%s  |  %s  |  %s  |  %s"), bOn ? TEXT("ENABLED") : TEXT("DISABLED"), *D.Category, *D.Env, *Src);
-			S.Columns = 3;
-			FBSDevRow R;
+			FString Src;
+			const bool bOn = BSAddonEnabled(D, &Src);
+			FBSDevRow& R = Addons.Rows.AddDefaulted_GetRef();
 			R.Label = D.Name;
-			R.Note = D.Note + (bOn ? TEXT(" (on)") : TEXT(" (off)"));
+			R.Note = FString::Printf(TEXT("%s  /  %s  /  %s"), bOn ? TEXT("On") : TEXT("Off"), *D.Category, *Src);
 			R.bTall = true;
 			R.Buttons.Add(Button(TEXT("Enable"), FString::Printf(TEXT("BSDev addons enable %s"), *D.Id), bOn));
 			R.Buttons.Add(Button(TEXT("Disable"), FString::Printf(TEXT("BSDev addons disable %s"), *D.Id), !bOn));
-			R.Buttons.Add(Button(TEXT("Inspect"), TEXT("BSDev addons inspect")));
-			S.Rows.Add(R);
-			Out.Add(MoveTemp(S));
+			if (!FPlatformMisc::GetEnvironmentVariable(*D.Env).IsEmpty())
+			{
+				for (FBSDevButton& Toggle : R.Buttons) Toggle.bEnabled = false;
+			}
 		}
 
-		Grid(TEXT("Server / realms"), TEXT("Manual server addresses (Hostinger VPS / local) are in Data/servers.json. Login also has a Server/Realm picker."), {
+		Grid(TEXT("Server / realms"), TEXT("Select a realm at login. Setting the dungeon here changes the test destination."), {
 			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
 			Button(TEXT("Teleport: Dungeon test"), TEXT("BSDev record visit dungeon_test")),
 			Button(TEXT("Set dungeon here"), TEXT("BSDev addons dungeonhere")),
@@ -3318,18 +3479,46 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 		const FString Net = Wld ? (Wld->GetNetMode()==NM_Standalone?TEXT("Standalone"):Wld->GetNetMode()==NM_DedicatedServer?TEXT("DedicatedServer"):Wld->GetNetMode()==NM_ListenServer?TEXT("ListenServer"):Wld->GetNetMode()==NM_Client?TEXT("Client"):TEXT("Other")) : TEXT("NoWorld");
 		int32 Creatures = 0; if (Wld) { for (TActorIterator<ABSCreature> It(Wld); It; ++It) { ++Creatures; } }
 		const int32 Players = Wld ? Wld->GetNumPlayerControllers() : 0;
-		Grid(TEXT("Server dashboard"), TEXT("Live in-game dashboard (ServUO/web-admin inspired, lightweight)."), {
+		Grid(TEXT("Session overview"), TEXT("Live values from this world. Frame rate is measured on this machine."), {
 			Button(TEXT("Refresh dashboard"), TEXT("BSDev dashboard")),
 			Button(TEXT("Server info"), TEXT("BSDev server")),
 			Button(TEXT("Addon status"), TEXT("BSDev addons status")),
 		}, 3);
-		Grid(TEXT("Runtime"), FString::Printf(TEXT("Net: %s | FPS~%d | Player controllers: %d | Creatures spawned: %d | Time: %s"), *Net, Fps, Players, Creatures, TimeId.IsNone() ? TEXT("level") : *TimeId.ToString()), {}, 1);
-		Grid(TEXT("Metrics"), FString::Printf(TEXT("Places: %d | Quests loaded: %d | Tour stops: %d"), Places.Num(), Quests.Num(), Tour.Num()), {
+		auto& Facts = Out.Last().Facts;
+		Facts.Emplace(TEXT("Network mode"), Net);
+		Facts.Emplace(TEXT("Frame rate"), FString::Printf(TEXT("%d FPS"), Fps));
+		Facts.Emplace(TEXT("Controllers"), FString::FromInt(Players));
+		Facts.Emplace(TEXT("Creatures"), FString::FromInt(Creatures));
+		const int32 Seconds = Wld ? FMath::FloorToInt(Wld->GetRealTimeSeconds()) : 0;
+		Facts.Emplace(TEXT("World uptime"), FString::Printf(TEXT("%02d:%02d:%02d"), Seconds / 3600, Seconds / 60 % 60, Seconds % 60));
+		Facts.Emplace(TEXT("Lighting"), TimeId.IsNone() ? TEXT("Default") : TimeId.ToString());
+		Grid(TEXT("Game data"), TEXT(""), {
 			Button(TEXT("Items DB"), TEXT("BSDev db items")),
 			Button(TEXT("Monsters DB"), TEXT("BSDev db monsters")),
 			Button(TEXT("Quests DB"), TEXT("BSDev db quests")),
 		}, 3);
-		Grid(TEXT("Security / firewall"), TEXT("Read-only here. Use host firewall/VPS panel for real rules. Server ports are in Data/servers.json. Accounts/realm auth stays server-side."), {
+		const UBSItemSubsystem* Items = UBSItemSubsystem::Get(this);
+		Out.Last().Facts.Emplace(TEXT("Items"), Items ? FString::FromInt(Items->GetItemCount()) : TEXT("Unavailable"));
+		Out.Last().Facts.Emplace(TEXT("Panel quests"), FString::FromInt(Quests.Num()));
+		Out.Last().Facts.Emplace(TEXT("Places"), FString::FromInt(Places.Num()));
+		Out.Last().Facts.Emplace(TEXT("Tour stops"), FString::FromInt(Tour.Num()));
+		FBSDevSection& Clients = Out.AddDefaulted_GetRef();
+		Clients.Title = TEXT("Players in this world");
+		if (Wld)
+		{
+			for (auto It = Wld->GetPlayerControllerIterator(); It; ++It)
+			{
+				const APlayerController* PC = It->Get();
+				if (!PC) continue;
+				const APawn* Pawn = PC->GetPawn();
+				const UBSCombatComponent* Player = Pawn ? UBSCombatSubsystem::GetCombatOf(Pawn) : nullptr;
+				const FString Name = Player ? Player->GetUnitName() : TEXT("Joining");
+				const FString Details = Player ? FString::Printf(TEXT("%s  /  Lv. %d"), BSDev::ClassName(Player->GetClassId()), Player->GetLevel()) : TEXT("-");
+				Clients.Facts.Emplace(Name, Details);
+			}
+		}
+		if (Clients.Facts.IsEmpty()) Clients.Note = TEXT("No players visible here.");
+		Grid(TEXT("Server inspection"), TEXT(""), {
 			Button(TEXT("Show server config"), TEXT("BSDev addons servers")),
 			Button(TEXT("Plugin inspection"), TEXT("BSDev addons inspect")),
 		}, 2);
@@ -3337,29 +3526,35 @@ void UBSDevSubsystem::BuildPage(int32 InPage, TArray<FBSDevSection>& Out) const
 	}
 	case 10:
 	{
-		Grid(TEXT("Database"), TEXT("Quick database view (items, monsters, quests). Full web admin stays for heavy management."), {
+		Grid(TEXT("Game definitions"), TEXT("Choose a collection to see its source in the status bar."), {
 			Button(TEXT("Items"), TEXT("BSDev db items")),
 			Button(TEXT("Monsters"), TEXT("BSDev db monsters")),
 			Button(TEXT("Quests"), TEXT("BSDev db quests")),
 		}, 3);
-		Grid(TEXT("Items"), TEXT("Item definitions: see Data/items."), { Button(TEXT("Items info"), TEXT("BSDev db items")) }, 1);
-		Grid(TEXT("Monsters / creatures"), TEXT("Creature definitions: see Data/creatures."), { Button(TEXT("Monsters info"), TEXT("BSDev db monsters")) }, 1);
-		Grid(TEXT("Quests"), FString::Printf(TEXT("%d quest entries loaded. Places: %d. Tour stops: %d."), Quests.Num(), Places.Num(), Tour.Num()), { Button(TEXT("Quests info"), TEXT("BSDev db quests")) }, 1);
+		const UBSItemSubsystem* Items = UBSItemSubsystem::Get(this);
+		const UBSCreatureSubsystem* Creatures = UBSCreatureSubsystem::Get(this);
+		Out.Last().Facts.Emplace(TEXT("Items"), Items ? FString::FromInt(Items->GetItemCount()) : TEXT("Unavailable"));
+		Out.Last().Facts.Emplace(TEXT("Creature camps"), Creatures ? FString::FromInt(Creatures->GetCampCount()) : TEXT("Unavailable"));
+		Out.Last().Facts.Emplace(TEXT("Panel quests"), FString::FromInt(Quests.Num()));
+		Out.Last().Facts.Emplace(TEXT("Places"), FString::FromInt(Places.Num()));
+		Grid(TEXT("Explore"), TEXT(""), {
+			Button(TEXT("Browse gear"), TEXT("BSDev page Weapons")),
+			Button(TEXT("Visit a place"), TEXT("BSDev page Places")),
+			Button(TEXT("Story scenes"), TEXT("BSDev page Story"))
+		}, 3);
 		break;
 	}
 	case 11:
 	{
-		const FString TicketsPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Logs/bs_tickets.json"));
-		Grid(TEXT("Support / tickets"), TEXT("Lightweight in-game support tools. Full ticket workflow can stay in web admin/Discord."), {
+		Grid(TEXT("Local support"), TEXT("The five most recent notes appear below. They stay on this machine."), {
 			Button(TEXT("List tickets"), TEXT("BSDev tickets list")),
 			Button(TEXT("New test ticket"), TEXT("BSDev tickets add Player report: test ticket")),
-			Button(TEXT("Dashboard"), TEXT("BSDev dashboard")),
-		}, 3);
-		Grid(TEXT("Players / survey"), TEXT("Use this for quick reports. For real player surveys, connect web admin or external form."), {
+		}, 2);
+		Grid(TEXT("Add a note"), TEXT(""), {
 			Button(TEXT("Survey note"), TEXT("BSDev tickets add Survey: gameplay feedback")),
 			Button(TEXT("Bug note"), TEXT("BSDev tickets add Bug: needs repro")),
 		}, 2);
-		Grid(TEXT("Storage"), FString::Printf(TEXT("Tickets file: %s"), *TicketsPath), { Button(TEXT("Refresh"), TEXT("BSDev tickets list")) }, 1);
+		Out.Add(RecentTickets);
 		break;
 	}
 	}
@@ -3453,6 +3648,17 @@ void UBSDevSubsystem::Expect(const FString& Line)
 		// Which key, click or line opened or closed it last: a NO says at once whether the test, the game or the desktop did.
 		Seen = FString::Printf(TEXT("%s; %s"), bPanelOpen ? TEXT("open") : TEXT("closed"), *DescribeLastChange());
 	}
+	else if (What == TEXT("rules"))
+	{
+		const ABSGameState* State = GetWorld()->GetGameState<ABSGameState>();
+		UBSCombatSubsystem* Combat = UBSCombatSubsystem::Get(this);
+		if (State && Combat)
+		{
+			Seen = FString::Printf(TEXT("%d %d %d %d"), State->bAllowDoubleJump, State->bAllowDash,
+				State->bAllowSprint, Combat->GetData().XpForNextLevel(1));
+			bYes = Seen == BSDev::Rest(W, 1);
+		}
+	}
 	else if (What == TEXT("desktop"))
 	{
 		// desktop <n>: this many keys and presses from the desktop reached the panel in this run (each left alone in a test run).
@@ -3494,6 +3700,27 @@ void UBSDevSubsystem::Expect(const FString& Line)
 		Seen = FString::Printf(TEXT("last place %s, %.1f m from where he was put, his feet %.0f cm off that ground, the ground %.1f m from the place's point (allowed %.0f), %s, at %s%s"),
 			*LastPlace.ToString(), Off, FeetOff, TargetOff / 100.f, LastTargetCm / 100.f,
 			bStanding ? TEXT("standing") : *FString::Printf(TEXT("movement mode %d"), static_cast<int32>(Move->MovementMode)), *Feet.ToCompactString(), *HeightSeen);
+	}
+	else if (What == TEXT("realmhero") && Hero && GetWorld()->GetNetMode() == NM_Client)
+	{
+		// Observe the replicated pawn on this client, independently of the F1 snapshot.
+		Seen = TEXT("hero not present");
+		for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+		{
+			const UBSCombatComponent* Other = UBSCombatSubsystem::GetCombatOf(*It);
+			const UBSMountComponent* Ride = It->FindComponentByClass<UBSMountComponent>();
+			if (!Other || !Ride || Other->GetUnitName() != Arg(1)) continue;
+			const FName Id = Ride->HasMount() ? Ride->GetSpec().Id : NAME_None;
+			const FVector At = It->GetActorLocation();
+			bYes = Id == FName(*Arg(2));
+			if (!Arg(3).IsEmpty())
+			{
+				const FBSDevPlace* Place = FindPlace(FName(*Arg(3)));
+				bYes = bYes && Place && FVector2D::Distance(FVector2D(At.X, At.Y), Place->At) <= UBSDevSettings::Get()->OpenGroundSearchCm + 100.f;
+			}
+			Seen = FString::Printf(TEXT("ride=%s x=%.0f y=%.0f z=%.0f"), *Id.ToString(), At.X, At.Y, At.Z);
+			break;
+		}
 	}
 	else if (What == TEXT("mount") && Hero)
 	{

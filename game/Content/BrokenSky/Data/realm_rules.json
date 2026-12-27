@@ -1,0 +1,2412 @@
+{
+  "version": 1,
+  "values": {
+    "double_jump": 1,
+    "dash": 1,
+    "sprint": 1,
+    "run_percent": 100,
+    "jump_percent": 100,
+    "gravity_percent": 100,
+    "sprint_percent": 100,
+    "mount_percent": 100,
+    "flight": 0,
+    "teleport": 1,
+    "unlimited_stamina": 0,
+    "fall_damage": 1,
+    "level_cap": 25,
+    "xp_lock": 0,
+    "xp_percent": 100,
+    "guest_cap": 25,
+    "personal_lock": 0,
+    "sync_group": 0,
+    "scheduled_cap": 0,
+    "zone_cap": 0,
+    "overflow": 0,
+    "catchup": 50,
+    "lower_penalty": 0,
+    "higher_bonus": 10,
+    "xp_1": 100,
+    "xp_2": 150,
+    "xp_3": 200,
+    "xp_4": 250,
+    "xp_5": 300,
+    "xp_6": 400,
+    "xp_7": 500,
+    "xp_8": 600,
+    "xp_9": 700,
+    "xp_10": 800,
+    "xp_11": 900,
+    "xp_12": 1050,
+    "xp_13": 1200,
+    "xp_14": 1350,
+    "xp_15": 1550,
+    "xp_16": 1750,
+    "xp_17": 2000,
+    "xp_18": 2300,
+    "xp_19": 2600,
+    "xp_20": 2950,
+    "xp_21": 3350,
+    "xp_22": 3850,
+    "xp_23": 4400,
+    "xp_24": 5000,
+    "rest_enabled": 0,
+    "rest_offline": 1,
+    "rest_town": 0,
+    "rest_house": 0,
+    "rest_combat": 1,
+    "rest_quest": 1,
+    "rest_craft": 0,
+    "rest_gather": 0,
+    "rest_hud": 1,
+    "rest_hour": 5,
+    "rest_cap": 150,
+    "rest_multiplier": 200,
+    "rest_days": 7,
+    "regen_percent": 100,
+    "mana": 0,
+    "damage": 100,
+    "mob_damage": 100,
+    "cooldown": 100,
+    "death_loss": 0,
+    "durability": 0,
+    "respawn_delay": 6,
+    "friendly_fire": 0,
+    "difficulty_scaling": 0,
+    "normal_hp": 100,
+    "normal_damage": 100,
+    "normal_xp": 100,
+    "normal_loot": 100,
+    "veteran_hp": 150,
+    "veteran_damage": 120,
+    "veteran_xp": 150,
+    "veteran_loot": 150,
+    "elite_hp": 100,
+    "elite_damage": 100,
+    "elite_xp": 100,
+    "elite_loot": 100,
+    "champion_hp": 500,
+    "champion_damage": 200,
+    "champion_xp": 500,
+    "champion_loot": 500,
+    "rare_hp": 400,
+    "rare_damage": 180,
+    "rare_xp": 500,
+    "rare_loot": 800,
+    "boss_hp": 1500,
+    "boss_damage": 300,
+    "boss_xp": 1000,
+    "boss_loot": 1000,
+    "world_boss_hp": 500,
+    "world_boss_damage": 200,
+    "world_boss_xp": 500,
+    "world_boss_loot": 300,
+    "elite_spawn": 0,
+    "aggro": 100,
+    "chase": 100,
+    "mob_regen": 100,
+    "resistance": 100,
+    "special_skills": 2,
+    "random_variants": 0,
+    "elite_scaling": 0,
+    "immunities": 0,
+    "wb_enabled": 0,
+    "wb_schedule": 0,
+    "wb_random": 0,
+    "wb_map": 0,
+    "wb_scaling": 0,
+    "wb_phases": 0,
+    "wb_heal": 0,
+    "wb_tank": 0,
+    "wb_personal": 0,
+    "wb_ranking": 0,
+    "wb_respawn": 180,
+    "wb_announce": 10,
+    "wb_players": 5,
+    "wb_enrage": 600,
+    "wb_lock": 0,
+    "wb_share": 1,
+    "vendor_buy_tax": 0,
+    "vendor_sell_tax": 0,
+    "trade_tax": 0,
+    "auction_tax": 0,
+    "listing_tax": 0,
+    "guild_tax": 0,
+    "property_tax": 0,
+    "gold_percent": 100,
+    "buyback": 50,
+    "repair": 100,
+    "travel": 0,
+    "wallet_cap": 0,
+    "territory_fund": 0,
+    "regional_tax": 0,
+    "faction_tax": 0,
+    "shop_tax": 0,
+    "loot_percent": 100,
+    "drop_common": 100,
+    "drop_uncommon": 100,
+    "drop_rare": 100,
+    "drop_epic": 100,
+    "drop_legendary": 100,
+    "pity": 0,
+    "farm_limit": 0,
+    "auto_loot": 0,
+    "bind_pickup": 0,
+    "bind_equip": 0,
+    "event_bonus": 0,
+    "loot_owner": 60,
+    "reward_limit": 0,
+    "loot_mode": 0,
+    "instance_min": 1,
+    "instance_max": 25,
+    "instance_gear": 0,
+    "instance_size": 5,
+    "instance_entries": 0,
+    "instance_lock": 24,
+    "instance_reset": 24,
+    "instance_deaths": 0,
+    "instance_timer": 0,
+    "combat_revive": 0,
+    "raid_mode": 0,
+    "instance_difficulty": 100,
+    "harvest": 100,
+    "nodes": 100,
+    "yield": 100,
+    "craft_xp": 100,
+    "tools": 100,
+    "craft_success": 100,
+    "exceptional": 0,
+    "craft_level": 75,
+    "specializations": 2,
+    "pvp": 0,
+    "alliances": 0,
+    "war": 0,
+    "capture": 0,
+    "siege": 0,
+    "safe_zones": 0,
+    "pvp_drop": 0,
+    "pvp_farm": 0,
+    "trade": 1,
+    "share_xp": 1,
+    "guild_size": 50,
+    "guild_cost": 0,
+    "newbie": 10,
+    "karma": 10,
+    "party": 6,
+    "players": 0,
+    "pvp_rewards": 100,
+    "cycle": 0,
+    "day_seconds": 2400,
+    "weather": 0,
+    "density": 100,
+    "spawn": 100,
+    "events": 100,
+    "save_interval": 0,
+    "dynamic_weather": 0,
+    "zone_override": 0,
+    "event_expiry": 0
+  },
+  "groups": [
+    {
+      "label": "Movement",
+      "rules": [
+        {
+          "id": "double_jump",
+          "label": "Double jump",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "dash",
+          "label": "Dash (Slip Step)",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "sprint",
+          "label": "Sprint",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "run_percent",
+          "label": "Run speed",
+          "min": 25,
+          "max": 300,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "jump_percent",
+          "label": "Jump strength",
+          "min": 25,
+          "max": 300,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "gravity_percent",
+          "label": "Gravity",
+          "min": 25,
+          "max": 300,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "sprint_percent",
+          "label": "Sprint speed",
+          "min": 25,
+          "max": 300,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "mount_percent",
+          "label": "Mount speed",
+          "min": 25,
+          "max": 300,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "flight",
+          "label": "Powered glider flight",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "teleport",
+          "label": "Teleport",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 0
+        },
+        {
+          "id": "unlimited_stamina",
+          "label": "Unlimited gallop",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "fall_damage",
+          "label": "Fall damage",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 0
+        }
+      ]
+    },
+    {
+      "label": "Progression",
+      "rules": [
+        {
+          "id": "level_cap",
+          "label": "Realm level cap",
+          "min": 1,
+          "max": 25,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_lock",
+          "label": "Freeze XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_percent",
+          "label": "XP multiplier",
+          "min": 0,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "guest_cap",
+          "label": "Guest level cap",
+          "min": 1,
+          "max": 25,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 15,
+          "since": 3
+        },
+        {
+          "id": "personal_lock",
+          "label": "Allow personal XP lock",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "sync_group",
+          "label": "Group level sync",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "scheduled_cap",
+          "label": "Scheduled level cap",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "zone_cap",
+          "label": "Zone level limits",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "overflow",
+          "label": "Excess XP mode",
+          "min": 0,
+          "max": 2,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "catchup",
+          "label": "Catch-up bonus",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "lower_penalty",
+          "label": "Low enemy penalty",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "higher_bonus",
+          "label": "High enemy bonus",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "XP curve",
+      "rules": [
+        {
+          "id": "xp_1",
+          "label": "Lv 1 > 2",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_2",
+          "label": "Lv 2 > 3",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_3",
+          "label": "Lv 3 > 4",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_4",
+          "label": "Lv 4 > 5",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_5",
+          "label": "Lv 5 > 6",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_6",
+          "label": "Lv 6 > 7",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_7",
+          "label": "Lv 7 > 8",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_8",
+          "label": "Lv 8 > 9",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_9",
+          "label": "Lv 9 > 10",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_10",
+          "label": "Lv 10 > 11",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_11",
+          "label": "Lv 11 > 12",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_12",
+          "label": "Lv 12 > 13",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_13",
+          "label": "Lv 13 > 14",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_14",
+          "label": "Lv 14 > 15",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_15",
+          "label": "Lv 15 > 16",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_16",
+          "label": "Lv 16 > 17",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_17",
+          "label": "Lv 17 > 18",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_18",
+          "label": "Lv 18 > 19",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_19",
+          "label": "Lv 19 > 20",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_20",
+          "label": "Lv 20 > 21",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_21",
+          "label": "Lv 21 > 22",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_22",
+          "label": "Lv 22 > 23",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_23",
+          "label": "Lv 23 > 24",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "xp_24",
+          "label": "Lv 24 > 25",
+          "min": 1,
+          "max": 1000000,
+          "step": 1,
+          "unit": " XP",
+          "active": true,
+          "uo_active": true
+        }
+      ]
+    },
+    {
+      "label": "Rested XP",
+      "rules": [
+        {
+          "id": "rest_enabled",
+          "label": "Enable rest bonus",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_offline",
+          "label": "Offline accrual",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_town",
+          "label": "Towns and inns",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rest_house",
+          "label": "Guild lodge rest",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rest_combat",
+          "label": "Combat XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_quest",
+          "label": "Quest XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_craft",
+          "label": "Profession XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "rest_gather",
+          "label": "Gathering XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "rest_hud",
+          "label": "Show reserve on HUD",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 0
+        },
+        {
+          "id": "rest_hour",
+          "label": "XP per hour",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_cap",
+          "label": "Maximum reserve",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_multiplier",
+          "label": "Rested XP rate",
+          "min": 100,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "rest_days",
+          "label": "Retention in days",
+          "min": 1,
+          "max": 365,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        }
+      ]
+    },
+    {
+      "label": "Combat",
+      "rules": [
+        {
+          "id": "regen_percent",
+          "label": "Health regeneration",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "mana",
+          "label": "Mage mana regen (0 off)",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 100,
+          "since": 3
+        },
+        {
+          "id": "damage",
+          "label": "Player damage",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "mob_damage",
+          "label": "Enemy damage",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "cooldown",
+          "label": "Cooldowns",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "death_loss",
+          "label": "Death XP loss",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "durability",
+          "label": "Gear wear on death",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 100,
+          "since": 3
+        },
+        {
+          "id": "respawn_delay",
+          "label": "Revive delay (s)",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 10
+        },
+        {
+          "id": "friendly_fire",
+          "label": "Friendly fire",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "difficulty_scaling",
+          "label": "Adaptive difficulty",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "Elites",
+      "rules": [
+        {
+          "id": "normal_hp",
+          "label": "Normal HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "normal_damage",
+          "label": "Normal DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "normal_xp",
+          "label": "Normal XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "normal_loot",
+          "label": "Normal LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "veteran_hp",
+          "label": "Veteran HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "veteran_damage",
+          "label": "Veteran DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "veteran_xp",
+          "label": "Veteran XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "veteran_loot",
+          "label": "Veteran LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "elite_hp",
+          "label": "Elite HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "elite_damage",
+          "label": "Elite DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "elite_xp",
+          "label": "Elite XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "elite_loot",
+          "label": "Elite LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "champion_hp",
+          "label": "Champion HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "champion_damage",
+          "label": "Champion DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "champion_xp",
+          "label": "Champion XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "champion_loot",
+          "label": "Champion LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rare_hp",
+          "label": "Rare HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rare_damage",
+          "label": "Rare DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rare_xp",
+          "label": "Rare XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "rare_loot",
+          "label": "Rare LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "boss_hp",
+          "label": "Boss HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "boss_damage",
+          "label": "Boss DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "boss_xp",
+          "label": "Boss XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "boss_loot",
+          "label": "Boss LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "elite_spawn",
+          "label": "Elite spawn chance",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "aggro",
+          "label": "Detection radius",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "chase",
+          "label": "Chase distance",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "mob_regen",
+          "label": "Out-of-combat regen",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "resistance",
+          "label": "Resistances",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "special_skills",
+          "label": "Special skills",
+          "min": 0,
+          "max": 16,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "random_variants",
+          "label": "Random variants",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "elite_scaling",
+          "label": "Scale by player count",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "immunities",
+          "label": "Immunities",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "World bosses",
+      "rules": [
+        {
+          "id": "wb_enabled",
+          "label": "Enable encounters",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "world_boss_hp",
+          "label": "World Boss HP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "world_boss_damage",
+          "label": "World Boss DAMAGE",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "world_boss_xp",
+          "label": "World Boss XP",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "world_boss_loot",
+          "label": "World Boss LOOT",
+          "min": 1,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_schedule",
+          "label": "Scheduled spawns",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_random",
+          "label": "Random respawn",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "wb_map",
+          "label": "Map marker",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_scaling",
+          "label": "Scale by participants",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "wb_phases",
+          "label": "Phase transitions",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_heal",
+          "label": "Count healing",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_tank",
+          "label": "Count tanking",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_personal",
+          "label": "Personal loot",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_ranking",
+          "label": "Contribution ranking",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_respawn",
+          "label": "Respawn (min)",
+          "min": 1,
+          "max": 10080,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "wb_announce",
+          "label": "Announcement (min)",
+          "min": 0,
+          "max": 10080,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_players",
+          "label": "Minimum players",
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "wb_enrage",
+          "label": "Enrage (s)",
+          "min": 0,
+          "max": 10080,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "wb_lock",
+          "label": "Reward lock (h)",
+          "min": 0,
+          "max": 10080,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 24
+        },
+        {
+          "id": "wb_share",
+          "label": "Required contribution",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "Economy",
+      "rules": [
+        {
+          "id": "vendor_buy_tax",
+          "label": "Buy from NPC tax",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "vendor_sell_tax",
+          "label": "Sell to NPC tax",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "trade_tax",
+          "label": "Player trade tax",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "auction_tax",
+          "label": "Auction fee",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "listing_tax",
+          "label": "Listing fee",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "guild_tax",
+          "label": "Guild tax",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "property_tax",
+          "label": "Territory owner tax",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "gold_percent",
+          "label": "Gold rewards",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "buyback",
+          "label": "Merchant buyback",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 30
+        },
+        {
+          "id": "repair",
+          "label": "Repairs",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "travel",
+          "label": "Teleport cost",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 100,
+          "since": 3
+        },
+        {
+          "id": "wallet_cap",
+          "label": "Currency limit",
+          "min": 0,
+          "max": 1000000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "territory_fund",
+          "label": "Territorial treasury",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "regional_tax",
+          "label": "Regional taxes",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "faction_tax",
+          "label": "Faction taxes",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "shop_tax",
+          "label": "Merchant overrides",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "Loot",
+      "rules": [
+        {
+          "id": "loot_percent",
+          "label": "Loot multiplier",
+          "min": 0,
+          "max": 10000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "drop_common",
+          "label": "Common drops",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "drop_uncommon",
+          "label": "Uncommon drops",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "drop_rare",
+          "label": "Rare drops",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "drop_epic",
+          "label": "Epic drops",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "drop_legendary",
+          "label": "Legendary drops",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "pity",
+          "label": "Bad luck protection",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "farm_limit",
+          "label": "Anti-farming",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "auto_loot",
+          "label": "Auto loot quest chests",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "bind_pickup",
+          "label": "Bind on pickup",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "bind_equip",
+          "label": "Bind on equip",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "event_bonus",
+          "label": "Temporary rewards",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "loot_owner",
+          "label": "Owner priority (s)",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "reward_limit",
+          "label": "Daily reward limit",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "loot_mode",
+          "label": "Loot sharing mode",
+          "min": 0,
+          "max": 2,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "Dungeons",
+      "rules": [
+        {
+          "id": "instance_min",
+          "label": "Minimum level",
+          "min": 1,
+          "max": 25,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_max",
+          "label": "Maximum level",
+          "min": 1,
+          "max": 25,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_gear",
+          "label": "Gear score",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_size",
+          "label": "Party size",
+          "min": 2,
+          "max": 5,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_entries",
+          "label": "Entries per reset",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_lock",
+          "label": "Boss lock (h)",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_reset",
+          "label": "Reset interval (h)",
+          "min": 1,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_deaths",
+          "label": "Death limit",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_timer",
+          "label": "Time limit (min)",
+          "min": 0,
+          "max": 1000,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "combat_revive",
+          "label": "Combat resurrection",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "raid_mode",
+          "label": "Raid mode",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": false,
+          "uo_active": true
+        },
+        {
+          "id": "instance_difficulty",
+          "label": "Instance difficulty",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": false,
+          "uo_active": true
+        }
+      ]
+    },
+    {
+      "label": "Professions",
+      "rules": [
+        {
+          "id": "harvest",
+          "label": "Gather speed",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "nodes",
+          "label": "Node respawn",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "yield",
+          "label": "Gather amount",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "craft_xp",
+          "label": "Profession XP",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "tools",
+          "label": "Tool durability",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "craft_success",
+          "label": "Craft success",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "exceptional",
+          "label": "Exceptional harvest",
+          "min": 0,
+          "max": 100,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": true
+        },
+        {
+          "id": "craft_level",
+          "label": "Maximum skill",
+          "min": 1,
+          "max": 75,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true,
+          "legacy_default": 100
+        },
+        {
+          "id": "specializations",
+          "label": "Specialization limit",
+          "min": 0,
+          "max": 2,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": true
+        }
+      ]
+    },
+    {
+      "label": "Guilds & PvP",
+      "rules": [
+        {
+          "id": "pvp",
+          "label": "Player combat",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "alliances",
+          "label": "Alliances",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "war",
+          "label": "War declarations",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "capture",
+          "label": "Territory capture",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "siege",
+          "label": "Siege windows",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "safe_zones",
+          "label": "Safe zones",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "pvp_drop",
+          "label": "Drop items on death",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "pvp_farm",
+          "label": "Prevent win trading",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "trade",
+          "label": "Direct trade",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 0
+        },
+        {
+          "id": "share_xp",
+          "label": "Share group XP",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "guild_size",
+          "label": "Guild members",
+          "min": 1,
+          "max": 50,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "guild_cost",
+          "label": "Guild creation cost",
+          "min": 0,
+          "max": 100000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 100,
+          "since": 3
+        },
+        {
+          "id": "newbie",
+          "label": "Protection level",
+          "min": 0,
+          "max": 100000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "karma",
+          "label": "Murder penalty",
+          "min": 0,
+          "max": 100000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "party",
+          "label": "Party size",
+          "min": 2,
+          "max": 6,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 5
+        },
+        {
+          "id": "players",
+          "label": "Maximum online",
+          "min": 0,
+          "max": 100000,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false,
+          "legacy_default": 100
+        },
+        {
+          "id": "pvp_rewards",
+          "label": "PvP rewards",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    },
+    {
+      "label": "World",
+      "rules": [
+        {
+          "id": "cycle",
+          "label": "Day / night cycle",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "day_seconds",
+          "label": "Day length (s)",
+          "min": 0,
+          "max": 86400,
+          "step": 60,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "weather",
+          "label": "Weather preset",
+          "min": 0,
+          "max": 3,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "density",
+          "label": "Monster density",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "spawn",
+          "label": "Monster respawn",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "events",
+          "label": "Event frequency",
+          "min": 0,
+          "max": 1000,
+          "step": 5,
+          "unit": "%",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "save_interval",
+          "label": "Autosave (0 = default)",
+          "min": 0,
+          "max": 86400,
+          "step": 10,
+          "unit": " s",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "dynamic_weather",
+          "label": "Dynamic weather",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "zone_override",
+          "label": "Regional overrides",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        },
+        {
+          "id": "event_expiry",
+          "label": "Timed overrides",
+          "min": 0,
+          "max": 1,
+          "step": 1,
+          "unit": "",
+          "active": true,
+          "uo_active": false
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "label": "Casual",
+      "values": {
+        "xp_percent": 300,
+        "loot_percent": 200,
+        "mob_damage": 75
+      }
+    },
+    {
+      "label": "Classic",
+      "values": {
+        "xp_percent": 100,
+        "loot_percent": 100,
+        "mob_damage": 100
+      }
+    },
+    {
+      "label": "Hardcore",
+      "values": {
+        "xp_percent": 50,
+        "loot_percent": 75,
+        "mob_damage": 150
+      }
+    },
+    {
+      "label": "PvP rates",
+      "values": {
+        "xp_percent": 200,
+        "loot_percent": 150,
+        "mob_damage": 100
+      }
+    },
+    {
+      "label": "Test",
+      "values": {
+        "xp_percent": 10000,
+        "loot_percent": 10000,
+        "mob_damage": 100
+      }
+    }
+  ],
+  "modifiers": {
+    "utc_start": 18,
+    "utc_end": 22,
+    "scheduled_cap": 20,
+    "event_xp_percent": 150,
+    "event_loot_percent": 150,
+    "zone_x_cm": -139250,
+    "zone_y_cm": 53500,
+    "radius_m": 300,
+    "zone_cap": 10,
+    "zone_xp_percent": 125
+  },
+  "vendor_rates": [
+    {
+      "id": "npc_alder",
+      "regional": 2,
+      "faction": 1,
+      "shop": 3
+    },
+    {
+      "id": "npc_ossenka",
+      "regional": 2,
+      "faction": 1,
+      "shop": 4
+    },
+    {
+      "id": "npc_kazrith",
+      "regional": 2,
+      "faction": 2,
+      "shop": 5
+    },
+    {
+      "id": "npc_orelle",
+      "regional": 1,
+      "faction": 2,
+      "shop": 3
+    },
+    {
+      "id": "npc_hobrek",
+      "regional": 1,
+      "faction": 1,
+      "shop": 2
+    }
+  ],
+  "guild_relations": []
+}

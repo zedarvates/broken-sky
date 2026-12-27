@@ -116,7 +116,7 @@ void FBSOdycerZone::SetPrimaryWeapon(FName ClassId)
 	{
 		Weapon->DestroyComponent();
 		Weapon.Reset();
-		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_mage") ? TEXT("staff") : WeaponClass == TEXT("cl_skirmisher") ? TEXT("daggers") : WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
+		UE_LOG(LogTemp, Display, TEXT("SkyClient %s removed"), WeaponClass == TEXT("cl_knight") ? TEXT("sword") : WeaponClass == TEXT("cl_mage") ? TEXT("staff") : WeaponClass == TEXT("cl_skirmisher") ? TEXT("daggers") : WeaponClass == TEXT("cl_mender") ? TEXT("crook") : TEXT("bow"));
 	}
 	PrimaryClip.Reset();
 	WeaponClass = ClassId;
@@ -214,12 +214,14 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 			const FBSClassGear* Gear = UBSGameSettings::Get()->FindGear(WeaponClass);
 			USkeletalMeshComponent* Mesh = Model->GetSkeletalMeshComponent();
 			if (!Gear) return false;
+			const bool bSword = WeaponClass == TEXT("cl_knight");
 			const bool bTwin = WeaponClass == TEXT("cl_skirmisher");
 			const bool bMage = WeaponClass == TEXT("cl_mage");
 			const bool bMender = WeaponClass == TEXT("cl_mender");
 			if (!PrimaryClip.IsValid())
 				PrimaryClip.Reset(LoadObject<UAnimSequence>(nullptr, bTwin
 					? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Attack1HTwin.A_Hero_Attack1HTwin")
+					: bSword ? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Attack1H.A_Hero_Attack1H")
 					: (bMender || bMage) ? TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Cast.A_Hero_Cast")
 					: TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")));
 			if (!PrimaryClip.IsValid()) return false;
@@ -235,7 +237,7 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 				Piece->SetupAttachment(Mesh, Part.DrawnSocket);
 				Piece->RegisterComponent();
 				UE_LOG(LogTemp, Display, TEXT("SkyClient %s %s socket=%s collision=%d"),
-					bTwin ? TEXT("daggers") : bMage ? TEXT("staff") : bMender ? TEXT("crook") : TEXT("bow"),
+					bSword ? TEXT("sword") : bTwin ? TEXT("daggers") : bMage ? TEXT("staff") : bMender ? TEXT("crook") : TEXT("bow"),
 					*Asset->GetName(), *Piece->GetAttachSocketName().ToString(), int32(Piece->GetCollisionEnabled()));
 				return Piece;
 			};

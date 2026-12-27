@@ -2549,8 +2549,13 @@ window.WIKI_SEARCH = [
 "Fixed shortcuts"
 ],
 [
-"landings",
+"alder",
 2166,
+"Alder in West Field"
+],
+[
+"landings",
+2665,
 "Landings"
 ]
 ],
@@ -2599,6 +2604,8 @@ window.WIKI_SEARCH = [
 " Fixed shortcuts",
 " Escape backs out of a window, interrupts a cast or clears your target. With nothing to close it opens the menu. Select Adventure guide for window shortcuts or Settings → General → Language to change language. Alt + Z hides or shows the interface. In the single-player recording build, F1 opens the recording panel.",
 " In the news reader and terms of use, turn pages with the wheel, arrow keys or Page Up and Page Down. Escape closes the reader or declines a pending agreement.",
+" Alder in West Field",
+" In the private Odycer development client with the shop enabled, finish the welcome quest and follow the distance to Alder. Stand within 3 m on the customer side of the counter. Press B to open the stall and your bag. Keys 2, 3 and 4 buy one unit of the matching offer, even with an empty bag. Click an item or use Up and Down to select it. Press X to sell one selected item. Right-click or press Enter to equip, remove or use an item, even while the stall is open. Drag between bag cells to arrange icons for this session. This leaves quantities unchanged. Alder only buys unequipped goods from this stall. Wait for the server to update your silver and items. In West Field, press C to open the 3D character sheet beside your bag. You can do this even when the shop is disabled. The central model shows your armour and weapons. The badge appears in the neck slot. Right-click a worn piece to take it off. Right-click it in the bag to put it back on. The model updates when the server confirms the change. Press C again to keep just the bag. Choose Reputations below the window. Click Current faction to hide or show your score. The highlighted rank follows your standing. Choose Character to return to your gear. In Currencies, select Silver or Gems to inspect your last reported balance. Refresh checks your inventory and the latest shop message. In Titles, click an earned title to wear it. Remove title keeps it in your collection. Use the arrows to change pages. Reopen Titles to refresh. In the Achievements and Feats preview (-BSOdycerFeatsReview), press J and select a category to see the goal, progress and title reward. Refresh after a milestone. Press C and open Titles to equip your reward. In Dawnglade the equipped title appears above your character in gold and above nearby players in blue. The starter can reward the welcome quest, reaching level 2, friendly standing, a dungeon clear and a completed player trade. Unavailable means the server has not supplied a balance or title collection. In the vendor window on the left, select a ware and click Buy, or right-click a ware to buy one. Select a stack in your bag, check its name at the stall and click Sell selected to sell one unit. Closing the stall leaves the bag open. Press I or click the cross on the bag to close both panels.",
 " Landings",
 " The drop at the waterfall Build 3.11",
 " A drop of more than 3 m onto hard ground costs health. The game measures from the top of your fall. Damage rises with the distance, up to your full health at 25 m. Water deep enough to swim in cushions the landing. Shallows can still hurt. The recording panel’s Story scenes protect you from fall damage."
@@ -4049,6 +4056,261 @@ window.WIKI_SEARCH = [
 " The team has also run groups of lightweight clients to test server load. A test client sends actions without drawing the valley. Those runs measure the test setup. They do not establish how many people a public realm will support.",
 " One test client cheats on purpose. It sends every request with wrong numbers, from too far away and far too often. The server refuses each one, and no hero gains anything from it.",
 " See the online milestones and the earlier films."
+]
+},
+{
+"id": "qa",
+"title": "Quality assurance (QA)",
+"section": "Tech",
+"lead": "If a hero falls through the road on the way to Maera, can they get back up? Can they reload without losing the quest or claiming the reward twice?",
+"places": [
+[
+"campaign",
+193,
+"Test campaign"
+],
+[
+"first-check",
+903,
+"Can testing start?"
+],
+[
+"DEV-01",
+922,
+"DEV-01 Walk, ride and jump"
+],
+[
+"FQA-01",
+1306,
+"FQA-01 Enter the valley"
+],
+[
+"HUD-01",
+1703,
+"HUD-01 Keep travel buttons clear at 720p"
+],
+[
+"journey",
+2116,
+"The first quest and the road home"
+],
+[
+"FQA-02",
+2150,
+"FQA-02 Claim the first reward once"
+],
+[
+"SAVE-01",
+2576,
+"SAVE-01 Return to the same hero"
+],
+[
+"3C-01",
+2957,
+"3C-01 Test the rider, controls and camera"
+],
+[
+"UI-01",
+3365,
+"UI-01 Recover from overlapping inputs"
+],
+[
+"FQA-03",
+3745,
+"FQA-03 Finish the journey"
+],
+[
+"multiplayer",
+4114,
+"Two players, one world"
+],
+[
+"NET-01",
+4137,
+"NET-01 Agree on a fight"
+],
+[
+"NET-02",
+4522,
+"NET-02 Keep quest progress private"
+],
+[
+"NET-03",
+4933,
+"NET-03 Balance both sides of a trade"
+],
+[
+"presentation",
+5360,
+"Language, access and performance"
+],
+[
+"LQA-01",
+5393,
+"LQA-01 Read the quest in context"
+],
+[
+"LQA-02",
+5817,
+"LQA-02 Fit the longest prompt"
+],
+[
+"UX-01",
+6243,
+"UX-01 Find the next action without sound"
+],
+[
+"PERF-01",
+6616,
+"PERF-01 Measure the busiest crossing"
+],
+[
+"release",
+7043,
+"Shipping and compliance"
+],
+[
+"CQA-01",
+7067,
+"CQA-01 Install the public package"
+],
+[
+"CQA-02",
+7482,
+"CQA-02 Recover from a failed save"
+],
+[
+"CQA-03",
+7869,
+"CQA-03 Check the distribution target"
+],
+[
+"history",
+8268,
+"Campaign history and regression"
+],
+[
+"runners",
+9048,
+"Development scripts"
+],
+[
+"triage",
+10215,
+"Bug reports and regression"
+],
+[
+"qa-hud-001",
+10688,
+"QA-HUD-001 · Travel buttons overlap at 720p"
+],
+[
+"decision",
+12329,
+"Release decision"
+],
+[
+"source",
+13274,
+"What the episode adds"
+]
+],
+"text": [
+"The making · QA field guide",
+" Quality assurance",
+" If a hero falls through the road on the way to Maera, can they get back up? Can they reload without losing the quest or claiming the reward twice?",
+" Test campaign",
+" Choose one build and one configuration. Start with the first check in scope. Stop dependent work if it fails. Use a fresh test profile. The plan, build and configuration lock when you record results.",
+" ",
+" Pass requires a matching observation and evidence. Fail means you saw a discrepancy. Blocked means a prerequisite prevented the test. Keep untested cases open. Cases outside the selected plan remain available for reference.",
+" Before each change, the QA lead maps the design rule to a case ID, a starting state and an expected result. Record the design revision and any exclusions. Start with world access, progression and save integrity. Add cases for uncovered features before claiming coverage.",
+" Can testing start?",
+" DEV-01 Walk, ride and jump",
+" Run smoke.txt on L_Dev in Development. Check exit code 0, the final script ran to its end: True and the log for errors. Inspect all three PNGs in game/Saved/Tests/.",
+" Expected · At 4.3 s the hero has walked, at 9.1 s the rider is seated, at 11.6 s the hero is airborne after dismount. Record each image name and your verdict. This covers the test level only.",
+" FQA-01 Enter the valley",
+" On L_Zone start a new test hero from the title, reach Valley Gate, move, turn and speak to Hegga. For a realm use a private test account. On Shipping use the public controls.",
+" Expected · The correct hero spawns above ground, responds to input and sees the quest offer. Capture the route and load time. If the level is unavailable mark Blocked and stop the dependent checks.",
+" HUD-01 Keep travel buttons clear at 720p",
+" At 1280 × 720, inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.",
+" Expected · No round menu button covers either travel slot or key label. Keep the three views. Track click behaviour separately as described in QA-HUD-001.",
+" The first quest and the road home",
+" FQA-02 Claim the first reward once",
+" Record the initial XP, purse and bag. Accept The Reeve’s Welcome at Hegga. Walk to the Five Hands Fountain, speak to Maera, turn in and speak again.",
+" Expected · The tracker leads to Maera. The change is exactly 55 XP, 5 silver, one Reeve’s Badge and two Millwheel Loaves. No second grant. Keep before and after counts. Reconcile any design change against q_the_reeves_welcome in quests.json.",
+" SAVE-01 Return to the same hero",
+" After FQA-02 let the save finish. Leave normally, restart, select the same test hero and revisit Maera. Then switch to a second fresh hero.",
+" Expected · The first hero keeps exactly one reward and the completed quest. The other hero has independent progress. Compare both snapshots. In a realm also check that the local solo profile stayed unchanged.",
+" 3C-01 Test the rider, controls and camera",
+" With an earned mount ride the road from Dawnglade. Turn the camera against a wall, dismount on a slope and jump near a seam. Repeat on foot from the same landmark.",
+" Expected · The hero stays on solid ground, the camera recovers and movement resumes. Keep matching views and a clip through the transition. Log position, approach angle and whether the hero can escape.",
+" UI-01 Recover from overlapping inputs",
+" Open the bag with B and close it with Escape. Repeat with the two keys nearly simultaneous, then in reverse order. Try again after changing a binding.",
+" Expected · Each visible prompt matches the active binding. The player can close every layer and walk. No lost focus, hidden blocker or accidental item use. Record key order and a short clip.",
+" FQA-03 Finish the journey",
+" Follow the main quest chain from a fresh start through Highcrown. Earn the glider and fly back to Dawnglade. Record each hand-in and any help needed.",
+" Expected · Every required objective can be reached in order without developer commands. The final landing restores movement. Keep the quest log and the last safe point before any interruption.",
+" Two players, one world",
+" NET-01 Agree on a fight",
+" A and B target the same Furrow Boar. A casts Rune Bolt. Compare damage, death and recovery on both clients and the server. Repeat with delay and loss. In Development use online_fight.",
+" Expected · Both clients converge on one result per hit and one death. Keep both completions and the server comparison for each network profile. Record client and server builds.",
+" NET-02 Keep quest progress private",
+" Have A accept a quest while B waits. Form a party, let A turn it in and leave the party. Reconnect A. Swap roles on fresh heroes. Use online_quests for the scripted part.",
+" Expected · Only the eligible hero gains personal credit, exactly once across reconnect. Compare both journals and server state. Keep the party and reconnect observations separate from the scripted checks.",
+" NET-03 Balance both sides of a trade",
+" Start A with 17 silver and three road biscuits, B with 15 silver and none. A offers two biscuits and 5 silver for 10 silver. Cancel once, then complete once. Repeat on a delayed link.",
+" Expected · Cancel changes nothing. A ends with 22 silver and one biscuit, B with 10 and two. Compare both ledgers after reconnect. The Development script online_p2p_trade also checks rejection on overflow.",
+" Language, access and performance",
+" LQA-01 Read the quest in context",
+" A fluent reviewer follows Hegga’s offer through the journal, Maera’s reply and the bag in the target language. Compare the glossary, register, names, item counts and placeholders.",
+" Expected · The same people, places and rewards are recognizable throughout. Grammar and tone fit the speaker. Flag ambiguous cultural references for review with a string ID, a screenshot and a proposed reading.",
+" LQA-02 Fit the longest prompt",
+" At 1280 × 720 and the target resolution, check the longest quest and reward lines. Switch languages, reopen the bag and test the local keyboard layout. Include right-to-left and CJK runs where shipped.",
+" Expected · No clipping, missing glyphs, raw variables, reversed numbers or hidden actions. Record locale, scale and matched images. Recheck every affected language after a shared layout change.",
+" UX-01 Find the next action without sound",
+" Mute in-game audio, track the first objective and navigate the bag with the supported inputs. Restore the original mix and repeat the hand-in.",
+" Expected · Progress and focus remain legible without relying solely on sound or colour. The restored cue plays once and matches the action. Record missing cues separately from preferences.",
+" PERF-01 Measure the busiest crossing",
+" Define the target machine, settings and frame-time budget before testing. Capture a cold arrival at the fountain and three warm runs of the same ride with the same crowd. Repeat after a long session.",
+" Expected · Compare p95, p99, worst hitch and peak memory to the agreed limits and baseline. Keep raw traces, duration and crowd size. Mark Blocked if the target or measurements are missing.",
+" Shipping and compliance",
+" CQA-01 Install the public package",
+" On an isolated Win64 profile try a fresh install and an upgrade from the previous package using a disposable test save. Launch through the distributed entry point, play, quit and relaunch.",
+" Expected · The declared build starts without editor dependencies. Progress survives the upgrade. Test scripts and the development panel are inaccessible. Keep package ID and both launch logs.",
+" CQA-02 Recover from a failed save",
+" In an isolated fault fixture simulate a failed write after a known good test save. Restore normal writes and reload. Never fill a shared disk, interrupt a real save or cut power.",
+" Expected · The failure is visible. The previous good state loads intact and the next save succeeds. Keep the error and state comparison. Without a safe fixture mark Blocked.",
+" CQA-03 Check the distribution target",
+" Record the target channel and revision of its authorized checklist. Match supported devices, input icons, notices, credits, languages and store claims against the actual package.",
+" Expected · Attach a verdict per applicable requirement and owner for each gap. Missing requirements or evidence block this case. A local Win64 review cannot certify another platform.",
+" Campaign history and regression",
+" Save a JSON file for each build. Use Resume campaign to continue a saved run. Loading replaces the current draft after confirmation. The file contains your notes and results. Keep the actual evidence separately.",
+" For a retest, save the old run, start a new campaign and enter a different build ID. Use the same plan and configuration text. Choose Compare builds and select the old JSON. Record fresh observations. A previous pass followed by a failure is a possible regression. A blocked or untested case still needs investigation.",
+" The Markdown report includes the comparison. The JSON file holds only the current run. Reattach the reference after resuming. Keep the files private and use trusted archives. The wiki cannot verify a tester’s claims.",
+" Development scripts",
+" From the repository root, follow the build guide and scenario guide. Use isolated saves. The test scripts require Development. Repeat the player routes manually in Shipping.",
+" pwsh -File game/Tools/run_game.ps1 -Test Tools/Tests/smoke.txt pwsh -File game/Tools/Online/run_online.ps1 -Test online_fight -Headless pwsh -File game/Tools/Online/run_online.ps1 -Test online_fight -Headless -Lag 200 -Loss 5",
+" Repeat both online profiles with online_quests and online_p2p_trade. Inspect game/Saved/Online/ after each run. Archive the logs before repeating. A headless comparison cannot verify what either player saw. Use the visual review guide for matching before and after shots.",
+" Keep the realm and the experimental Odycer path separate. Neither two players nor simulated traffic establishes live capacity. For a load study define concurrency, duration, latency and error limits in advance on an isolated server.",
+" python game/Tools/Loc/loc.py check --strict python game/Tools/Lang/lang_check.py --strict",
+" Run the language checks on prepared resources. A fluent reviewer still needs to read the dialogue in context. Record each locale and device separately.",
+" Bug reports and regression",
+" Severity measures damage. A crash, lost save, permanent progression block or unmet mandatory requirement is critical. A broken route with a safe detour is major. Harmless flicker is minor. Priority schedules work. Weigh frequency, exposure, recovery and release timing. P0 stops the build, P1 needs a fix before the candidate, P2 targets a planned patch and P3 goes to polish. Escalate critical issues immediately even after a single occurrence.",
+" QA-HUD-001 · Travel buttons overlap at 720p",
+" On 27 December 2026 the local Development build with DLL e54d32928be7 passed DEV-01. The hero walked, rode and jumped. The same three pictures revealed a separate HUD problem.",
+" Reproduce — Run smoke.txt on L_Dev at 1280 × 720 with a fresh profile. Compare the lower right at 4.3, 9.1 and 11.6 seconds with reference DLL b69e8ba933c7. Five round buttons fit beside the travel bar in the reference. In the later capture the first two of seven overlap the mount and glider area.",
+" Impact — The overlap appears in three frames from one run. Click behaviour and other resolutions remain unverified. Proposed triage is minor, P2 for HUD review. Escalate if a control cannot be used.",
+" Retest — Match the original resolution and profile first. Check each travel icon, key label and tooltip, then click near each shared edge. Each click should trigger one intended action. Repeat at 1920 × 1080 and with the public button set. Keep a separate verdict for movement.",
+" Tester — Record the shortest steps, start state, build, role, time and successful reproductions over attempts. Change one condition at a time. Avoid destructive retries. Link a blocked case to its upstream ticket.",
+" QA lead and developer — Merge duplicates, compare the last good build and assign a fix owner. If the design is ambiguous, ask design to settle the rule and update the case. Keep the original result.",
+" Verifier — Replay on a new build, then vary a neighbouring system. For SAVE-01 check the purse, inventory, another hero and party reconnect. Reopen on recurrence. Archive both reports and add a repeatable case to the next rotation.",
+" Release decision",
+" Each build starts with smoke. Rotate changed systems and their neighbours daily. After a normal pass, spend 15 minutes exploring the route freely. Try a slope during dismount or a dialogue during a menu change. Turn a discovery into exact steps. Run separate playtests for enjoyment, difficulty and discoverability.",
+" Before release compare all candidate reports against the agreed machine, locale and network matrix. Hold for any missing required evidence, blocked requirement, critical issue or open P0/P1. For lower risks record impact, workaround, owner, target patch and explicit producer decision. A checklist can request review. Only the release owner can approve distribution.",
+" After release group player reports by build and symptom. Remove private details, reproduce on a test profile and track recurrence after the patch. Escalate data loss or crash spikes to the release owner for a rollout pause or rollback decision.",
+" What the episode adds",
+" In LA QA: Les testeurs du Jeu Vidéo, Bazar du Grenier opens with a fall through the ground. The time a player loses changes the impact of that collision. That is why this plan pairs movement with recovery and checks the reward after reload.",
+" The episode describes continuous rotation between discovery, fix verification and build checks. Functional QA (FQA) checks rules, localization QA (LQA) checks meaning and layout, and compliance QA (CQA) checks distribution requirements. The cases, priorities and release rules here are specific to Broken Sky."
 ]
 }
 ];

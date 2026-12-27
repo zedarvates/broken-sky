@@ -425,6 +425,11 @@ window.WIKI_NAV = {
      "id": "tech-online",
      "title": "Online play",
      "href": "pages/tech-online.html"
+    },
+    {
+     "id": "qa",
+     "title": "Quality assurance",
+     "href": "pages/qa.html"
     }
    ]
   }

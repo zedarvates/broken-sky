@@ -1,0 +1,24 @@
+# L_Dev, fresh standalone profile. Compare the menu with the mount bar and a dragged bag.
+# Use the original eight-slot coordinates for the seven default shortcuts.
+0.5 BSUIScale 1.0
+2.0 BSUIState
+2.1 shot menu_normal
+2.5 BSUIScale 0.8
+3.1 BSUIState
+3.2 shot menu_small
+3.6 BSUIScale 1.3
+4.2 BSUIState
+4.3 shot menu_large
+4.7 BSUIClick menu 0.691 0.5
+5.2 BSUIExpect part.bag shown
+5.3 BSUIState
+5.5 shot menu_bag
+5.9 BSUIDrag bag 0.50 0.08 0.50 0.38
+6.5 BSUIExpect moved.bag yes
+6.6 BSUIState
+6.7 shot menu_drag
+7.0 BSUIKey B
+7.5 BSUIExpect part.bag hidden
+7.6 BSUIState
+8.0 BSUIScale 1.0
+8.5 quit

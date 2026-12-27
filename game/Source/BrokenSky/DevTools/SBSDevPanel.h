@@ -18,6 +18,10 @@ public:
 
 	void Construct(const FArguments& InArgs, UBSDevSubsystem* InOwner);
 
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyChar(const FGeometry&, const FCharacterEvent& Event) override;
+	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Event) override;
+	virtual void OnFocusLost(const FFocusEvent& Event) override;
 	virtual FVector2D ComputeDesiredSize(float LayoutScaleMultiplier) const override;
 	virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeometry, const FSlateRect& MyCullingRect, FSlateWindowElementList& OutDrawElements, int32 LayerId, const FWidgetStyle& InWidgetStyle, bool bParentEnabled) const override;
 	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
@@ -31,12 +35,13 @@ public:
 	float GetInnerScale() const { return Inner; }
 	void OnPageChanged();
 	/** The window opens or closes: no press of before is its own any more. */
-	void ForgetPress() { PressedHere.Reset(); }
+	void ForgetPress() { PressedHere.Reset(); Addons.Reset(); BuiltPage = INDEX_NONE; }
 	/** The middle of the button or tab with these words, on the desktop; it is scrolled into sight first. */
 	bool FindButton(const FString& Words, FVector2f& OutAbsolute, FString& OutLabel);
 
 private:
-	enum class EKind : uint8 { Tab, Button, Close };
+	enum class EKind : uint8 { Tab, Button, Close, Addon };
+	mutable TSharedPtr<class FBSDevAddons> Addons;
 	struct FItem
 	{
 		EKind Kind = EKind::Button;
@@ -47,7 +52,7 @@ private:
 		FString RowLabel;
 		bool bShown = true;
 	};
-	enum class EText : uint8 { Title, Note, Label, RowNote, TallLabel, TallNote };
+	enum class EText : uint8 { Group, Title, Note, Label, RowNote, TallLabel, TallNote, Fact, Value };
 	struct FTextItem
 	{
 		EText Kind = EText::Label;
@@ -66,7 +71,7 @@ private:
 
 	TWeakObjectPtr<UBSDevSubsystem> Owner;
 	float Inner = 1.f;
-	float Scroll = 0.f;
+	mutable float Scroll = 0.f;
 	mutable TArray<FBSDevSection> Sections;
 	mutable double BuiltAt = -1000.0;
 	mutable int32 BuiltPage = INDEX_NONE;

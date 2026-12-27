@@ -113,11 +113,14 @@ void ABSGameMode::PreLoginAsync(const FString& Options, const FString& Address, 
 		OnComplete.ExecuteIfBound(Refusal);
 		return;
 	}
-	Realm->Admit(Options, OnComplete);
+	Realm->Admit(Options, Address, OnComplete);
 }
 
 FString ABSGameMode::InitNewPlayer(APlayerController* NewPlayerController, const FUniqueNetIdRepl& UniqueId, const FString& Options, const FString& Portal)
 {
+	const int32 Limit = ABSGameState::Rule(this, TEXT("players"), 0);
+	if (Limit > 0 && GetNetMode() == NM_DedicatedServer && GetNumPlayers() >= Limit)
+		return TEXT("Realm full");
 	const FString Refusal = Super::InitNewPlayer(NewPlayerController, UniqueId, Options, Portal);
 	if (NewPlayerController && !FBSNet::IsSinglePlayer(GetWorld()))
 	{

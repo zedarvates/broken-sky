@@ -1,0 +1,6 @@
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+5.0 BSDevClick Addons
+5.5 BSDevExpect page Addons
+6.0 shot addons_list
+7.0 quit

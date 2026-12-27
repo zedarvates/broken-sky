@@ -1,0 +1,206 @@
+{
+  "names": [
+    "Minage",
+    "Forge",
+    "Herboristerie",
+    "Alchimie"
+  ],
+  "tools": [
+    "Pioche",
+    "Marteau et enclume",
+    "Serpe",
+    "Mortier et alambic"
+  ],
+  "items": [
+    "Cuivre brut",
+    "Étain brut",
+    "Fer brut",
+    "Argent brut",
+    "Lingot de cuivre",
+    "Bronze",
+    "Lame de bronze",
+    "Gantelets argentés",
+    "Feuille de brume",
+    "Sauge bleue",
+    "Ortie de lune",
+    "Rose des cimes",
+    "Distillat",
+    "Baume de sauge",
+    "Élixir lunaire",
+    "Fiole des cimes"
+  ],
+  "recipes": [
+    {
+      "rank": 1,
+      "amount": 3,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 2,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 4,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 6,
+      "amount": 1,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 1,
+      "amount": 1,
+      "needs": [
+        [
+          0,
+          2
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 2,
+      "amount": 2,
+      "needs": [
+        [
+          4,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 3,
+      "amount": 1,
+      "needs": [
+        [
+          5,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 5,
+      "amount": 1,
+      "needs": [
+        [
+          5,
+          2
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 1,
+      "amount": 3,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 2,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 4,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 6,
+      "amount": 1,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 1,
+      "amount": 1,
+      "needs": [
+        [
+          8,
+          2
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 2,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          1
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 3,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          1
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 5,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          2
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          11,
+          1
+        ]
+      ],
+      "delay": 2
+    }
+  ]
+}

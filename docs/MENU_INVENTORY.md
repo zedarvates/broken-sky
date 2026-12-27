@@ -42,11 +42,11 @@ The screenshots come from the Unreal development client at 1280 × 720. The acco
 | Account | Register, confirm, resend, forgot password, reset, logout | No account management or support tickets. No local passwords sent to the terms endpoints. |
 | Server | Realm status, population, refresh, retries, direct host and ports | No unified queue or maintenance dashboard. Direct travel is a separate path. |
 | Heroes | Select, create, customize, name check and enter | No cross-realm favourites, recovery or rename service. |
-| System | Escape, resume, return to village, settings, title and quit confirmation | Adventure guide added. Add-ons disabled. No HUD editor or profiles. |
+| System | Escape, resume, return to village, settings, title and quit confirmation | Adventure guide added. Add-ons opens the admin panel where that panel is allowed. No HUD editor or profiles. |
 | Preferences | General, graphics, audio sliders, controls and key changes | Settings → General → Language is the only language selector, available from login and in game. Choose any of the eleven languages by its own name. No dedicated accessibility or audio-device screen. |
-| Progression | Character, equipment and skills | Guide links to character and skills. Achievements disabled. No account-wide progression summary. |
+| Progression | Character, equipment and skills | Guide links to character and skills. Achievements opens the atlas record. No account-wide progression summary. |
 | Exploration | Quest log, map, quest dialogue, boards, travel | Guide links to quests and map. Calendar disabled. No encounter journal. |
-| Inventory | Bags, merchant, trainer, trade and item views | Guide links to bag. Professions disabled. No auction house, mailbox or shared bank. |
+| Inventory | Bags, merchant, trainer, trade and item views | Guide links to bag. Professions opens the atlas on the class's skills. No auction house, mailbox or shared bank. |
 | Social | Chat, party interactions, guild ledger and trading | Friends, group finder and raid roster disabled. No matchmaking or raid management. |
 | Collection | Mount choice and stable | Collections disabled. No account-wide wardrobe, pets or toy catalogue. |
 | Competitive | Combat HUD | No battleground queue, rankings or seasonal reward screen. |

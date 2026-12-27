@@ -766,7 +766,7 @@ void FBSUIStyle::LoadLayout(const FString& Path)
 		Skills.bValid = true;
 		Skills.Anchor = FVector2f(0.f, 0.f);
 		Skills.Offset = FVector2f(248.f, 132.f);
-		Skills.Size = FVector2f(440.f, 420.f);
+		Skills.Size = FVector2f(440.f, 560.f);
 		if (const FBSUIGroup* Left = Groups.Find(LeftName))
 		{
 			Skills.Anchor = Left->Anchor;
@@ -774,6 +774,17 @@ void FBSUIStyle::LoadLayout(const FString& Path)
 			Skills.Size.X = Left->Size.X;
 		}
 		Groups.Add(SkillsName, MoveTemp(Skills));
+	}
+	// Received mail, from the round button under the day's mark. The sheet has no group for it.
+	static const FName MailName(TEXT("win.mail"));
+	if (!Groups.Contains(MailName))
+	{
+		FBSUIGroup Mail;
+		Mail.bValid = true;
+		Mail.Anchor = FVector2f(1.f, 0.f);
+		Mail.Offset = FVector2f(-240.f, 36.f);
+		Mail.Size = FVector2f(260.f, 96.f);
+		Groups.Add(MailName, MoveTemp(Mail));
 	}
 }
 

@@ -659,6 +659,7 @@ void FBSUIPaint::WindowPanel(const FBox2f& Frame)
 
 void FBSUIPaint::WindowHeader(const FBox2f& Frame, const FString& Title, float ClearOf)
 {
+	HeaderFrame = Frame;
 	const FVector2f Size = Frame.GetSize();
 	if (Size.X < 120.f || Size.Y < 70.f)
 	{

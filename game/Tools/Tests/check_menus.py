@@ -26,9 +26,10 @@ class MenuChecks(unittest.TestCase):
     def test_guide_routes_and_disabled_rows(self):
         entries = menus.split("GuideEntries[] = {")[1].split("};")[0]
         self.assertEqual(re.findall(r'TEXT\("(\w+)"\)', entries),
-                         ["character", "bag", "skills", "log", "map", "settings"])
-        self.assertEqual(entries.count("nullptr"), 8)
-        self.assertIn("if (!GuideEntries[I].Window ||", menus)
+                         ["character", "bag", "skills", "log", "map", "settings", "atlas", "atlas"])
+        self.assertEqual(entries.count("nullptr"), 6)
+        self.assertIn("OpenAtlas(GuideEntries[I].AtlasPage)", menus)
+        self.assertIn("if (!GuideEntries[I].Window && !(bAddon && UBSDevSubsystem::IsPanelAllowed()))", menus)
         self.assertIn("GuideEntries[I].Window != nullptr", menus)
         self.assertLess(68 + 6 * 46 + 16 + 39, 411)
         self.assertLess(78 + 54 * 5 + 14 + 44, 498 - 50)

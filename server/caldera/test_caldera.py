@@ -124,7 +124,7 @@ class Http(unittest.TestCase):
                 con.request('GET','/')
                 self.assertIn(b'Caldeira',con.getresponse().read())
                 def post(**body):
-                    con.request('POST','/api',json.dumps(body),{'Content-Type':'application/json','Origin':'http://127.0.0.1:8766'})
+                    con.request('POST','/api',json.dumps(body),{'Content-Type':'application/json','Origin':f'http://127.0.0.1:{server.server_port}'})
                     return json.loads(con.getresponse().read())
                 a=post(op='join')['key']
                 b=post(op='join')['key']

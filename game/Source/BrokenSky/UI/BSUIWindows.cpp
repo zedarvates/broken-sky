@@ -1,4 +1,6 @@
 // The interface's windows as the subsystem knows them: which are open, the bag's contents (a stand-in, see
+#include "BSGameState.h"
+#include "BSPlayerState.h"
 // BSUIBag.h), toasts that follow each other, tooltips, and the pointer a test can stand in for.
 
 #include "BSPrice.h"
@@ -48,6 +50,7 @@ namespace
 	const FName WindowVendor(TEXT("vendor"));
 	const FName WindowTrainer(TEXT("trainer"));
 	const FName WindowSkills(TEXT("skills"));
+	const FName WindowAtlas(TEXT("atlas"));
 	const FName WindowPictures(TEXT("pictures"));
 
 	/** "light_elf" as a player reads it: "Light Elf". */
@@ -127,6 +130,7 @@ bool UBSUISubsystem::IsPartVisible(FName Part) const
 		return (P2P && (P2P->GetClientView().bHasInvite || P2P->GetClientView().bActive))
 			|| (Guilds && Guilds->GetClientView().bHasInvite);
 	}
+	if (Part == TEXT("market")) return bMarketOpen && !Model.bMapOpen && !Model.bMenuOpen && !Model.bSettingsOpen;
 	if (Part == WindowMap)
 	{
 		return Model.bMapOpen;
@@ -172,6 +176,16 @@ bool UBSUISubsystem::IsPartVisible(FName Part) const
 	{
 		// The skills window stands where the log does, and waits under a person's window the same way.
 		return Model.bSkillsOpen && !bPerson;
+	}
+	if (Part == WindowAtlas)
+	{
+		// The atlas stands where the log does, and waits under a person's window the same way.
+		return Model.bAtlasOpen && !bPerson;
+	}
+	static const FName Mail(TEXT("mail"));
+	if (Part == Mail)
+	{
+		return Model.bMailOpen;
 	}
 	if (Part == WindowVendor)
 	{
@@ -244,6 +258,7 @@ bool UBSUISubsystem::IsWindowOpen(FName Window) const
 		: Window == WindowVendor ? Model.bVendorOpen
 		: Window == WindowTrainer ? Model.bTrainerOpen
 		: Window == WindowSkills ? Model.bSkillsOpen
+		: Window == WindowAtlas ? Model.bAtlasOpen
 		: false;
 }
 
@@ -260,6 +275,7 @@ void UBSUISubsystem::SetWindowOpen(FName Window, bool bOpen)
 		: Window == WindowSettings ? &Model.bSettingsOpen
 		: Window == WindowLog ? &Model.bLogOpen
 		: Window == WindowSkills ? &Model.bSkillsOpen
+		: Window == WindowAtlas ? &Model.bAtlasOpen
 		: nullptr;
 	if (!Flag || *Flag == bOpen)
 	{
@@ -275,16 +291,25 @@ void UBSUISubsystem::SetWindowOpen(FName Window, bool bOpen)
 	{
 		Model.bCharacterOpen = false;
 		Model.bSkillsOpen = false;
+		Model.bAtlasOpen = false;
 	}
 	else if (bOpen && Window == WindowCharacter)
 	{
 		Model.bLogOpen = false;
 		Model.bSkillsOpen = false;
+		Model.bAtlasOpen = false;
 	}
 	else if (bOpen && Window == WindowSkills)
 	{
 		Model.bLogOpen = false;
 		Model.bCharacterOpen = false;
+		Model.bAtlasOpen = false;
+	}
+	else if (bOpen && Window == WindowAtlas)
+	{
+		Model.bLogOpen = false;
+		Model.bCharacterOpen = false;
+		Model.bSkillsOpen = false;
 	}
 	if (Window == WindowMap)
 	{
@@ -294,7 +319,7 @@ void UBSUISubsystem::SetWindowOpen(FName Window, bool bOpen)
 		MarksGatheredAt = -1000.0;
 	}
 	(Window == WindowBag ? Model.BagChanged : Window == WindowMap ? Model.MapChanged : Window == WindowCharacter ? Model.CharacterChanged
-		: Window == WindowLog ? Model.LogChanged : Window == WindowSkills ? Model.SkillsChanged : Model.MenuChanged) = Model.Now;
+		: Window == WindowLog ? Model.LogChanged : Window == WindowSkills ? Model.SkillsChanged : Window == WindowAtlas ? Model.AtlasChanged : Model.MenuChanged) = Model.Now;
 	// The settings open from the menu and go back to it; the two are never open together. A key the Controls tab
 	// waits for is given up when they close.
 	if (Window == WindowSettings && !bOpen)
@@ -319,6 +344,32 @@ void UBSUISubsystem::SetWindowOpen(FName Window, bool bOpen)
 		UE_LOG(LogBrokenSky, Display, TEXT("Interface: window %s %s (bag %d, map %d, character %d, menu %d, settings %d)"), *Window.ToString(), bOpen ? TEXT("opens") : TEXT("closes"),
 			Model.bBagOpen ? 1 : 0, Model.bMapOpen ? 1 : 0, Model.bCharacterOpen ? 1 : 0, Model.bMenuOpen ? 1 : 0, Model.bSettingsOpen ? 1 : 0);
 	}
+	UpdateEscapeKey();
+}
+
+void UBSUISubsystem::OpenAtlas(int32 Page)
+{
+	if (!Root.IsValid())
+	{
+		return;
+	}
+	Model.AtlasPage = FMath::Clamp(Page, 0, 5);
+	if (!Model.bAtlasOpen)
+	{
+		SetWindowOpen(TEXT("atlas"), true);
+	}
+}
+
+void UBSUISubsystem::SetMailOpen(bool bOpen)
+{
+	if (!Root.IsValid() || Model.bMailOpen == bOpen)
+	{
+		return;
+	}
+	Model.bMailOpen = bOpen;
+	Model.MailChanged = Model.Now;
+	PlaySound(bOpen ? TEXT("window_open") : TEXT("window_close"));
+	UE_LOG(LogBrokenSky, Display, TEXT("Interface: mail %s"), bOpen ? TEXT("opens") : TEXT("closes"));
 	UpdateEscapeKey();
 }
 
@@ -409,6 +460,11 @@ bool UBSUISubsystem::CloseTopWindow()
 			return true;
 		}
 	}
+	if (bMarketOpen && !Model.bMapOpen)
+	{
+		ShowMarket(false);
+		return true;
+	}
 	if (CloseQuestDialog())
 	{
 		return true;
@@ -454,7 +510,12 @@ bool UBSUISubsystem::CloseTopWindow()
 		ClosePictures();
 		return true;
 	}
-	for (const FName Window : { WindowMap, WindowLog, WindowSkills, WindowCharacter, WindowBag })
+	if (Model.bMailOpen)
+	{
+		SetMailOpen(false);
+		return true;
+	}
+	for (const FName Window : { WindowMap, WindowAtlas, WindowLog, WindowSkills, WindowCharacter, WindowBag })
 	{
 		if (IsWindowOpen(Window))
 		{
@@ -606,6 +667,19 @@ void UBSUISubsystem::OnKeyMap()
 	ToggleMap();
 }
 
+void UBSUISubsystem::ShowMarket(bool bOpen, const FString& Search)
+{
+	auto* Trade = UBSP2PTradeSubsystem::Get(this);
+	bMarketOpen = bOpen && Trade;
+	if (bMarketOpen)
+	{
+		MarketSearch = Search.TrimStartAndEnd().Left(48);
+		++MarketOpening;
+		Trade->MarketRequest(UBSP2PTradeSubsystem::EMarket::Browse);
+	}
+	UpdateEscapeKey();
+}
+
 void UBSUISubsystem::UpdateEscapeKey()
 {
 	// While a window is open Escape is the interface's alone: it closes the window and must not also clear
@@ -619,10 +693,10 @@ void UBSUISubsystem::UpdateEscapeKey()
 	const UBSUIGroupPanel* Group = UBSUIGroupPanel::Get(this);
 	const UBSP2PTradeSubsystem* P2P = UBSP2PTradeSubsystem::Get(this);
 	const UBSGuildSubsystem* Guilds = UBSGuildSubsystem::Get(this);
-	const bool bAny = (Group && Group->IsMenuOpen()) || (P2P && (P2P->GetClientView().bActive || P2P->GetClientView().bHasInvite))
+	const bool bAny = bMarketOpen || (Group && Group->IsMenuOpen()) || (P2P && (P2P->GetClientView().bActive || P2P->GetClientView().bHasInvite))
 		|| (Guilds && Guilds->GetClientView().bHasInvite)
 		|| Model.bBagOpen || Model.bMapOpen || Model.bCharacterOpen || Model.bMenuOpen || Model.bSettingsOpen || Model.bLogOpen || Model.bQuestDialog || Model.bMountChoice || Model.bBoardOpen || Model.bGuildOpen || Model.bDemonOpen
-		|| Model.bVendorOpen || Model.bTrainerOpen || Model.bSkillsOpen || !Model.PicturesItem.IsNone();
+		|| Model.bVendorOpen || Model.bTrainerOpen || Model.bSkillsOpen || Model.bAtlasOpen || Model.bMailOpen || !Model.PicturesItem.IsNone();
 	for (FInputKeyBinding& Binding : InputComponent->KeyBindings)
 	{
 		if (Binding.Chord.Key == EKeys::Escape)
@@ -915,11 +989,27 @@ bool UBSUISubsystem::BuildExperienceTooltip(FBSUITooltip& Out) const
 	const int32 Need = Player->GetExperienceForNextLevel();
 	Out.Key = TEXT("experience");
 	Out.Title = BSLOC("Experience");
+	if (Player->GetClassId() == TEXT("cl_mage") && GetWorld()->GetNetMode() == NM_Client && ABSGameState::Rule(this, TEXT("mana"), 0))
+	{
+		const auto* Controller = GetWorld()->GetFirstPlayerController();
+		if (const auto* Owner = Controller ? Controller->GetPlayerState<ABSPlayerState>() : nullptr)
+			Out.AddStrong(FString::Printf(TEXT("Mana  %d / 100"), FMath::FloorToInt(Owner->SpellMana)));
+	}
 	if (Need > 0)
 	{
 		Out.AddStrong(BSFMT("{Experience} / {Need} to level {Next}", { TEXT("Experience"), Player->GetExperience() }, { TEXT("Need"), Need }, { TEXT("Next"), Level + 1 }));
 		Out.Fact(TEXT("xp.now"), static_cast<float>(Player->GetExperience()));
 		Out.Fact(TEXT("xp.need"), static_cast<float>(Need));
+		if (ABSGameState::Rule(this, TEXT("rest_enabled"), 0) && ABSGameState::Rule(this, TEXT("rest_hud"), 1))
+		{
+			const auto* PC = GetWorld()->GetFirstPlayerController();
+			const auto* State = PC ? PC->GetPlayerState<ABSPlayerState>() : nullptr;
+			if (State && State->RestedBonus > 0)
+			{
+				Out.AddStrong(FString::Printf(TEXT("Rested XP  +%d"), State->RestedBonus));
+				Out.Fact(TEXT("xp.rested"), float(State->RestedBonus));
+			}
+		}
 	}
 	else
 	{
@@ -946,6 +1036,7 @@ void UBSUISubsystem::LogWindowState() const
 	UE_LOG(LogBrokenSky, Display, TEXT("BSUIState: windows: bag %s, map %s, character %s, log %s, menu %s, settings %s; the bag holds %d of %d slots: %s; %d silver; toasts waiting %d"),
 		OpenWord(Model.bBagOpen), OpenWord(Model.bMapOpen), OpenWord(Model.bCharacterOpen), OpenWord(Model.bLogOpen), OpenWord(Model.bMenuOpen), OpenWord(Model.bSettingsOpen),
 		Bag.UsedSlots(), Bag.GetSlotCount(), Contents.IsEmpty() ? TEXT("nothing") : *Contents, Bag.GetMoney(), ToastQueue.Num());
+	UE_LOG(LogBrokenSky, Display, TEXT("BSUIState: mail %s"), OpenWord(Model.bMailOpen));
 	LogTradeState();
 	{
 		FBSUICharacterSheet Sheet;

@@ -228,13 +228,21 @@
   const menu=document.createElement('div')
   menu.className='language'
   menu.innerHTML='<button type="button" lang="en">English</button> <button type="button" lang="fr">Français</button>'
+  const choices=menu.querySelectorAll('button[lang]')
+  const guide=document.createElement('button')
+  guide.type='button'
+  guide.id='guide-open'
+  guide.hidden=true
+  guide.setAttribute('aria-haspopup','dialog')
+  menu.prepend(guide)
   document.querySelector('main header').append(menu)
   function apply(){
     document.documentElement.lang=lang
     paint(document.documentElement)
-    for(const button of menu.children)button.setAttribute('aria-pressed',String(button.lang===lang))
+    guide.textContent=lang==='fr'?'Avant / après':'Before & after'
+    for(const button of choices)button.setAttribute('aria-pressed',String(button.lang===lang))
   }
-  for(const button of menu.children)button.onclick=()=>{
+  for(const button of choices)button.onclick=()=>{
     lang=button.lang
     try {localStorage.setItem(key,lang)}catch{}
     apply()

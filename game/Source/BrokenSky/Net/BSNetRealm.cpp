@@ -1,4 +1,5 @@
 #include "BSNetRealm.h"
+#include "BSGameState.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
 #include "BSAIPlayerData.h"
@@ -6,6 +7,7 @@
 #include "BSAIPlayerSubsystem.h"
 #include "BSNetCall.h"
 #include "BSNetChat.h"
+#include "BSNetGuild.h"
 #include "BSNetPlayerComponent.h"
 #include "BSNetLine.h"
 #include "BSNetRequests.h"
@@ -129,6 +131,7 @@ void UBSNetRealm::OnWorldBeginPlay(UWorld& InWorld)
 	FString File;
 	FParse::Value(FCommandLine::Get(), TEXT("-BSRealmFile="), File);
 	FParse::Value(FCommandLine::Get(), TEXT("-BSRealmStopFile="), StopFile);
+	FParse::Value(FCommandLine::Get(), TEXT("-BSRealmRestartFile="), RestartFile);
 	FParse::Value(FCommandLine::Get(), TEXT("-BSRealmStateFile="), StateFile);
 	AnsweredAt = Now();
 	TeardownHandle = FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &UBSNetRealm::NoteTeardown);
@@ -216,6 +219,7 @@ void UBSNetRealm::Tick(float DeltaTime)
 	{
 		TickState(Time);
 	}
+	if (!bEnding && !bOver && RestartAt > 0) TickRestart(Time);
 	if (!bEnding && !StopFile.IsEmpty() && Time >= NextStopLook)
 	{
 		NextStopLook = Time + 1.0;
@@ -235,6 +239,7 @@ void UBSNetRealm::Tick(float DeltaTime)
 		return;
 	}
 	WatchTheDoor(Time);
+	PumpOperations();
 	if (!bReady && !bHelloOnWay && Time >= NextHello)
 	{
 		SayHello();
@@ -248,7 +253,7 @@ void UBSNetRealm::Tick(float DeltaTime)
 	{
 		// Not before every hero is written, however long the service is away: nobody plays here any more, so waiting costs
 		// nothing. (Whoever will not wait ends the process: server/realms.py stop --now.)
-		if (Heroes.Num() == 0 && Asks.Num() == 0)
+		if (Heroes.Num() == 0 && Asks.Num() == 0 && Operations.IsEmpty())
 		{
 			EndAt = 0.0;
 			FPlatformMisc::RequestExit(false, TEXT("UBSNetRealm: the realm was asked to end"));
@@ -419,6 +424,13 @@ void UBSNetRealm::LetSilentGo(const FBSNetAnswer& Answer)
 			? Heroes.FindByPredicate([Id, Visit](const FHeroPtr& Hero) { return Hero->Id == Id && Hero->Visit == Visit; }) : nullptr;
 		const FHeroPtr Hero = Found ? *Found : nullptr;
 		APlayerController* Player = Hero.IsValid() && !Hero->bLeaving ? Hero->Player.Get() : nullptr;
+		bool bBanned = false;
+		if (Hero && (*About)->TryGetBoolField(TEXT("banned"), bBanned) && bBanned)
+		{
+			if (Player) SendAway(Player, TEXT("realm_banned"));
+			else Hero->bLeaving = true;
+			continue;
+		}
 		const UNetConnection* Line = Player ? Player->GetNetConnection() : nullptr;
 		const double Silent = Line && Line->Driver ? Line->Driver->GetElapsedTime() - Line->LastReceiveTime : 0.0;
 		if (Silent < SilentSeconds)
@@ -530,6 +542,108 @@ void UBSNetRealm::LookForStop()
 	}
 }
 
+bool UBSNetRealm::Announce(const FString& Words)
+{
+	if (!bReady || bEnding || bOver || Words.IsEmpty()) return false;
+	int32 Sent = 0;
+	for (const FHeroPtr& Hero : Heroes)
+	{
+		if (!Hero->bLoaded || Hero->bLeaving || !Hero->Player.IsValid()) continue;
+		FBSNetRequests::Notify(Hero->Player.Get(), TEXT("chat.realm_notice"), FBSNetArgs().SetText(Words));
+		++Sent;
+	}
+	UE_LOG(LogBrokenSky, Display, TEXT("RealmNotice recipients=%d chars=%d"), Sent, Words.Len());
+	return Sent > 0;
+}
+
+bool UBSNetRealm::MaintenanceBlocks(const FHeroPtr& Hero) const
+{
+	return !MaintenanceGrants.IsEmpty() && !MaintenanceGrants.Contains(FString::Printf(TEXT("%d:%lld"), Realm, Hero->Id));
+}
+
+bool UBSNetRealm::SetMaintenance(bool bEnable, const TSet<FString>& Grants)
+{
+	if (bEnding || bOver || !bReady || bEnable == !MaintenanceGrants.IsEmpty() || Grants.IsEmpty()) return false;
+	if (bEnable) MaintenanceGrants = Grants;
+	else MaintenanceGrants.Reset();
+	Announce(bEnable ? TEXT("Maintenance: new player connections are paused.") : TEXT("Maintenance ended. Players can join again."));
+	return true;
+}
+
+bool UBSNetRealm::ScheduleRestart(int32 Seconds)
+{
+	if (!bReady || bEnding || bOver || RestartFile.IsEmpty() || bEndTold) return false;
+	if (Seconds == 0 && RestartAt > 0)
+	{
+		RestartAt = 0;
+		Announce(TEXT("Scheduled restart cancelled."));
+		return true;
+	}
+	if (RestartAt > 0 || (Seconds != 30 && Seconds != 300 && Seconds != 900)) return false;
+	RestartAt = Now() + Seconds;
+	LastRestartNotice = Seconds;
+	Announce(FString::Printf(TEXT("Server restart in %d s. Your hero will be saved."), Seconds));
+	return true;
+}
+
+void UBSNetRealm::TickRestart(double Time)
+{
+	if (bEndTold) { RestartAt = 0; return; }
+	const int32 Left = FMath::CeilToInt(RestartAt - Time);
+	if (Left <= 0)
+	{
+		bRestartDue = true;
+		RestartAt = 0;
+		CloseRealm();
+		return;
+	}
+	for (int32 Step : { 300, 60, 30, 10, 5 })
+	{
+		if (Left <= Step && LastRestartNotice > Step)
+		{
+			LastRestartNotice = Left;
+			Announce(FString::Printf(TEXT("Server restart in %d s. Your hero will be saved."), Left));
+			break;
+		}
+	}
+}
+
+bool UBSNetRealm::SaveOnlineHeroes()
+{
+	if (ManualLeft || bEnding || bOver || !bReady || bAway) return false;
+	ManualTotal = ManualFailed = 0;
+	for (const FHeroPtr& Hero : Heroes)
+	{
+		if (!Hero->bLoaded || Hero->bLeaving || !Hero->Player.IsValid()) continue;
+		Hero->bManualQueued = Hero->bSaveWanted = true;
+		++ManualTotal;
+	}
+	ManualLeft = ManualTotal;
+	UE_LOG(LogBrokenSky, Display, TEXT("RealmSave requested=%d"), ManualTotal);
+	return ManualTotal > 0;
+}
+
+void UBSNetRealm::FinishManualSave(const FHeroPtr& Hero, bool bSuccess)
+{
+	if (!Hero->bManualSent && !Hero->bManualQueued) return;
+	Hero->bManualSent = Hero->bManualQueued = false;
+	if (!bSuccess) ++ManualFailed;
+	UE_LOG(LogBrokenSky, Display, TEXT("RealmSave hero=%lld record=%lld confirmed=%d"), Hero->Id, Hero->Version, bSuccess);
+	if (--ManualLeft == 0)
+	{
+		LastManualSave = FString::Printf(TEXT("%d/%d  %s UTC"), ManualTotal - ManualFailed, ManualTotal, *FDateTime::UtcNow().ToString(TEXT("%H:%M:%S")));
+		UE_LOG(LogBrokenSky, Display, TEXT("RealmSave finished=%d failed=%d"), ManualTotal, ManualFailed);
+	}
+}
+
+FString UBSNetRealm::ServerStatus() const
+{
+	const FString Save = ManualLeft ? FString::Printf(TEXT("%d pending"), ManualLeft) : LastManualSave;
+	const FString Restart = RestartFile.IsEmpty() ? TEXT("Unavailable") : RestartAt > 0 ?
+		FString::Printf(TEXT("%d s"), static_cast<int32>(FMath::CeilToInt(RestartAt - Now()))) : TEXT("Idle");
+	return FString::Printf(TEXT("OPS %s|%s|%s"), MaintenanceGrants.IsEmpty() ? TEXT("Open") : TEXT("Maintenance"), *Restart, *Save);
+}
+
 void UBSNetRealm::CloseRealm()
 {
 	// Asked to end (server/realms.py stop): nobody new comes in, every player is told and written, and then the process ends.
@@ -551,6 +665,7 @@ void UBSNetRealm::CloseRealm()
 
 void UBSNetRealm::LetGo(const FHeroPtr& Hero)
 {
+	FinishManualSave(Hero, false);
 	if (Heroes.Remove(Hero) > 0 && bEnding && Hero->bBehind)
 	{
 		++Behind;
@@ -592,7 +707,7 @@ void UBSNetRealm::NoteTeardown(UWorld* World)
 	// (More than once: a save was on its way for some, and their leave goes after its answer; an answer was lost and the same
 	// goes again; a ticket's answer came only now, and its hero is let go. Until all are written, or the service has not
 	// answered for this long.)
-	for (const double Until = Now() + EndSeconds; (Heroes.Num() > 0 || Asks.Num() > 0) && !bOver && Now() < Until;)
+	for (const double Until = Now() + EndSeconds; (Heroes.Num() > 0 || Asks.Num() > 0 || !Operations.IsEmpty()) && !bOver && Now() < Until;)
 	{
 		for (const FHeroPtr& Hero : TArray<FHeroPtr>(Heroes))
 		{
@@ -609,8 +724,9 @@ void UBSNetRealm::NoteTeardown(UWorld* World)
 				AskTicket(Ask);
 			}
 		}
+		PumpOperations();
 		FBSNetCall::Flush();
-		if (Heroes.Num() > 0 || Asks.Num() > 0)
+		if (Heroes.Num() > 0 || Asks.Num() > 0 || !Operations.IsEmpty())
 		{
 			FPlatformProcess::Sleep(0.2f);
 		}
@@ -619,13 +735,19 @@ void UBSNetRealm::NoteTeardown(UWorld* World)
 	{
 		UE_LOG(LogBrokenSky, Error, TEXT("Realm: the server ends; the realm was taken from it while its heroes were being written"));
 	}
-	else if (Heroes.Num() > 0 || Asks.Num() > 0 || Behind > 0)
+	else if (Heroes.Num() > 0 || Asks.Num() > 0 || !Operations.IsEmpty() || Behind > 0)
 	{
 		UE_LOG(LogBrokenSky, Error, TEXT("Realm: the server ends with %d hero(es) not written for the last time, %d written as they were before, %d ticket(s) not answered"),
 			Heroes.Num(), Behind, Asks.Num());
 	}
 	else
 	{
+		if (bRestartDue && !RestartFile.IsEmpty() && (StopFile.IsEmpty() || !IFileManager::Get().FileExists(*StopFile)))
+		{
+			if (!FFileHelper::SaveStringToFile(TEXT("restart"), *RestartFile, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+				{ UE_LOG(LogBrokenSky, Error, TEXT("Realm: could not signal the restart supervisor")); }
+			else UE_LOG(LogBrokenSky, Display, TEXT("RealmRestart drained and signalled"));
+		}
 		UE_LOG(LogBrokenSky, Display, TEXT("Realm: this server ends; every hero is written"));   // (server/realms.py looks for this line)
 	}
 	bOver = true;
@@ -750,7 +872,7 @@ bool UBSNetRealm::IsLineShut(const FString& Ticket) const
 		&& !Driver->ClientConnections.ContainsByPredicate([&Shows](const UNetConnection* Connection) { return Shows(Connection) && !Connection->IsEncryptionEnabled(); });
 }
 
-void UBSNetRealm::Admit(const FString& Options, const AGameModeBase::FOnPreLoginCompleteDelegate& OnComplete)
+void UBSNetRealm::Admit(const FString& Options, const FString& Peer, const AGameModeBase::FOnPreLoginCompleteDelegate& OnComplete)
 {
 	const FString Ticket = UGameplayStatics::ParseOption(Options, TEXT("Ticket"));
 	const auto IsSame = [&Ticket](const auto& Other) { return IsSameTicket(Other->Ticket, Ticket); };
@@ -772,6 +894,7 @@ void UBSNetRealm::Admit(const FString& Options, const AGameModeBase::FOnPreLogin
 	}
 	const FAskPtr Ask = MakeShared<FAsk>();
 	Ask->Ticket = Ticket;
+	Ask->Peer = Peer;
 	Ask->VisitsThen = LastVisit;
 	Ask->OnComplete = OnComplete;
 	Asks.Add(Ask);
@@ -783,6 +906,19 @@ void UBSNetRealm::AskTicket(const FAskPtr& Ask)
 	Ask->NextTry = 0.0;
 	const TSharedRef<FJsonObject> Body = Call();
 	Body->SetStringField(TEXT("ticket"), Ask->Ticket);
+	// The engine supplies the transport address. Never accept a peer from travel options.
+	Body->SetStringField(TEXT("peer"), Ask->Peer);
+	TArray<FString> Entries;
+	FPlatformMisc::GetEnvironmentVariable(TEXT("BS_REALM_ADMINS")).ParseIntoArray(Entries, TEXT(","), true);
+	TArray<TSharedPtr<FJsonValue>> Exempt;
+	for (const FString& Entry : Entries)
+	{
+		const FString Grant = Entry.TrimStartAndEnd();
+		const FString Prefix = FString::Printf(TEXT("%d:"), Realm);
+		const int64 Id = FCString::Atoi64(*Grant.Mid(Prefix.Len()));
+		if (Id > 0 && Grant == Prefix + LexToString(Id)) Exempt.Add(MakeShared<FJsonValueNumber>(double(Id)));
+	}
+	Body->SetArrayField(TEXT("ip_exempt"), Exempt);
 	const TWeakObjectPtr<UBSNetRealm> Self(this);
 	FBSNetCall::Post(Port, TEXT("/realm/ticket"), Body, [Self, Ask](const FBSNetAnswer& Answer)
 	{
@@ -805,10 +941,10 @@ void UBSNetRealm::TakeTicket(const FAskPtr& Ask, const FBSNetAnswer& Answer)
 	}
 	Asks.Remove(Ask);
 	FString Refusal = Answer.bOk ? TakeAdmission(Ask, Answer) : Answer.Why.IsEmpty() ? FString(TEXT("realm_down")) : Answer.Why;
-	if (Refusal.IsEmpty() && bEnding)
+	if (Refusal.IsEmpty() && (bEnding || MaintenanceBlocks(Heroes.Last())))
 	{
 		Heroes.Last()->bLeaving = true;   // (let in by the service while this server ends: let go again at once)
-		Refusal = TEXT("realm_down");
+		Refusal = bEnding ? TEXT("realm_down") : TEXT("maintenance");
 	}
 	if (!Refusal.IsEmpty())
 	{
@@ -848,6 +984,8 @@ FString UBSNetRealm::TakeAdmission(const FAskPtr& Ask, const FBSNetAnswer& Answe
 		return TEXT("hero_refused");
 	}
 	Hero->Id = static_cast<int64>(Id);
+	Hero->AccountId = Answer.Int(TEXT("account"));
+	Hero->Grade = Answer.Int(TEXT("grade"));
 	Hero->Visit = Visit;
 	Hero->Version = static_cast<int64>(Version);
 	Hero->Ticket = Ask->Ticket;
@@ -891,6 +1029,11 @@ FString UBSNetRealm::Bind(APlayerController* Player, const FString& Options)
 	if (!Player || !Found || bEnding)
 	{
 		return FString(DoorWord) + (bOver || bEnding ? TEXT("realm_down") : TEXT("ticket_used"));
+	}
+	if (MaintenanceBlocks(*Found))
+	{
+		(*Found)->bLeaving = true;
+		return FString(DoorWord) + TEXT("maintenance");
 	}
 	(*Found)->Player = Player;
 	(*Found)->bBound = true;
@@ -1011,8 +1154,12 @@ void UBSNetRealm::TickHero(const FHeroPtr& Hero)
 		if (GatherHero(*Hero, Ref))
 		{
 			Hero->bSaveWanted = false;
-			Hero->NextSave = Time + FMath::Max(UBSNetSettings::Get()->RealmSaveSeconds, 1.f);
-			if (!Hero->Is.IsSame(Hero->Taken))
+			const int32 OverrideSeconds = ABSGameState::Rule(this, TEXT("save_interval"), 0);
+			Hero->NextSave = Time + (OverrideSeconds > 0 ? float(OverrideSeconds) : FMath::Max(UBSNetSettings::Get()->RealmSaveSeconds, 1.f));
+			// An explicit save must receive its own acknowledgement, even for an unchanged hero.
+			Hero->bManualSent = Hero->bManualQueued;
+			Hero->bManualQueued = false;
+			if (Hero->bManualSent || !Hero->Is.IsSame(Hero->Taken))
 			{
 				SendRecord(Hero);
 			}
@@ -1072,6 +1219,11 @@ bool UBSNetRealm::LoadHero(const FHeroPtr& Hero, const FBSNetHeroRef& Ref)
 		}
 	}
 	Hero->bLoaded = true;
+	if (auto* GS = GetWorld()->GetGameState<ABSGameState>()) GS->RestVisit(Hero->Id, true);
+	if (UBSGuildSubsystem* Guild = UBSGuildSubsystem::Get(this))
+	{
+		Guild->Restore(Ref.Player);
+	}
 	Hero->SettledAt = Now();
 	Hero->bSaveWanted = true;   // (his first record, or what a newer game adds to it, is written at once)
 	FBSNetRequests::Count(TEXT("realm.hero_read"));
@@ -1103,6 +1255,183 @@ bool UBSNetRealm::GatherHero(FHero& Hero, const FBSNetHeroRef& Ref)
 	Fresh.Level = FMath::Clamp(Fresh.Level, 1, 1000);
 	Fresh.Place = Fresh.Place.Left(128);
 	Hero.Is = Fresh;
+	return true;
+}
+
+int64 UBSNetRealm::LoadedAccountId(const APlayerController* Player) const
+{
+	const FHeroPtr Hero = FindHero(Player);
+	return Hero && Hero->bLoaded ? Hero->AccountId : 0;
+}
+
+int64 UBSNetRealm::LoadedHeroId(const APlayerController* Player) const
+{
+	const FHeroPtr Hero = FindHero(Player);
+	return Hero && Hero->bLoaded ? Hero->Id : 0;
+}
+
+int32 UBSNetRealm::StaffGrade(const APlayerController* Player, const TSet<FString>& Grants) const
+{
+	if (!bReady || bAway || bEnding || bOver || bTaken || Realm <= 0) return 0;
+	const FHeroPtr Hero = FindHero(Player);
+	if (!Hero || !Hero->bLoaded || Hero->Visit <= 0) return 0;
+	if (CanInspectPlugins(Player, Grants)) return 6;
+	return Hero->Grade >= 1 && Hero->Grade <= 6 ? Hero->Grade : 0;
+}
+
+void UBSNetRealm::UpdateGrade(int64 Account, int32 Grade)
+{
+	for (const FHeroPtr& Hero : Heroes)
+		if (Hero->AccountId == Account) Hero->Grade = Grade;
+}
+
+void UBSNetRealm::AccountRequest(APlayerController* Player, const TSet<FString>& Grants, const FString& Command,
+	int32 Target, const FString& Words, TFunction<void(const FBSNetAnswer&)> Done)
+{
+	const FHeroPtr Actor = FindHero(Player);
+	if (!Actor || !StaffGrade(Player, Grants) || Operations.Num() >= 32)
+	{
+		Done(FBSNetAnswer());
+		return;
+	}
+	auto Body = Call();
+	const FString Prefix = FString::Printf(TEXT("%d:"), Realm);
+	const FString Grant = Prefix + LexToString(Actor->Id);
+	TArray<FString> Readers, Masters;
+	FPlatformMisc::GetEnvironmentVariable(TEXT("BS_ACCOUNT_READERS")).ParseIntoArray(Readers, TEXT(","), true);
+	FPlatformMisc::GetEnvironmentVariable(TEXT("BS_ACCOUNT_GMS")).ParseIntoArray(Masters, TEXT(","), true);
+	Body->SetStringField(TEXT("role"), Readers.Contains(Grant) ? TEXT("read") : Masters.Contains(Grant) ? TEXT("gm") : TEXT("admin"));
+	TArray<TSharedPtr<FJsonValue>> Staff;
+	for (const FString& Entry : Grants)
+	{
+		const int64 Id = FCString::Atoi64(*Entry.Mid(Prefix.Len()));
+		if (Id > 0 && Entry == Prefix + LexToString(Id)) Staff.Add(MakeShared<FJsonValueNumber>(double(Id)));
+	}
+	Body->SetArrayField(TEXT("staff"), Staff);
+	Body->SetNumberField(TEXT("actor"), double(Actor->Id));
+	Body->SetNumberField(TEXT("visit"), double(Actor->Visit));
+	Body->SetNumberField(TEXT("target"), Target);
+	Body->SetStringField(TEXT("command"), Command);
+	FString Input = Words;
+	if (Command == TEXT("ippreview"))
+	{
+		Input.Reset();
+		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			APlayerController* Other = It->Get();
+			if (!Other || LoadedAccountId(Other) != Target || !Other->GetNetConnection()) continue;
+			const FString Remote = Other->GetNetConnection()->LowLevelGetRemoteAddress(false);
+			if (!Input.IsEmpty() && Input != Remote) { Input.Reset(); break; }
+			Input = Remote;
+		}
+	}
+	Body->SetStringField(TEXT("words"), Input);
+	Body->SetStringField(TEXT("operation"), FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower());
+	Operations.Add(FOperation{ TEXT("/realm/moderation"), Body, MoveTemp(Done) });
+}
+
+void UBSNetRealm::GuildRequest(const TCHAR* Action, const TSharedRef<FJsonObject>& Fields, TFunction<void(const FBSNetAnswer&)> Done)
+{
+	auto Body = Call();
+	Body->Values.Append(Fields->Values);
+	if (FCString::Strcmp(Action, TEXT("info")) != 0)
+	{
+		Body->SetStringField(TEXT("operation"), FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower());
+	}
+	Operations.Add(FOperation{ FString(TEXT("/realm/guild/")) + Action, Body, MoveTemp(Done) });
+}
+
+void UBSNetRealm::PumpOperations()
+{
+	if (bOperationPending || Operations.IsEmpty() || bOver || !bReady || Now() < RetryOperationAt) return;
+	bOperationPending = true;
+	const TWeakObjectPtr<UBSNetRealm> Weak(this);
+	FBSNetCall::Post(Port, *Operations[0].Route, Operations[0].Body.ToSharedRef(), [Weak](const FBSNetAnswer& Answer)
+	{
+		auto* Self = Weak.Get();
+		if (!Self || Self->bOver) return;
+		Self->bOperationPending = false;
+		if (Answer.IsToAskAgain() || Self->HandleRealmRefusal(Answer))
+		{
+			Self->RetryOperationAt = Now() + 1.;
+			return;
+		}
+		auto Done = MoveTemp(Self->Operations[0].Done);
+		Self->Operations.RemoveAt(0);
+		Done(Answer);
+	});
+}
+
+bool UBSNetRealm::SaveTrade(APlayerController* A, APlayerController* B, TFunction<void(bool)> Done)
+{
+	const FHeroPtr Left = FindHero(A), Right = FindHero(B);
+	if (!bReady || bEnding || bOver || !Left || !Right || Left == Right) return false;
+	FBSNetHeroRef RefA, RefB;
+	for (const FHeroPtr& Hero : { Left, Right })
+	{
+		if (!Hero->bLoaded || Hero->bInFlight || Hero->Sent.IsSet()) return false;
+	}
+	if (!FindParts(*Left, RefA) || !FindParts(*Right, RefB)) return false;
+	const FRecord OldA = Left->Is, OldB = Right->Is;
+	if (!GatherHero(*Left, RefA) || !GatherHero(*Right, RefB) ||
+		Left->Is.Text().Len() > MostRecord || Right->Is.Text().Len() > MostRecord)
+	{
+		Left->Is = OldA;
+		Right->Is = OldB;
+		return false;
+	}
+	const FString Operation = FGuid::NewGuid().ToString(EGuidFormats::Digits).ToLower();
+	auto Body = Call();
+	Body->SetStringField(TEXT("operation"), Operation);
+	TArray<TSharedPtr<FJsonValue>> Records;
+	for (const FHeroPtr& Hero : { Left, Right })
+	{
+		// TickHero, PlayerLeaves and NoteTeardown must not send either half independently.
+		Hero->bInFlight = true;
+		Hero->Sent = Hero->Is;
+		auto Row = MakeShared<FJsonObject>();
+		Row->SetNumberField(TEXT("hero"), double(Hero->Id));
+		Row->SetNumberField(TEXT("visit"), double(Hero->Visit));
+		Row->SetNumberField(TEXT("version"), double(Hero->Version));
+		Row->SetObjectField(TEXT("sections"), Hero->Is.Sections);
+		Row->SetNumberField(TEXT("level"), Hero->Is.Level);
+		Row->SetStringField(TEXT("place"), Hero->Is.Place);
+		Records.Add(MakeShared<FJsonValueObject>(Row));
+	}
+	Body->SetArrayField(TEXT("records"), Records);
+	Operations.Add(FOperation{ TEXT("/realm/trade"), Body,
+		[this, Left, Right, Operation, Done = MoveTemp(Done)](const FBSNetAnswer& Answer)
+	{
+		const TArray<TSharedPtr<FJsonValue>>* Versions = nullptr;
+		int64 VA = 0, VB = 0;
+		const bool bCommitted = Answer.bOk && Answer.Text(TEXT("operation")) == Operation &&
+			Answer.Body->TryGetArrayField(TEXT("versions"), Versions) && Versions->Num() == 2 &&
+			(*Versions)[0]->TryGetNumber(VA) && VA == Left->Version + 1 &&
+			(*Versions)[1]->TryGetNumber(VB) && VB == Right->Version + 1;
+		for (const FHeroPtr& Hero : { Left, Right })
+		{
+			if (bCommitted)
+			{
+				++Hero->Version;
+				Hero->Taken = Hero->Sent.GetValue();
+				Hero->SettledAt = Now();
+				Hero->bSaveWanted = true;
+			}
+			else
+			{
+				// Never write speculative inventory after a conflict. Re-admit both from durable records.
+				LetGo(Hero);
+			}
+			Hero->bInFlight = false;
+			Hero->Sent.Reset();
+		}
+		Done(bCommitted);
+		if (!bCommitted)
+		{
+			SendAway(Left->Player.Get(), TEXT("hero_refused"));
+			SendAway(Right->Player.Get(), TEXT("hero_refused"));
+		}
+	}});
 	return true;
 }
 
@@ -1140,6 +1469,8 @@ void UBSNetRealm::PlayerLeaves(APlayerController* Player)
 		UE_LOG(LogBrokenSky, Error, TEXT("Realm: %s leaves and cannot be said whole any more: what was taken down of him last goes into his record"), *Hero->Identity.Name);
 		Hero->bBehind = true;
 	}
+	if (Hero->bLoaded && !Hero->bLeaving)
+		if (auto* GS = GetWorld()->GetGameState<ABSGameState>()) GS->RestVisit(Hero->Id, false);
 	// (Not read yet: his record goes back as it came. No body any more: as it was last gathered.)
 	Hero->bLeaving = true;
 	Hero->NextTry = 0.0;
@@ -1155,6 +1486,7 @@ void UBSNetRealm::SendRecord(const FHeroPtr& Hero)
 	{
 		if (Hero->Is.Text().Len() > MostRecord)
 		{
+			FinishManualSave(Hero, false);
 			UE_LOG(LogBrokenSky, Error, TEXT("Realm: the record of %s is longer than the service takes: what it took last stays"), *Hero->Identity.Name);
 			Hero->Is = Hero->Taken;
 			Hero->bBehind |= Hero->bLeaving;
@@ -1191,6 +1523,7 @@ void UBSNetRealm::TakeSaved(const FHeroPtr& Hero, const FBSNetAnswer& Answer)
 		// sent, and nothing but this very text was sent on it. (No other process can write this visit.)
 		Hero->Version = Answer.Int(TEXT("version"), Hero->Version);
 		Hero->Taken = Hero->Sent.GetValue();
+		if (Hero->bManualSent) FinishManualSave(Hero, true);
 		Hero->Sent.Reset();
 		Hero->SettledAt = Now();
 		if (!Answer.bOk)
@@ -1226,6 +1559,7 @@ void UBSNetRealm::TakeSaved(const FHeroPtr& Hero, const FBSNetAnswer& Answer)
 	}
 	if (Answer.Why == TEXT("bad_request"))
 	{
+		if (Hero->bManualSent) FinishManualSave(Hero, false);
 		// The service does not take what one of our parts wrote, so it is not what it has. The record stays what it took last:
 		// he plays on and is tried again with what he has later; one who leaves goes out with that, not shut out of his hero.
 		UE_LOG(LogBrokenSky, Error, TEXT("Realm: the service does not take the record of %s: what it took last stays"), *Hero->Identity.Name);

@@ -1,0 +1,16 @@
+# clients: -BSLanguage=fr
+2.0 EnableCheats
+3.0 BSNetWatch 0
+8.0 BSUIScale 1.0
+26.0 BSNetSee ach_a who=Saelis dead=0 level=1
+28.0 BSNetSee ach_b who=Vaenor dead=0 level=1
+30.0 BSUIWindow menu 1
+31.0 BSUIClick pause 0.5 0.771
+32.0 BSUIClick screen 0.412 0.485
+33.0 shot fr_multi_resume
+34.0 BSUIClick atlas 0.14 0.23
+35.0 BSUIType bronze
+36.0 BSUIKey Enter
+38.0 shot fr_multi_filtre
+40.0 BSNetSee ach_end who=Saelis dead=0 level=1
+46.0 quit

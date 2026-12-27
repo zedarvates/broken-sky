@@ -38,6 +38,7 @@ class MultiSlotAddons(unittest.TestCase):
             set(info),
             {
                 "quest-tracker", "dungeon-caldeira",
+                "profession-mining", "profession-smithing", "profession-herbalism", "profession-alchemy",
                 "uo-creatures-respawn", "uo-p2p-trade", "llm-test-players",
             },
         )
@@ -68,7 +69,7 @@ class MultiSlotAddons(unittest.TestCase):
         self.assertEqual(env_after["BS_UO_RESPAWN_OVERRIDE"], "1:cr_driftstone:60")
 
         full = self.cli("environment", "--full")
-        self.assertEqual(set(full), set(env))
+        self.assertEqual(set(full), set(env) | {"BS_MINING", "BS_SMITHING", "BS_HERBALISM", "BS_ALCHEMY"})
 
     def test_llm_bots_addon_rejects_raw_secrets_and_allows_custom_provider(self):
         base = json.loads((HERE / "jev_bots.json").read_text(encoding="utf-8"))

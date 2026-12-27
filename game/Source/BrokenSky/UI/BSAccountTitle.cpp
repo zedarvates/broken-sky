@@ -100,6 +100,7 @@ namespace
 		if (Why == TEXT("code_invalid")) return BSLOC("Check the latest code or request another.");
 		if (Why == TEXT("mail_failed")) return BSLOC("Could not send mail. Try again.");
 		if (Why == TEXT("session_unknown")) return BSLOC("Session ended. Log in again.");
+		if (Why == TEXT("realm_banned")) return BSLOC("Access suspended for this hero or account on this realm.");
 		if (Why == TEXT("realm_full")) return BSLOC("Realm full. Try again later.");
 		if (Why == TEXT("realm_down") || Why == TEXT("realm_unknown")) return BSLOC("Realm offline. Try again later.");
 		if (Why == TEXT("hero_online")) return BSLOC("This hero is already in the world.");

@@ -44,6 +44,22 @@ public:
 	/** Write this player's hero within a second: after a step that must not be lost. Cheap; call it as often as you like. */
 	void RequestSave(const APlayerController* Player, const TCHAR* Why);
 
+	/** Snapshot both staged inventories before returning. False leaves both records untouched. */
+	bool SaveTrade(APlayerController* A, APlayerController* B, TFunction<void(bool)> Done);
+	int64 LoadedHeroId(const APlayerController* Player) const;
+	/** Numeric account reference from the verified admission. Never a login or ticket. */
+	int64 LoadedAccountId(const APlayerController* Player) const;
+	// Dedicated realm controls. Only dispatched after verification of the administrator.
+	bool Announce(const FString& Words);
+	bool SetMaintenance(bool bEnable, const TSet<FString>& Grants);
+	bool ScheduleRestart(int32 Seconds);
+	bool SaveOnlineHeroes();
+	FString ServerStatus() const;
+	int32 StaffGrade(const APlayerController* Player, const TSet<FString>& Grants) const;
+	void UpdateGrade(int64 Account, int32 Grade);
+	void AccountRequest(APlayerController* Player, const TSet<FString>& Grants, const FString& Command, int32 Target, const FString& Words, TFunction<void(const FBSNetAnswer&)> Done);
+	void GuildRequest(const TCHAR* Action, const TSharedRef<FJsonObject>& Fields, TFunction<void(const FBSNetAnswer&)> Done);
+
 	/** Is this player's hero here, and his record not read into him yet? What stands there for those moments is a new hero's,
 	 *  so his own client is told nothing of it: not his bag and not his lessons (it would say them all as just learned). False
 	 *  for everybody where there is no accounts service. */
@@ -52,7 +68,7 @@ public:
 	// ------------------------------------------------------------------ for the game mode and the player's part
 
 	/** Before a login: his ticket is asked for at the service, and OnComplete hears the refusal, or nothing for yes. */
-	void Admit(const FString& Options, const AGameModeBase::FOnPreLoginCompleteDelegate& OnComplete);
+	void Admit(const FString& Options, const FString& Peer, const AGameModeBase::FOnPreLoginCompleteDelegate& OnComplete);
 
 	/** At his login: his controller takes the admission his ticket gave. The refusal, or nothing for yes. */
 	FString Bind(APlayerController* Player, const FString& Options);
@@ -101,6 +117,8 @@ private:
 	struct FHero
 	{
 		int64 Id = 0;
+		int64 AccountId = 0;
+		int32 Grade = 0;
 		int64 Visit = 0;
 		int64 Version = 0;
 		FString Ticket;                     // until his login takes the admission
@@ -119,6 +137,8 @@ private:
 		bool bLeaving = false;
 		bool bInFlight = false;
 		bool bSaveWanted = false;
+		bool bManualQueued = false;
+		bool bManualSent = false;
 		int32 ToldOfEnd = 0;                // the server ends soon: which of its steps he was told of last (LookForStop); 0: none
 		double NextSave = 0.0;
 		double NextTry = 0.0;
@@ -131,6 +151,7 @@ private:
 	struct FAsk
 	{
 		FString Ticket;
+		FString Peer;
 		int64 VisitsThen = 0;               // the last visit known when it was first asked (the beat's upto)
 		double NextTry = 0.0;               // 0: on its way
 		AGameModeBase::FOnPreLoginCompleteDelegate OnComplete;
@@ -156,6 +177,18 @@ private:
 		virtual bool ReadHero(const FBSNetHeroRef& Ref, const FJsonObject& In, int32 SavedVersion) override;
 		virtual void StartHero(const FBSNetHeroRef& Ref) override;
 	};
+
+	// Preserve guild response order. Retry the same immutable payload and operation ID on lost replies.
+	struct FOperation
+	{
+		FString Route;
+		TSharedPtr<FJsonObject> Body;
+		TFunction<void(const FBSNetAnswer&)> Done;
+	};
+	TArray<FOperation> Operations;
+	bool bOperationPending = false;
+	double RetryOperationAt = 0.;
+	void PumpOperations();
 
 	static double Now();
 	TSharedRef<FJsonObject> Call() const;
@@ -230,6 +263,18 @@ private:
 	/** -BSRealmStopFile=: once this file is there, this server ends in good order, at once or at the moment the file names
 	 *  (server/realms.py stop makes it). */
 	FString StopFile;
+	FString RestartFile;
+	double RestartAt = 0;
+	int32 LastRestartNotice = 0;
+	bool bRestartDue = false;
+	TSet<FString> MaintenanceGrants;
+	bool MaintenanceBlocks(const FHeroPtr& Hero) const;
+	void TickRestart(double Time);
+	void FinishManualSave(const FHeroPtr& Hero, bool bSuccess);
+	int32 ManualLeft = 0;
+	int32 ManualTotal = 0;
+	int32 ManualFailed = 0;
+	FString LastManualSave = TEXT("Not requested");
 	bool bEndTold = false;
 	FString StopFileWrong;
 	double NextStopLook = 0.0;

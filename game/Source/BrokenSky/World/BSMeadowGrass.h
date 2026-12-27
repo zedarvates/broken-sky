@@ -54,6 +54,9 @@ public:
 	/** One line: the file's tiles and kinds, what stands now per kind, what waits, the work's time. */
 	FString Describe() const;
 
+	/** On-demand CPU allocations for streamed tile data, separate from the process totals. */
+	void LogMemory(const FString& Label) const;
+
 	/** Instances standing now (all kinds). */
 	int32 StandingCount() const;
 

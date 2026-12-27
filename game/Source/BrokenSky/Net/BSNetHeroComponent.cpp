@@ -336,6 +336,45 @@ void UBSNetHeroComponent::TickOwner(float DeltaTime)
 	}
 }
 
+bool UBSNetHeroComponent::SetRealmMount(FName Id)
+{
+	ACharacter* Hero = GetHero();
+	UBSMountComponent* M = GetMount();
+	UBSHeroMovementComponent* Move = GetHeroMovement();
+	if (!Hero || !Hero->HasAuthority() || !FBSNet::IsDedicatedServer(GetWorld()) || !Move || !M) return false;
+	if (!Id.IsNone() && (!UBSGameSettings::Get()->FindMount(Id) || bGliding || !Move->IsMovingOnGround())) return false;
+
+	DropWaitingMount(TEXT("realm mount change"));
+	DroppedCalls.Mount.Reset();
+	const FVector Before = Hero->GetActorLocation();
+	const float OldHalf = Hero->GetSimpleCollisionHalfHeight();
+	M->DismountAtOnce();
+	const bool bApplied = Id.IsNone() || M->MountFromNet(Id, true);
+	MountId = bApplied ? Id : NAME_None;
+	bGettingOff = bGalloping = bGallopWanted = false;
+	Move->NoteStateChanged();
+	ClientRealmMount(MountId);
+	// A net-driven capsule changes size without moving its centre. Keep its feet on the floor.
+	Move->ServerPlace(Before + FVector(0, 0, Hero->GetSimpleCollisionHalfHeight() - OldHalf), Hero->GetActorRotation().Yaw);
+	Hero->ForceNetUpdate();
+	return bApplied;
+}
+
+void UBSNetHeroComponent::ClientRealmMount_Implementation(FName Id)
+{
+	UBSMountComponent* M = GetMount();
+	ACharacter* Hero = GetHero();
+	if (!M || !Hero || !Hero->IsLocallyControlled()) return;
+	++MountRequest;
+	const FVector Before = Hero->GetActorLocation();
+	const float OldHalf = Hero->GetSimpleCollisionHalfHeight();
+	M->DismountAtOnce();
+	if (!Id.IsNone()) M->MountFromNet(Id, true);
+	Hero->SetActorLocation(Before + FVector(0, 0, Hero->GetSimpleCollisionHalfHeight() - OldHalf), false, nullptr, ETeleportType::TeleportPhysics);
+	SentMountId = Id;
+	bSentGettingOff = bSentGalloping = false;
+}
+
 void UBSNetHeroComponent::ClientMountRefused_Implementation(uint8 Serial)
 {
 	if (Serial != MountRequest)

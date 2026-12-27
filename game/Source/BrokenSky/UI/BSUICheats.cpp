@@ -113,6 +113,14 @@ namespace
 				return false;
 			}
 			Rect = Found->Sheet;
+			// Existing scenarios address the sheet's eight slots, including unused slots on the left.
+			if (Found->MenuPitch > 0.f)
+			{
+				const FBSUIGroup& Menu = Subsystem->GetStyle().Group(Found->Group);
+				const float FromLast = ((1.f - ShareX) * Menu.Size.X - Menu.Part(TEXT("button")).GetSize().X * 0.5f)
+					/ FMath::Max(Menu.RepeatPitch.X, 1.f);
+				ShareX = 1.f - (Rect.GetSize().Y * 0.5f + FromLast * Found->MenuPitch) / Rect.GetSize().X;
+			}
 			// The quest window of a person is drawn as large as its words need, inside the room its group gives it: a
 			// share is of the window as drawn (Accept at 0.264 0.926 whatever its height).
 			static const FName Quest(TEXT("quest"));
@@ -797,6 +805,22 @@ void UBSUICheats::BSUIExpect(const FString& What, const FString& Value)
 	{
 		Is = FString::FromInt(Subsystem->GetBag().GetSlotCount());
 	}
+	else if (Key == TEXT("moved") && Subsystem->GetRoot())
+	{
+		TArray<SBSHudRoot::FPartRect> Rects;
+		Subsystem->GetRoot()->GetPartRects(Rects);
+		const FName Name(*Rest);
+		for (const auto& Rect : Rects)
+		{
+			if (Rect.Part == Name && Rect.bVisible && Rect.Widget.Min.Equals(Rect.Sheet.Min, 2.f))
+			{
+				const FBSUIGroup& Sheet = Subsystem->GetStyle().Group(Rect.Group);
+				const FVector2f Home = (Sheet.Anchor * (Model.DesignSize - Sheet.Size) + Sheet.Offset) * Model.Scale;
+				Is = Rect.Widget.Min.Equals(Home, 2.f) ? TEXT("no") : TEXT("yes");
+				break;
+			}
+		}
+	}
 	else if (Key == TEXT("part"))
 	{
 		// part.bag32 shown: is the widget of that name on the picture?
@@ -1299,6 +1323,7 @@ void UBSUICheats::BSUIExpect(const FString& What, const FString& Value)
 			{ true, 7.0, true, 7.5, TEXT(""), 1, TEXT("the party's came first: /accept takes the party's") },
 			{ true, 8.0, true, 7.5, TEXT("party"), 1, TEXT("the guild's came first: /accept party takes the party's") },
 			{ true, 7.0, true, 7.5, TEXT("guild"), 2, TEXT("the party's came first: /accept guild takes the guild's") },
+			{ true, 7.0, true, 8.0, TEXT("Gilde"), 0, TEXT("unknown invite target must not accept the older invite") },
 			{ true, 8.0, false, 0.0, TEXT(""), 1, TEXT("the party's alone: /accept takes it") },
 			{ false, 0.0, true, 7.5, TEXT(""), 2, TEXT("the guild's alone: /accept takes it") },
 			{ false, 0.0, true, 7.5, TEXT("party"), 0, TEXT("the guild's alone: /accept party takes nothing") },

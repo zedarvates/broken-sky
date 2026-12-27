@@ -18,11 +18,35 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	// Empty JSON reads. A successful response always contains the server's canonical template.
+	void RequestRules(const FString& Json, TFunction<void(bool, const FString&)> Done);
+#endif
 
 private:
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	void ToggleRules();
+	void CloseRules();
+	TSharedPtr<class SWidget> RulesPanel;
+	uint32 RulesRequest = 0;
+	bool bReadingRules = false, bRulesCursor = false;
 	void UpdateInspector(APlayerController& PC, double Now);
+	void ProbeMarket(APlayerController* PC, double Now);
+	FString ProbeMarketItem;
+	int32 MarketRole = 0, MarketStep = 0;
+	double MarketAt = 0;
 	void CloseInspector();
+	friend class SBSOdycerBag;
+	void ShowBagPanel(const TArray<TSharedPtr<class FJsonValue>>& Items);
+	void HideBagPanel();
+	bool HasVendorPanel() const;
+	void TickBagProbe(double Now);
+	TSharedPtr<class SBSOdycerBag> BagPanel;
+	TMap<FString, int32> BagLayout;
+	bool bBagMouse = false, bPreviousCursor = false;
+	int32 BagProbeStep = 0;
+	double BagProbeAt = 0.;
+	FString ProbeItem;
 	TSharedPtr<class SWidget> Inspector;
 	TSharedPtr<class STextBlock> InspectorBody;
 	FString WorldGeneration;
@@ -31,7 +55,33 @@ private:
 	bool bLastBlocked = false, bShowPeers = false;
 #endif
 	friend class ABSOdycerHUD;
+	friend class SBSOdycerMarket;
+	friend class SBSOdycerRules;
+	struct FMarketRow
+	{
+		FString Name, Item, Lot, TemplateId, Amount;
+		int32 Count = 0, Unit = 0;
+		bool bMine = false;
+		int64 Expires = 0;
+	};
+	TSharedPtr<class SWidget> MarketWidget;
+	TArray<FMarketRow> MarketLots, MarketBag;
+	TArray<FString> MarketPages;
+	FString MarketBefore, MarketSilver, MarketMessage, MarketOperation, MarketIntent;
+	int32 MarketTab = 0, MarketIndex = 0, MarketUnit = 1;
+	bool bMarketMore = false, bMarketConfirm = false, bMarketWait = false, bMarketReload = false;
+	bool bMarketCursor = false, bMarketReady = false;
+	bool bMarketAccess = false;
+	bool AtMarket() const { return !Vendor.Actor.IsEmpty() && FVector::Dist2D(Confirmed,Vendor.Feet) <= 300.; }
+	void ToggleMarket(APlayerController* PC, bool Admin = false, bool MailOnly = false);
+	void MarketCommand(FName Command, int32 Value = 0);
+	void RequestMarket(const FString& Action);
+	void ReceiveMarket(const FBSNetAnswer& Reply, const FString& Action);
+	const TArray<FMarketRow>& MarketRows() const { return MarketTab == 1 ? MarketBag : MarketLots; }
 	FString RewardSummary;
+	bool bSheetEnabled = false, bSheetOpen = false;
+	FString SheetName, SheetClass;
+	void ToggleSheet();
 	void RequestBag();
 	void ReceiveBag(const FBSNetAnswer& Reply);
 	static constexpr int32 BagPageSize = 12;
@@ -48,11 +98,49 @@ private:
 	void RequestGear();
 	void ReceiveGear(const FBSNetAnswer& Reply);
 	void ClearBag();
-	FString BagSilver;
+	void ToggleBag();
+	bool BagCanAct() const;
+	bool ActOnItem(int32 Index, bool bSell);
+	bool BuyOffer(int32 Index);
+	bool bBagInputProbe = false;
+	TMap<FString, FString> PeerTitles;
+	int32 HonorRole = -1, HonorStep = 0;
+	struct FFeat
+	{
+		int32 Progress = 0, Goal = 0, Title = 0;
+		bool Earned = false;
+		FString Reward;
+	};
+	TArray<FFeat> Feats;
+	bool bFeatsOpen = false, bFeatsPending = false;
+	int32 FeatIndex = 0;
+	void ToggleFeats();
+	void RequestFeats();
+	void TickFeatProbe(double Now);
+	double HonorAt = 0.;
+	FString BagSilver, BagGems;
+	TArray<int32> TitleIds;
+	TArray<FString> TitleNames;
+	int32 ActiveTitle = 0, TitleSequence = 0;
+	bool bTitlesPending = false, bTitlesReady = false, bTitleDenied = false;
+	void RequestTitles(const FString& Action, int32 Id = 0);
 	int32 BagPage = 0;
 	bool bBagOpen = false, bBagRefresh = false;
 	double BagProofUntil = 0.;
 	FBSOdycerZone Zone;
+    struct FResourceSite
+    {
+        FVector Point;
+        int32 Recipe;
+        const TCHAR* Label;
+        TWeakObjectPtr<class AStaticMeshActor> Model;
+    };
+    TArray<FResourceSite> ResourceSites;
+    void PlaceResources();
+public:
+    int32 NearbyRecipe() const;
+private:
+    bool bWorkshopWasOpen = false;
 	void Fail();
 	void Enter();
 	void Receive(const FBSNetAnswer& Reply);
@@ -86,7 +174,7 @@ private:
 	void RequestQuest(const TCHAR* Action);
 	void ReceiveQuest(const FBSNetAnswer& Reply);
 	void RenderPlayers();
-	void Finish();
+	void Finish(bool bFailed = false);
 
 	FString Session, Hero, ActorId;
 	int32 Sequence = 0;
@@ -100,7 +188,9 @@ private:
 	FContact Contacts[2], Vendor;
 	void RequestShop();
 	void ReceiveShop(const FBSNetAnswer& Reply);
-	TArray<FString> OfferIds, ShopRows;
+	TArray<FString> OfferIds, ShopRows, OfferNames;
+	TArray<int32> OfferPrices;
+	bool bVendorWindow = false;
 	FString ShopAction, ShopOperation, ShopSelector, ShopResult;
 	void RequestParty();
 	void ReceiveParty(const FBSNetAnswer& Reply);

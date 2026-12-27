@@ -1,5 +1,7 @@
 #include "BSNetChat.h"
 #include "BSChatSubsystem.h"
+#include "BSCombatComponent.h"
+#include "BSCombatSubsystem.h"
 #include "BSNet.h"
 #include "BSNetCrowdChat.h"
 #include "BSPartyQuestion.h"
@@ -51,6 +53,8 @@ namespace BSNetChatLocal
 		NoParty,
 		/** Guild with no guild. */
 		NoGuild,
+		/** An administrator muted him (wave 1b). */
+		Muted,
 	};
 
 	/** The longest hero name a whisper may name or a refusal may carry back. */
@@ -86,6 +90,7 @@ namespace BSNetChatLocal
 		case ERefusal::WhisperSelf: return TEXT("whisper_self");
 		case ERefusal::NoParty: return TEXT("no_party");
 		case ERefusal::NoGuild: return TEXT("no_guild");
+		case ERefusal::Muted: return TEXT("muted");
 		default: return TEXT("unknown");
 		}
 	}
@@ -99,6 +104,7 @@ namespace BSNetChatLocal
 		case ERefusal::WhisperSelf: return BSLOC("You cannot whisper to yourself.");
 		case ERefusal::NoParty: return BSLOC("You are not in a group.");
 		case ERefusal::NoGuild: return BSLOC("You are not in a guild.");
+		case ERefusal::Muted: return TEXT("You are muted by an administrator.");
 		case ERefusal::Long: return BSLOC("That message is too long.");
 		case ERefusal::Fast:
 		case ERefusal::OverLimit: return BSLOC("You are speaking too quickly. Wait a moment.");
@@ -741,6 +747,13 @@ void FBSNetChat::RegisterOnce()
 			Refuse(From, Hero, ERefusal::NoHero);
 			return;
 		}
+		// An administrator muted him (wave 1b): the server refuses every line until he is let speak again.
+		const UBSCombatComponent* ChatUnit = UBSCombatSubsystem::GetCombatOf(Hero);
+		if (ChatUnit && ChatUnit->IsAdminMuted())
+		{
+			Refuse(From, Hero, ERefusal::Muted);
+			return;
+		}
 		// Exactly what a client of this game sends: the channel first, then for each channel its own form. Say, Zone,
 		// Party and Guild: the channel and the text. Whisper: the channel, the recipient's name's length, and the name
 		// with the words in the text. Emote: the channel, its kind (0: words, 1: an emote of the list, by its command
@@ -1147,6 +1160,17 @@ void FBSNetChat::RegisterOnce()
 		}
 	});
 
+	FBSNetRequests::HandleNotice(TEXT("chat.realm_notice"), [](UWorld* World, const FBSNetArgs& Args)
+	{
+		if (UBSUISubsystem* UI = UBSUISubsystem::Get(World); UI && !Args.Text.IsEmpty() && Args.Text.Len() <= 120)
+		{
+			const FString Line = TEXT("[Realm] ") + Args.Text;
+			UI->AddChatLine(Line, TEXT("chat.system"), false);
+			UI->ShowError(Line);
+			UE_LOG(LogBrokenSky, Display, TEXT("RealmNotice received chars=%d"), Args.Text.Len());
+		}
+	});
+
 	FBSNetRequests::HandleNotice(NoticeEnd, [](UWorld* World, const FBSNetArgs& Args)
 	{
 		const int32 Seconds = Args.Int(0, 0);
@@ -1170,7 +1194,7 @@ void FBSNetChat::RegisterOnce()
 		// a name's length at most); anything else is not shown.
 		const int32 Reason = Args.Int(0, -1);
 		const bool bNamed = Reason == static_cast<int32>(ERefusal::NoSuchName);
-		if (Args.Ints.Num() != 1 || Reason < static_cast<int32>(ERefusal::NoHero) || Reason > static_cast<int32>(ERefusal::NoGuild)
+		if (Args.Ints.Num() != 1 || Reason < static_cast<int32>(ERefusal::NoHero) || Reason > static_cast<int32>(ERefusal::Muted)
 			|| Args.Names.Num() > 0 || Args.Floats.Num() > 0 || Args.Actors.Num() > 0
 			|| (bNamed ? Args.Text.Len() > MostNameLength : !Args.Text.IsEmpty()))
 		{

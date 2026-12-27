@@ -448,4 +448,44 @@ UBSUISettings::UBSUISettings()
 	SkillIcons.Add(TEXT("rc_shrug_it_off"), TEXT("icon_skill_rest"));
 	SkillIcons.Add(TEXT("rc_coiled_lash"), TEXT("icon_skill_cleave"));
 	SkillIcons.Add(TEXT("rc_mud_coat"), TEXT("icon_skill_ward"));
+
+	// Passive effects from races.json, separate from the racial actions above.
+	SkillIcons.Add(TEXT("tr_keen_eyes"), TEXT("icon_blessing_insight"));
+	SkillIcons.Add(TEXT("tr_slip_the_hold"), TEXT("icon_item_rimcutters_boots"));
+	SkillIcons.Add(TEXT("tr_good_cheer"), TEXT("icon_skill_mend"));
+	SkillIcons.Add(TEXT("tr_broad_back"), TEXT("icon_item_ashhorn_heart"));
+	SkillIcons.Add(TEXT("tr_hard_scales"), TEXT("icon_item_wyrmscale_vest"));
+	SkillIcons.Add(TEXT("tr_unhurried"), TEXT("icon_skill_renewal"));
+
+	// Book branches use class.branch because each tree reuses the same branch IDs.
+	SkillIcons.Add(TEXT("cl_knight.a"), TEXT("icon_item_eaglewall_shield"));
+	SkillIcons.Add(TEXT("cl_knight.b"), TEXT("icon_skill_charge"));
+	SkillIcons.Add(TEXT("tl_follow_through"), TEXT("icon_skill_attack"));
+	SkillIcons.Add(TEXT("tl_unbroken"), TEXT("icon_blessing_warding"));
+	SkillIcons.Add(TEXT("tl_iron_patience"), TEXT("icon_item_cragback_plate"));
+	SkillIcons.Add(TEXT("tl_long_charge"), TEXT("icon_skill_swift_step"));
+	SkillIcons.Add(TEXT("cl_archer.a"), TEXT("icon_item_blackgold_bow"));
+	SkillIcons.Add(TEXT("cl_archer.b"), TEXT("icon_item_foresters_boots"));
+	SkillIcons.Add(TEXT("tl_light_feet"), TEXT("icon_item_couriers_boots"));
+	SkillIcons.Add(TEXT("tl_steady_draw"), TEXT("icon_item_foresters_gloves"));
+	SkillIcons.Add(TEXT("tl_clean_line"), TEXT("icon_skill_keen_eye"));
+	SkillIcons.Add(TEXT("tl_low_volley"), TEXT("icon_item_coilsnake_bow"));
+	SkillIcons.Add(TEXT("cl_mage.a"), TEXT("icon_item_amethyst_root_staff"));
+	SkillIcons.Add(TEXT("cl_mage.b"), TEXT("icon_skill_lightning"));
+	SkillIcons.Add(TEXT("tl_scattered_chips"), TEXT("icon_item_cragheart_shard"));
+	SkillIcons.Add(TEXT("tl_wide_hold"), TEXT("icon_item_green_serpent_staff"));
+	SkillIcons.Add(TEXT("tl_cracking_hold"), TEXT("icon_blessing_dreamer_power"));
+	SkillIcons.Add(TEXT("tl_shard_and_bolt"), TEXT("icon_item_frostbloom_staff"));
+	SkillIcons.Add(TEXT("cl_mender.a"), TEXT("icon_item_lilybud_staff"));
+	SkillIcons.Add(TEXT("cl_mender.b"), TEXT("icon_skill_fire_bolt"));
+	SkillIcons.Add(TEXT("tl_bright_ground"), TEXT("icon_item_dawnsun_staff"));
+	SkillIcons.Add(TEXT("tl_sure_hands"), TEXT("icon_item_bonesetters_gloves"));
+	SkillIcons.Add(TEXT("tl_last_glow"), TEXT("icon_blessing_vigour"));
+	SkillIcons.Add(TEXT("tl_slow_ground"), TEXT("icon_blessing_dreamer_haze"));
+	SkillIcons.Add(TEXT("cl_skirmisher.a"), TEXT("icon_item_nightvane_boots"));
+	SkillIcons.Add(TEXT("cl_skirmisher.b"), TEXT("icon_item_rippled_daggers"));
+	SkillIcons.Add(TEXT("tl_from_behind"), TEXT("icon_item_nightrose_daggers"));
+	SkillIcons.Add(TEXT("tl_tight_flurry"), TEXT("icon_item_hummingbird_daggers"));
+	SkillIcons.Add(TEXT("tl_gone_already"), TEXT("icon_skill_blink"));
+	SkillIcons.Add(TEXT("tl_keen_edges"), TEXT("icon_item_needle_daggers"));
 }

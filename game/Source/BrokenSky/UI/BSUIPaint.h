@@ -30,6 +30,8 @@ public:
 	FBSUIPaint(FBSUIStyle& InStyle, const FGeometry& InGeometry, FSlateWindowElementList& InElements, int32 InLayer, float InAlpha = 1.f);
 
 	FBSUIStyle& Style;
+	// Actual frame of the painted header, including variable-height dialogs.
+	FBox2f HeaderFrame = FBox2f(ForceInit);
 	float Alpha = 1.f;
 
 	/** Added to every position: paint a part at another place without rewriting its rectangles. */

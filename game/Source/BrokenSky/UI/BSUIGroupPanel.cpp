@@ -489,7 +489,15 @@ void UBSUIGroupPanel::Look(TFunctionRef<FString(FName)> ClassName)
 	const int32 Before = Call.Number;
 	const bool bOnline = IsOnline();
 	const UBSPartySubsystem* Parties = bOnline ? UBSPartySubsystem::Get(this) : nullptr;
-	const TArray<FBSNetPartyCall> Calls = Parties ? Parties->GetCalls() : TArray<FBSNetPartyCall>();
+	TArray<FBSNetPartyCall> Calls = Parties ? Parties->GetCalls() : TArray<FBSNetPartyCall>();
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (bDragTestCall && !bOnline)
+	{
+		auto& Sample = Calls.AddDefaulted_GetRef();
+		Sample.Number = 1;
+		Sample.Name = TEXT("Local preview");
+	}
+#endif
 	bCall = !Calls.IsEmpty();
 	const UBSUISubsystem* Interface = GetInterface();
 	if (bCall)

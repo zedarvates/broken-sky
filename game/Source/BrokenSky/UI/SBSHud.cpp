@@ -1,9 +1,13 @@
 #include "SBSHud.h"
+#include "BSWindowDrag.h"
 #include "BSUIMapSigns.h"
 #include "BSUICost.h"
 #include "SBSHudEmotes.h"
 #include "SBSHudGroup.h"
 #include "SBSHudP2PTrade.h"
+#include "SBSMarket.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SBox.h"
 #include "BSUIGroupPanel.h"
 #include "BSHeroCharacter.h"
 #include "BSMountComponent.h"
@@ -12,6 +16,9 @@
 #include "BSUISettings.h"
 #include "BrokenSky.h"
 #include "BSText.h"
+#include "BSSun.h"
+#include "BSSky.h"
+#include "BSGameState.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Widgets/Layout/SConstraintCanvas.h"
@@ -161,6 +168,10 @@ int32 SBSHudPart::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGeome
 	FBSUIPaint Paint(Style, AllottedGeometry, OutDrawElements, LayerId + 1, InWidgetStyle.GetColorAndOpacityTint().A);
 	// The pointer is known in desktop space, which is this widget's tick geometry; the paint geometry is the window's.
 	PaintPart(Paint, Model, Style.Group(GroupName), FVector2f(GetTickSpaceGeometry().AbsoluteToLocal(Subsystem->GetPointerAbsolute())));
+	if (const auto Drag = GetMetaData<FBSWindowDrag>())
+	{
+		Drag->Header(Paint.HeaderFrame);
+	}
 	return Paint.GetLayer();
 }
 
@@ -740,6 +751,128 @@ void SBSCastBar::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBS
 
 // ---------------------------------------------------------------------------------------------- minimap
 
+namespace
+{
+	enum class EMinimapRound : uint8 { ZoomIn, ZoomOut, Day, Mail };
+
+	struct FMinimapRound
+	{
+		EMinimapRound Kind;
+		FVector2f Centre;
+		float Radius = 11.f;
+	};
+
+	/** Round controls on the rim: closer, farther, the day's mark, and the mail under it. */
+	void MinimapRounds(const FBox2f& Ring, TArray<FMinimapRound, TInlineAllocator<4>>& Out)
+	{
+		const FVector2f Centre = Ring.GetCenter();
+		const float Radius = 13.f;
+		const float Side = Ring.GetSize().X * 0.5f - 8.f;
+		const FVector2f Zoom(Centre.X + Side, Centre.Y + 36.f);
+		const FVector2f Day(Centre.X + Side - 10.f, Centre.Y - Ring.GetSize().Y * 0.5f + 24.f);
+		Out.Add({ EMinimapRound::ZoomIn, Zoom, Radius });
+		Out.Add({ EMinimapRound::ZoomOut, Zoom + FVector2f(0.f, 28.f), Radius });
+		Out.Add({ EMinimapRound::Day, Day, Radius });
+		// Under the sun, and just clear of the ring and of the lower zoom button.
+		const float Clear = Radius + Ring.GetSize().X * 0.5f + 2.f;
+		const float Across = Day.X - Centre.X;
+		const float Drop = FMath::Sqrt(FMath::Max(Clear * Clear - Across * Across, 0.f));
+		const FVector2f ZoomOut = Zoom + FVector2f(0.f, 28.f);
+		const float Apart = Radius * 2.f + 4.f;
+		const float Beside = FMath::Sqrt(FMath::Max(Apart * Apart - FMath::Square(Day.X - ZoomOut.X), 0.f));
+		Out.Add({ EMinimapRound::Mail, FVector2f(Day.X, FMath::Max(Centre.Y + Drop, ZoomOut.Y + Beside)), Radius });
+	}
+
+	bool InRound(const FMinimapRound& Round, const FVector2f& Local)
+	{
+		return FVector2f::DistSquared(Local, Round.Centre) <= Round.Radius * Round.Radius;
+	}
+
+	struct FDayRead
+	{
+		float Hour = 14.5f;
+		float Sun = 90.f;
+		EBSWeatherKind Weather = EBSWeatherKind::Clear;
+	};
+
+	FDayRead ReadDay(const UWorld* World)
+	{
+		FDayRead Day;
+		Day.Sun = BSSun::Degrees(World);
+		if (const ABSSky* Sky = BSSun::Sky(World))
+		{
+			Day.Hour = Sky->TimeOfDay;
+		}
+		if (World)
+		{
+			if (const ABSGameState* State = World->GetGameState<ABSGameState>())
+			{
+				if (State->IsWorldCycleEnabled())
+				{
+					Day.Hour = State->GetWorldTimeOfDay();
+					Day.Weather = State->GetWorldWeather();
+				}
+			}
+		}
+		return Day;
+	}
+
+	const TCHAR* DayPhase(float Hour)
+	{
+		const float Wrapped = FMath::Fmod(Hour + 24.f, 24.f);
+		if (Wrapped < 5.f || Wrapped >= 20.f) return BSLOC("Night");
+		if (Wrapped < 8.f) return BSLOC("Dawn");
+		if (Wrapped < 17.f) return BSLOC("Day");
+		return BSLOC("Dusk");
+	}
+
+	const TCHAR* WeatherWord(EBSWeatherKind Weather)
+	{
+		switch (Weather)
+		{
+		case EBSWeatherKind::Overcast: return BSLOC("Overcast");
+		case EBSWeatherKind::Mist: return BSLOC("Mist");
+		case EBSWeatherKind::Storm: return BSLOC("Storm");
+		default: return BSLOC("Clear");
+		}
+	}
+
+	void PaintMark(FBSUIPaint& Paint, const FVector2f& Centre, float Radius, const FLinearColor& Ink, const FLinearColor& Ground, const FDayRead& Day)
+	{
+		const float Hour = FMath::Fmod(Day.Hour + 24.f, 24.f);
+		const bool bNight = Hour < 5.f || Hour >= 20.f;
+		if (Day.Weather == EBSWeatherKind::Storm)
+		{
+			Paint.DiscFill(Centre, Radius * 0.42f, Ink.CopyWithNewOpacity(0.85f));
+			Paint.Fill(FBox2f(Centre + FVector2f(-1.2f, -3.2f), Centre + FVector2f(0.4f, 3.4f)), FLinearColor(0.95f, 0.86f, 0.45f, 1.f));
+			return;
+		}
+		if (Day.Weather == EBSWeatherKind::Overcast || Day.Weather == EBSWeatherKind::Mist)
+		{
+			const FLinearColor Cloud = Day.Weather == EBSWeatherKind::Mist ? FLinearColor(0.78f, 0.82f, 0.86f, 0.95f) : FLinearColor(0.55f, 0.58f, 0.62f, 1.f);
+			Paint.DiscFill(Centre + FVector2f(-2.2f, 0.4f), Radius * 0.34f, Cloud);
+			Paint.DiscFill(Centre + FVector2f(2.4f, -0.2f), Radius * 0.28f, Cloud);
+			return;
+		}
+		if (bNight || Day.Sun < 0.f)
+		{
+			Paint.DiscFill(Centre, Radius * 0.40f, Ink);
+			Paint.DiscFill(Centre + FVector2f(2.1f, -1.1f), Radius * 0.34f, Ground);
+			return;
+		}
+		const bool bLow = Hour < 8.f || Hour >= 17.f || Day.Sun < 12.f;
+		const FLinearColor Sun = bLow ? FLinearColor(0.95f, 0.62f, 0.28f, 1.f) : FLinearColor(0.98f, 0.84f, 0.42f, 1.f);
+		Paint.DiscFill(Centre, bLow ? Radius * 0.30f : Radius * 0.36f, Sun);
+		if (!bLow)
+		{
+			const float Arm = Radius * 0.62f;
+			Paint.Fill(FBox2f(Centre + FVector2f(-Arm, -0.7f), Centre + FVector2f(Arm, 0.7f)), Sun);
+			Paint.Fill(FBox2f(Centre + FVector2f(-0.7f, -Arm), Centre + FVector2f(0.7f, Arm)), Sun);
+			Paint.DiscFill(Centre, Radius * 0.36f, Sun);
+		}
+	}
+}
+
 bool SBSMinimap::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const
 {
 	const FBox2f Ring = Group.Part(TEXT("ring"));
@@ -747,6 +880,15 @@ bool SBSMinimap::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) cons
 	if (FVector2f::DistSquared(Local, Ring.GetCenter()) <= Radius * Radius)
 	{
 		return true;
+	}
+	TArray<FMinimapRound, TInlineAllocator<4>> Rounds;
+	MinimapRounds(Ring, Rounds);
+	for (const FMinimapRound& Round : Rounds)
+	{
+		if (InRound(Round, Local))
+		{
+			return true;
+		}
 	}
 	// The zone's plate as it is drawn now: it only grows down, by a second row for a long name, so only a point under
 	// its one-row place needs the name laid out.
@@ -772,6 +914,42 @@ void SBSMinimap::OnClicked(const FBSUIGroup& Group, const FVector2f& Local, cons
 {
 	UBSUISubsystem* UI = Owner.Get();
 	if (!UI) return;
+	const FBox2f Ring = Group.Part(TEXT("ring"));
+	TArray<FMinimapRound, TInlineAllocator<4>> Rounds;
+	MinimapRounds(Ring, Rounds);
+	for (const FMinimapRound& Round : Rounds)
+	{
+		if (!InRound(Round, Local))
+		{
+			continue;
+		}
+		if (Round.Kind == EMinimapRound::Day)
+		{
+			const FDayRead Day = ReadDay(UI->GetWorld());
+			const float Wrapped = FMath::Fmod(Day.Hour + 24.f, 24.f);
+			const int32 Hour = FMath::FloorToInt(Wrapped);
+			const int32 Minute = FMath::Clamp(FMath::RoundToInt(FMath::Frac(Wrapped) * 60.f), 0, 59);
+			UI->ShowToast(DayPhase(Day.Hour), FString::Printf(TEXT("%02d:%02d  %s"), Hour, Minute, WeatherWord(Day.Weather)), NAME_None, 3.5f);
+			UI->PlaySound(TEXT("click"));
+			return;
+		}
+		if (Round.Kind == EMinimapRound::Mail)
+		{
+			UI->SetMailOpen(!UI->GetModel().bMailOpen);
+			return;
+		}
+		const UBSUISettings* Settings = UI->GetSettings();
+		const int32 Steps = Settings ? Settings->MinimapZoomSteps.Num() : 0;
+		const bool bCan = Round.Kind == EMinimapRound::ZoomIn ? UI->GetModel().MinimapStep > 0 : UI->GetModel().MinimapStep < Steps - 1;
+		if (!bCan)
+		{
+			UI->PlaySound(TEXT("error"));
+			return;
+		}
+		UI->ZoomMinimap(Round.Kind == EMinimapRound::ZoomIn ? -1 : 1);
+		UI->PlaySound(TEXT("click"));
+		return;
+	}
 	const FBSUIModel& Model = UI->GetModel();
 	const FBox2f Map = Group.Part(TEXT("map"));
 	const FVector2f Relative = Local - Map.GetCenter();
@@ -973,13 +1151,90 @@ void SBSMinimap::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBS
 		}
 	}
 
-	if (Settings->bShowClock)
+	// Round controls on the ring: closer, farther, and a picture of the day.
+	const FBox2f Ring = Group.Part(TEXT("ring"));
+	TArray<FMinimapRound, TInlineAllocator<4>> Rounds;
+	MinimapRounds(Ring, Rounds);
+	const FDayRead Day = ReadDay(Subsystem->GetWorld());
+	const float WrappedHour = FMath::Fmod(Day.Hour + 24.f, 24.f);
+	const int32 ClockHour = FMath::FloorToInt(WrappedHour);
+	const int32 ClockMinute = FMath::Clamp(FMath::RoundToInt(FMath::Frac(WrappedHour) * 60.f), 0, 59);
+	const FVector2f ClockCentre = Zone.Clock.GetCenter();
+	const FBox2f ClockPlate(ClockCentre - FVector2f(36.f, 11.f), ClockCentre + FVector2f(36.f, 11.f));
+	Paint.Piece(TEXT("plate_hud"), ClockPlate);
+	Paint.Text(FString::Printf(TEXT("%02d:%02d"), ClockHour, ClockMinute), Style.Outlined(Style.Type(TEXT("small.bold"))), Zone.Clock,
+		Style.Color(TEXT("ivory")), EBSUIAlign::Centre, false);
+	const int32 ZoomSteps = Settings->MinimapZoomSteps.Num();
+	for (const FMinimapRound& Round : Rounds)
 	{
-		// The machine's clock, until the world has a time of day of its own.
-		const FDateTime Clock = FDateTime::Now();
-		Paint.Text(FString::Printf(TEXT("%02d:%02d"), Clock.GetHour(), Clock.GetMinute()), Style.Outlined(Style.Type(TEXT("small.bold"))), Zone.Clock,
-			Style.Color(TEXT("ivory")), EBSUIAlign::Centre, false);
+		const bool bHover = InRound(Round, Pointer);
+		const bool bZoom = Round.Kind == EMinimapRound::ZoomIn || Round.Kind == EMinimapRound::ZoomOut;
+		const bool bEnabled = !bZoom || (Round.Kind == EMinimapRound::ZoomIn ? Model.MinimapStep > 0 : Model.MinimapStep < ZoomSteps - 1);
+		const FLinearColor Gold = Style.Color(bHover && bEnabled ? TEXT("thread.200") : TEXT("thread.400"));
+		const FLinearColor Ground = Style.Color(bEnabled ? TEXT("cloak.900") : TEXT("cloak.950"), bEnabled ? 0.94f : 0.72f);
+		const FLinearColor Ink = Style.Color(TEXT("ivory"));
+		Paint.DiscFill(Round.Centre, Round.Radius, Gold);
+		Paint.DiscFill(Round.Centre, Round.Radius - 1.5f, Ground);
+		if (Round.Kind == EMinimapRound::Day)
+		{
+			PaintMark(Paint, Round.Centre, Round.Radius - 1.5f, Ink, Ground, Day);
+			continue;
+		}
+		if (Round.Kind == EMinimapRound::Mail)
+		{
+			const float W = 6.2f;
+			const float H = 4.2f;
+			Paint.Fill(FBox2f(Round.Centre + FVector2f(-W, -H), Round.Centre + FVector2f(W, H)), Ink);
+			Paint.Fill(FBox2f(Round.Centre + FVector2f(-W + 1.2f, -H + 1.2f), Round.Centre + FVector2f(W - 1.2f, H - 1.1f)), Ground);
+			Paint.Fill(FBox2f(Round.Centre + FVector2f(-4.2f, -1.6f), Round.Centre + FVector2f(0.f, -0.4f)), Ink);
+			Paint.Fill(FBox2f(Round.Centre + FVector2f(0.f, -1.6f), Round.Centre + FVector2f(4.2f, -0.4f)), Ink);
+			continue;
+		}
+		const float Arm = 5.2f;
+		const float Thick = 1.6f;
+		Paint.Fill(FBox2f(Round.Centre + FVector2f(-Arm, -Thick), Round.Centre + FVector2f(Arm, Thick)), Ink);
+		if (Round.Kind == EMinimapRound::ZoomIn)
+		{
+			Paint.Fill(FBox2f(Round.Centre + FVector2f(-Thick, -Arm), Round.Centre + FVector2f(Thick, Arm)), Ink);
+		}
 	}
+}
+
+bool SBSMailWindow::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const
+{
+	return Local.X >= 0.f && Local.Y >= 0.f && Local.X < Group.Size.X && Local.Y < Group.Size.Y;
+}
+
+void SBSMailWindow::OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent)
+{
+	UBSUISubsystem* UI = Owner.Get();
+	if (!UI || MouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return;
+	}
+	const FBox2f Close = BSUIWindowCloseButton(FBox2f(FVector2f::ZeroVector, Group.Size));
+	if (Local.X >= Close.Min.X && Local.X < Close.Max.X && Local.Y >= Close.Min.Y && Local.Y < Close.Max.Y)
+	{
+		UI->SetMailOpen(false);
+	}
+}
+
+void SBSMailWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const
+{
+	const UBSUISubsystem* Subsystem = Owner.Get();
+	if (!Subsystem)
+	{
+		return;
+	}
+	FBSUIStyle& Style = Paint.Style;
+	const float Opening = FMath::Clamp(static_cast<float>(Model.Now - Model.MailChanged) / 0.16f, 0.f, 1.f);
+	const float Inverse = 1.f - Opening;
+	Paint.Alpha *= Opening;
+	Paint.Origin = FVector2f(0.f, 12.f * Inverse * Inverse * Inverse);
+	const FBox2f Frame(FVector2f::ZeroVector, Group.Size);
+	BSUIPaintWindowFrame(Paint, Frame, BSLOC("Mail"), Pointer);
+	Paint.Text(BSLOC("No letters."), Style.Type(TEXT("body")), FBox2f(FVector2f(22.f, 60.f), FVector2f(Group.Size.X - 22.f, 84.f)),
+		Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 }
 
 bool BSUIPieceDrawable(FBSUIStyle& Style, FName Id)
@@ -1436,6 +1691,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 	AddPart(SNew(SBSBlessings, InOwner, FName(TEXT("blessings")), FName(TEXT("hud.buffs"))), TEXT("blessings"), TEXT("hud.buffs"), 10);
 	AddPart(SNew(SBSBlessings, InOwner, FName(TEXT("target.effects")), FName(TEXT("hud.target.effects"))), TEXT("target.effects"), TEXT("hud.target.effects"), 10);
 	AddPart(SNew(SBSMinimap, InOwner, FName(TEXT("minimap")), FName(TEXT("hud.minimap"))), TEXT("minimap"), TEXT("hud.minimap"), 10);
+	AddPart(SNew(SBSMailWindow, InOwner, FName(TEXT("mail")), FName(TEXT("win.mail"))), TEXT("mail"), TEXT("win.mail"), 20);
 	AddPart(SNew(SBSActionBar, InOwner, FName(TEXT("actionbar")), FName(TEXT("hud.actionbar"))), TEXT("actionbar"), TEXT("hud.actionbar"), 10);
 	AddPart(SNew(SBSMountBar, InOwner, FName(TEXT("mountbar")), FName(TEXT("hud.mountbar"))), TEXT("mountbar"), TEXT("hud.mountbar"), 10);
 	AddPart(SNew(SBSCastBar, InOwner, FName(TEXT("cast")), FName(TEXT("hud.cast"))), TEXT("cast"), TEXT("hud.cast"), 11);
@@ -1446,7 +1702,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 	AddPart(SNew(SBSToast, InOwner, FName(TEXT("toast")), FName(TEXT("hud.toast"))), TEXT("toast"), TEXT("hud.toast"), 37);
 	// One line of first-time help (the group is made in BSUIStyle unless the sheet brings one).
 	AddPart(SNew(SBSHelpLine, InOwner, FName(TEXT("help")), FName(TEXT("hud.help"))), TEXT("help"), TEXT("hud.help"), 12);
-	AddPart(SNew(SBSMenuBar, InOwner, FName(TEXT("menu")), FName(TEXT("hud.menu"))), TEXT("menu"), TEXT("hud.menu"), 10);
+	AddPart(SAssignNew(MenuBar, SBSMenuBar, InOwner, FName(TEXT("menu")), FName(TEXT("hud.menu"))), TEXT("menu"), TEXT("hud.menu"), 10);
 	AddPart(SNew(SBSBagWindow, InOwner, FName(TEXT("bag")), FName(TEXT("win.bag"))), TEXT("bag"), TEXT("win.bag"), 30);
 	// The same bag three columns wider, for the 32 slots after the Traveller's Pack (the group is made in BSUIStyle from win.bag).
 	AddPart(SNew(SBSBagWindow, InOwner, FName(TEXT("bag32")), FName(TEXT("win.bag32"))), TEXT("bag32"), TEXT("win.bag32"), 30);
@@ -1455,6 +1711,8 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 	AddPart(SNew(SBSCharacterWindow, InOwner, FName(TEXT("character")), FName(TEXT("win.character"))), TEXT("character"), TEXT("win.character"), 30);
 	AddPart(SNew(SBSQuestLog, InOwner, FName(TEXT("log")), FName(TEXT("win.log"))), TEXT("log"), TEXT("win.log"), 31);
 	AddPart(SNew(SBSSkillsWindow, InOwner, FName(TEXT("skills")), FName(TEXT("win.skills"))), TEXT("skills"), TEXT("win.skills"), 31);
+	// The atlas uses the quest log's place. Only one of the log, the skills window, the character window and the atlas is open.
+	AddPart(SNew(SBSAtlasWindow, InOwner, FName(TEXT("atlas")), FName(TEXT("win.log"))), TEXT("atlas"), TEXT("win.log"), 31);
 	// The quest window has a group of its own: win.left's place and width, and room to grow downwards with its words.
 	AddPart(SNew(SBSQuestWindow, InOwner, FName(TEXT("quest")), FName(TEXT("win.quest"))), TEXT("quest"), TEXT("win.quest"), 32);
 	AddPart(SNew(SBSMountWindow, InOwner, FName(TEXT("mount")), FName(TEXT("win.left"))), TEXT("mount"), TEXT("win.left"), 33);
@@ -1484,7 +1742,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 		const UBSUISubsystem* Now = WeakOwner.Get();
 		return (Now && Now->IsPartVisible(TEXT("map"))) ? EVisibility::Visible : EVisibility::Collapsed;
 	}));
-	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(40)[ Map ];
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(40)[ SNew(SBSMovableWindow, Map) ];
 	Parts.Add(MakeTuple(FName(TEXT("map")), FName(NAME_None), TSharedPtr<SWidget>(Map)));
 
 	// A spyglass's lens: over the HUD and its windows, under the map's place (they are never open together).
@@ -1504,7 +1762,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 		const UBSUISubsystem* Now = WeakOwner.Get();
 		return (Now && Now->IsPartVisible(TEXT("title"))) ? EVisibility::Visible : EVisibility::Collapsed;
 	}));
-	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(44)[ Title ];
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(44)[ SNew(SBSMovableWindow, Title) ];
 	Parts.Add(MakeTuple(FName(TEXT("title")), FName(NAME_None), TSharedPtr<SWidget>(Title)));
 	TitleLayer = Title;
 
@@ -1529,6 +1787,16 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(38)[ GroupMenu ];
 	Parts.Add(MakeTuple(FName(TEXT("group_menu")), FName(NAME_None), TSharedPtr<SWidget>(GroupMenu)));
 
+	TSharedRef<SScaleBox> MarketPanel = SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
+		[ SNew(SBox).Padding(FMargin(52.f,32.f)) [ SNew(SBSMovableWindow, SNew(SBSMarket, InOwner), Canvas, true) ] ];
+	MarketPanel->SetVisibility(TAttribute<EVisibility>::CreateLambda([WeakOwner]()
+	{
+		const UBSUISubsystem* Now = WeakOwner.Get();
+		return (Now && Now->IsPartVisible(TEXT("market"))) ? EVisibility::Visible : EVisibility::Collapsed;
+	}));
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(41)[ MarketPanel ];
+	Parts.Add(MakeTuple(FName(TEXT("market")), FName(NAME_None), TSharedPtr<SWidget>(MarketPanel)));
+
 	// Player-to-player trade invite prompt and two-column trade window (SBSHudP2PTrade.cpp).
 	TSharedRef<SBSP2PTradeLayer> P2PTrade = SNew(SBSP2PTradeLayer, InOwner);
 	P2PTrade->SetVisibility(TAttribute<EVisibility>::CreateLambda([WeakOwner]()
@@ -1536,7 +1804,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 		const UBSUISubsystem* Now = WeakOwner.Get();
 		return (Now && Now->IsPartVisible(TEXT("p2p_trade"))) ? EVisibility::Visible : EVisibility::Collapsed;
 	}));
-	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(42)[ P2PTrade ];
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(42)[ SNew(SBSMovableWindow, P2PTrade) ];
 	Parts.Add(MakeTuple(FName(TEXT("p2p_trade")), FName(NAME_None), TSharedPtr<SWidget>(P2PTrade)));
 
 	// The menu and the settings lie over the map too.
@@ -1546,7 +1814,7 @@ void SBSHudRoot::Construct(const FArguments& InArgs, UBSUISubsystem* InOwner)
 		const UBSUISubsystem* Now = WeakOwner.Get();
 		return (Now && Now->IsPartVisible(TEXT("pause"))) ? EVisibility::Visible : EVisibility::Collapsed;
 	}));
-	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(45)[ Pause ];
+	Canvas->AddSlot().Anchors(FAnchors(0.f, 0.f, 1.f, 1.f)).Offset(FMargin(0.f)).ZOrder(45)[ SNew(SBSMovableWindow, Pause) ];
 	Parts.Add(MakeTuple(FName(TEXT("pause")), FName(NAME_None), TSharedPtr<SWidget>(Pause)));
 
 	TSharedRef<SBSTooltipLayer> Tips = SNew(SBSTooltipLayer, InOwner);
@@ -1563,14 +1831,30 @@ void SBSHudRoot::AddPart(const TSharedRef<SWidget>& Widget, FName Part, FName Gr
 		return;
 	}
 	const FBSUIGroup& Sheet = Subsystem->GetStyle().Group(Group);
+	const bool bWindow = Group.ToString().StartsWith(TEXT("win."));
+	TSharedRef<SWidget> SlotWidget = Widget;
+	if (bWindow || Part == TEXT("chat"))
+	{
+		SlotWidget = SNew(SBSMovableWindow, Widget, Canvas);
+	}
+	TAttribute<FMargin> Offset(FMargin(Sheet.Offset.X, Sheet.Offset.Y, Sheet.Size.X, Sheet.Size.Y));
+	if (Part == TEXT("menu"))
+	{
+		Offset = TAttribute<FMargin>::CreateLambda([this]()
+		{
+			const FBox2f& Box = MenuBar->Bounds;
+			const FVector2f Corner = Box.Max - ViewportSize / FMath::Max(Scale, 0.01f);
+			return FMargin(Corner.X, Corner.Y, Box.GetSize().X, Box.GetSize().Y);
+		});
+	}
 	Canvas->AddSlot()
 		.Anchors(FAnchors(Sheet.Anchor.X, Sheet.Anchor.Y))
 		.Alignment(FVector2D(Sheet.Anchor.X, Sheet.Anchor.Y))
-		.Offset(FMargin(Sheet.Offset.X, Sheet.Offset.Y, Sheet.Size.X, Sheet.Size.Y))
+		.Offset(Offset)
 		.AutoSize(false)
 		.ZOrder(ZOrder)
 		[
-			Widget
+			SlotWidget
 		];
 
 	// Banner, error line, cast bar and the like never take the mouse; the rest take it where they are solid.
@@ -1588,7 +1872,7 @@ void SBSHudRoot::AddPart(const TSharedRef<SWidget>& Widget, FName Part, FName Gr
 	}));
 	Parts.Add(MakeTuple(Part, Group, TSharedPtr<SWidget>(Widget)));
 	// A window's part (its group is "win. ..."): GetWindowBoxes asks for these every frame.
-	if (Group.ToString().StartsWith(TEXT("win.")))
+	if (bWindow)
 	{
 		WindowParts.Add(Parts.Num() - 1);
 	}
@@ -1626,6 +1910,26 @@ void SBSHudRoot::Tick(const FGeometry& AllottedGeometry, const double InCurrentT
 	InnerScale = Scale / Outer;
 	Subsystem->ReportScale(Scale, ViewportSize, ViewportSize / Scale);
 
+	if (MenuBar->GetVisibility().IsVisible())
+	{
+		const FVector2f Design = ViewportSize / Scale;
+		const FBSUIStyle& Style = Subsystem->GetStyle();
+		TArray<FBox2f, TInlineAllocator<24>> Obstacles;
+		for (const auto& Entry : Parts)
+		{
+			const FName Group = Entry.Get<1>();
+			const TSharedPtr<SWidget>& Widget = Entry.Get<2>();
+			if (Group.IsNone() || Widget.Get() == MenuBar.Get() || !Widget->GetVisibility().IsVisible())
+			{
+				continue;
+			}
+			const FBSUIGroup& Sheet = Style.Group(Group);
+			const FVector2f Min = Sheet.Anchor * (Design - Sheet.Size) + Sheet.Offset + FBSWindowDrag::Shift(*Widget);
+			Obstacles.Emplace(Min, Min + Sheet.Size);
+		}
+		MenuBar->ArrangeButtons(Style.Group(TEXT("hud.menu")), Design, Obstacles);
+	}
+
 	// The world's layer hears the mouse only where a name plate is, and only if plates may be clicked.
 	if (WorldLayer.IsValid())
 	{
@@ -1655,8 +1959,14 @@ void SBSHudRoot::GetPartRects(TArray<FPartRect>& Out) const
 		Rect.Group = Group;
 		const FBSUIGroup& Sheet = Subsystem->GetStyle().Group(Group);
 		const FVector2f Min = Sheet.Anchor * Design + Sheet.Offset - Sheet.Anchor * Sheet.Size;
-		Rect.Sheet = FBox2f(Min * Scale, (Min + Sheet.Size) * Scale);
 		const TSharedPtr<SWidget>& Widget = Entry.Get<2>();
+		const FVector2f Placed = Min + FBSWindowDrag::Shift(*Widget);
+		Rect.Sheet = FBox2f(Placed * Scale, (Placed + Sheet.Size) * Scale);
+		if (Widget.Get() == MenuBar.Get() && MenuBar->Bounds.bIsValid)
+		{
+			Rect.Sheet = FBox2f(MenuBar->Bounds.Min * Scale, MenuBar->Bounds.Max * Scale);
+			Rect.MenuPitch = MenuBar->Pitch * Scale;
+		}
 		Rect.bVisible = Widget.IsValid() && Widget->GetVisibility().IsVisible();
 		if (Rect.bVisible)
 		{
@@ -1690,7 +2000,7 @@ void SBSHudRoot::GetWindowBoxes(const FBSUIPaint& Paint, const FBSUIModel& Model
 			continue;
 		}
 		const FBSUIGroup& Sheet = Subsystem->GetStyle().Group(Group);
-		const FVector2f Min = Sheet.Anchor * Design + Sheet.Offset - Sheet.Anchor * Sheet.Size;
+		const FVector2f Min = Sheet.Anchor * Design + Sheet.Offset - Sheet.Anchor * Sheet.Size + FBSWindowDrag::Shift(*Widget);
 		Drawn.Reset();
 		if (SBSHudPart* const* Painter = HudParts.Find(Entry.Get<0>()))
 		{
@@ -1729,7 +2039,8 @@ void SBSHudRoot::GetKeepOut(const FBSUIPaint& Paint, const FBSUIModel& Model, TA
 			continue;
 		}
 		const FBSUIGroup& Sheet = Subsystem->GetStyle().Group(Group);
-		const FVector2f Min = Sheet.Anchor * Design + Sheet.Offset - Sheet.Anchor * Sheet.Size;
+		const FVector2f Min = Widget.Get() == MenuBar.Get() ? MenuBar->Bounds.Min
+			: Sheet.Anchor * Design + Sheet.Offset - Sheet.Anchor * Sheet.Size + FBSWindowDrag::Shift(*Widget);
 		Boxes.Reset();
 		if (SBSHudPart* const* Painter = HudParts.Find(Part))
 		{

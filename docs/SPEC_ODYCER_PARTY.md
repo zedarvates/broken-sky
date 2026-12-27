@@ -62,7 +62,7 @@ Règles conservées : `ask` entier vérifié, `session` opaque, verrou par lien,
 
 `game/Source/BrokenSky/Net/BSOdycerHUD.cpp` / `.h` : un panneau compact, alimenté par polling de `/uo/party`, affichant leader, membres en ligne, PV et présence. Aucune logique locale d'invitation : les boutons envoient les routes de la passerelle. `SBSHudParty.cpp` reste le chemin realm, non modifié.
 
-Textes : nouvelles chaînes `BSLOC` à ajouter dans `game/Loc/<culture>/code_ui.json` pour les 5 cultures, puis `loc.py build` (UE 5.9) pour régénérer manifest/archives/`.locres`.
+Textes : nouvelles chaînes `BSLOC` à ajouter dans `game/Loc/<culture>/code_ui.json` pour toutes les cultures livrées (11 depuis lang-003, 19 décembre 2026), puis `loc.py build` (UE 5.9) pour régénérer manifest/archives/`.locres`.
 
 ## 5. Découpage
 

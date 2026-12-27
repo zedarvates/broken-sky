@@ -168,6 +168,13 @@ public:
 	UFUNCTION(Client, Reliable)
 	void ClientMountRefused(uint8 Serial);
 
+	/** Local server call after realm authorization. Never a client-to-server RPC. */
+	bool SetRealmMount(FName Id);
+
+	/** MountId replication skips the predicting owner, so send it this server decision explicitly. */
+	UFUNCTION(Client, Reliable)
+	void ClientRealmMount(FName Id);
+
 	/** The server did not take the glide, or ended it itself: the wing closes. */
 	UFUNCTION(Client, Reliable)
 	void ClientGlideRefused(uint8 Serial);

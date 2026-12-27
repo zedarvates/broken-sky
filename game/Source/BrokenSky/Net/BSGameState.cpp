@@ -1,4 +1,6 @@
 #include "BSGameState.h"
+#include "TimerManager.h"
+#include "BSCombatSubsystem.h"
 #include "BSNetRequests.h"
 #include "BSSky.h"
 #include "BSSun.h"
@@ -80,6 +82,11 @@ void ABSGameState::PostInitializeComponents()
 void ABSGameState::BeginPlay()
 {
 	Super::BeginPlay();
+	if (HasAuthority())
+	{
+		LoadWorldRules();
+		GetWorld()->GetTimerManager().SetTimer(RealmEffectsTimer, this, &ABSGameState::UpdateRealmEffects, 5.f, true);
+	}
 	RegisterWorldCycleOnce();
 	if (WorldCycle.bEnabled)
 	{
@@ -96,6 +103,13 @@ void ABSGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ABSGameState, RealmName);
+	DOREPLIFETIME(ABSGameState, bAllowDoubleJump);
+	DOREPLIFETIME(ABSGameState, bAllowDash);
+	DOREPLIFETIME(ABSGameState, bAllowSprint);
+	DOREPLIFETIME(ABSGameState, WorldRules);
+	DOREPLIFETIME(ABSGameState, bRuleWindow);
+	DOREPLIFETIME(ABSGameState, TerritoryOwner);
+	DOREPLIFETIME(ABSGameState, TerritorySilver);
 	DOREPLIFETIME(ABSGameState, TrackerLayout);
 	DOREPLIFETIME(ABSGameState, WorldCycle);
 }

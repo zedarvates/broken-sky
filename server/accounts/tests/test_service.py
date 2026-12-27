@@ -37,7 +37,7 @@ BASE = int(os.environ.get("BS_ACCOUNTS_TEST_PORT", "7835"))
 DB_PORT, PORT, PORT_OFF = BASE, BASE + 1, BASE + 2
 RUN_PY = os.path.join(pg.ROOT, "run.py")
 EXTRA = ()
-TABLES = "guild_members, guilds, tickets, sessions, realm_ai_names, heroes, realms, accounts, auth_events, account_codes"
+TABLES = "realm_receipts, guild_members, guilds, tickets, sessions, realm_ai_names, heroes, realms, accounts, auth_events, account_codes"
 
 home = None
 keys = None
@@ -489,7 +489,7 @@ class T2AHero(Case):
 
     def test_identity_refused(self):
         p = Client().login("one")
-        for identity in ({"race": "warpig", "sex": "male", "class": "cl_knight"},
+        for identity in ({"race": "invalid_test_race", "sex": "male", "class": "cl_knight"},
                          {"race": "human", "sex": "other", "class": "cl_knight"},
                          {"race": "human", "sex": "male", "class": "cl_nothing"},
                          {"race": "human", "sex": "male", "class": "cl_knight", "guild": "x"},

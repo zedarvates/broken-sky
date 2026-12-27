@@ -1,0 +1,9 @@
+# Disposable accounts only. Join the same realm with both players. See docs/REALM_TRANSACTIONS.md.
+2.0 EnableCheats
+14.0 BSNetStartTogether 2
+16.0 BSGuildExpect rank leader
+17.0 BSGuildExpect members 2
+18.0 BSNetSee back_a who=Saelis silver=25
+20.0 BSGuild leave
+24.0 BSGuildExpect in_guild 0
+28.0 quit

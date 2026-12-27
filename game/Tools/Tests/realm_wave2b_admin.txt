@@ -1,0 +1,35 @@
+# Test accounts only, supervised realm, grant 1:1. See docs/REALM_ADMIN_2B.md.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -153059 56951 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Dashboard
+14.0 BSDevClick Server controls
+15.0 BSDevClick Write
+16.0 BSDev query Welcome to Dawnglade
+17.0 shot realm_2b_draft
+18.0 BSNetStartTogether 2
+19.0 BSDevClick Send to all
+20.0 shot realm_2b_sent
+21.0 BSNetSee checkpoint who=Vaenor
+22.0 BSDevClick Save players
+27.0 shot realm_2b_saved
+28.0 BSDevClick Maintenance
+30.0 shot realm_2b_closed
+31.0 BSDevClick 5 minutes
+32.0 BSDevClick Confirm restart
+34.0 shot realm_2b_scheduled
+35.0 BSDevClick Cancel restart
+37.0 shot realm_2b_cancelled
+155.0 BSDevClick Reopen realm
+283.0 BSDevClick 30 seconds
+284.0 shot realm_2b_confirm
+285.0 BSDevClick Confirm restart
+290.0 shot realm_2b_countdown
+293.0 BSDev page Heroes
+295.0 BSDevClick Action journal
+296.0 shot realm_2b_audit
+298.0 BSUIKey F1
+311.0 shot realm_2b_warning
+312.0 BSNetSee before_restart who=Saelis

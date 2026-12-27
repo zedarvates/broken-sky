@@ -1,5 +1,6 @@
 # Online P2P trade test (Mission M6): Client B (Vaenor) accepts Saelis's trade and offers 10 silver.
 2.00 EnableCheats
+18.00 BSNetStartTogether 2
 20.00 BSNetPlace -136400 53650 ground 0
 24.00 BSNetGive silver 15
 28.00 BSNetSee p2p_before_b who=Vaenor silver=15 bag=none
@@ -14,4 +15,13 @@
 45.00 BSP2PTrade confirm
 47.00 BSP2PTradeExpect completed 1
 48.00 BSNetSee p2p_after_b who=Vaenor silver=10 bag=0:it_road_biscuit*2
-52.00 quit
+50.00 BSNetStartTogether 2
+55.00 BSP2PTrade accept
+56.50 BSP2PTrade silver 1
+58.00 BSP2PTradeExpect own_silver 1
+60.00 BSP2PTrade lock
+63.00 BSP2PTrade confirm
+66.00 BSP2PTradeExpect active 0
+66.20 BSP2PTradeExpect completed 1
+67.00 BSNetSee p2p_overflow_b who=Vaenor silver=10
+70.00 quit

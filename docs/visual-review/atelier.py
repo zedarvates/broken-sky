@@ -24,8 +24,8 @@ def capture(out, realm, browser):
 
     def route(request):
         url = request.request.url
-        if url == ORIGIN + "/language.js":
-            return request.fulfill(path=SRC / "language.js", content_type="text/javascript")
+        if url in (ORIGIN + "/language.js", ORIGIN + "/guide.js", ORIGIN + "/guide.css"):
+            return request.fulfill(path=SRC / url.rsplit("/", 1)[1])
         if url == ORIGIN + "/api":
             return request.fulfill(json=realm.call(**request.request.post_data_json))
         if url in (ORIGIN + "/", ORIGIN + "/bosses"):

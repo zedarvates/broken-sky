@@ -1,0 +1,72 @@
+--- a/src/networking/session_transport.zig
++++ b/src/networking/session_transport.zig
+@@ -929,6 +929,69 @@
+     try std.testing.expectEqual(@as(usize, 0), try transport.receive(&received));
+ }
+ 
++test "sky presence contention sends only the rebuilt list on verified TLS" {
++    const allocator = std.testing.allocator;
++    const cert = std.process.getEnvVarOwned(allocator, "UO_TRANSPORT_TEST_CERT") catch return error.SkipZigTest;
++    defer allocator.free(cert);
++    const key = std.process.getEnvVarOwned(allocator, "UO_TRANSPORT_TEST_KEY") catch return error.SkipZigTest;
++    defer allocator.free(key);
++    const address = try std.net.Address.parseIp("127.0.0.1", 0);
++    var listener = try address.listen(.{ .reuse_address = true });
++    defer listener.deinit();
++    var peer = try std.net.tcpConnectToAddress(listener.listen_address);
++    defer peer.close();
++    const accepted = try listener.accept();
++    var pair = try @import("selection_tls_proof.zig").Pair.init(allocator, accepted.stream, peer, cert, key);
++    defer pair.deinit();
++    try setNonBlockingForTest(accepted.stream.handle);
++    var transport = SessionTransport.initTls(accepted.stream, pair.server_ssl, &pair.api, .borrowed);
++    transport.pending_tls_allocator = allocator;
++    defer {
++        transport.lock();
++        transport.abortLocked();
++        transport.unlock();
++    }
++    const Retry = @import("roster_retry.zig");
++    const Owner = struct {
++        io: *SessionTransport,
++        held: std.Thread.ResetEvent = .{},
++        release: std.Thread.ResetEvent = .{},
++
++        fn readOwner(self: *@This()) void {
++            self.io.lock();
++            defer self.io.unlock();
++            self.held.set();
++            self.release.wait();
++        }
++
++        pub fn sendPresenceForRegistration(self: *@This(), _: std.net.Stream, _: u64, _: u64, bytes: []const u8) !void {
++            if (!self.io.tryLock()) return error.TransportBusy;
++            defer self.io.unlock();
++            try self.io.sendPacketLockedWithBudget(bytes, 0);
++        }
++    };
++    var owner = Owner{ .io = &transport };
++    const scope = Retry.Key{ .actor = 31, .registration = 56, .epoch = 9, .nonce = 19, .world = 9, .instance = 0 };
++    var q: Retry.Queue = .{};
++    {
++        const worker = try std.Thread.spawn(.{}, Owner.readOwner, .{&owner});
++        defer worker.join();
++        defer owner.release.set();
++        owner.held.wait();
++        try std.testing.expect(!try q.send(&owner, accepted.stream, scope, "OLD"));
++    }
++    const waiting = q.take();
++    try std.testing.expect(waiting.contains(scope));
++    try std.testing.expect(try q.send(&owner, accepted.stream, scope, "NEW"));
++    try std.testing.expectEqual(@as(usize, 0), q.len);
++    var received: [16]u8 = undefined;
++    const n = pair.api.SSL_read(pair.client_ssl, &received, received.len);
++    try std.testing.expectEqual(@as(c_int, 3), n);
++    try std.testing.expectEqualStrings("NEW", received[0..3]);
++    try std.testing.expect(transport.pending_tls_write == null);
++    std.debug.print("sky_presence_tls contention=1 retry=1 fresh=1\n", .{});
++}
++
+ test "explicit admission writes through verified real OpenSSL loopback" {
+     const allocator = std.testing.allocator;
+     const cert = std.process.getEnvVarOwned(allocator, "UO_TRANSPORT_TEST_CERT") catch return error.SkipZigTest;

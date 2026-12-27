@@ -4,6 +4,7 @@
 #include "BrokenSky.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
+#include "BSGameState.h"
 #include "BSEmoteComponent.h"
 #include "BSGameSettings.h"
 #include "Gear/BSGearSettings.h"
@@ -1698,6 +1699,15 @@ FString ABSHeroCharacter::DescribeGear() const
 
 void ABSHeroCharacter::Tick(float DeltaSeconds)
 {
+	if (const ABSGameState* Rules = GetWorld()->GetGameState<ABSGameState>())
+	{
+		JumpMaxCount = Rules->bAllowDoubleJump && !MountComponent->HasMount() ? 2 : 1;
+		// The glider owns gravity while airborne and restores it when the glide ends.
+		if (!GlideComponent->IsGliding())
+		{
+			GetCharacterMovement()->GravityScale = 1.35f * (ABSGameState::Rule(this, TEXT("gravity_percent"), 100) / 100.f);
+		}
+	}
 	Super::Tick(DeltaSeconds);
 	// A dedicated server shows nobody: no gear to place there, and no camera to ease.
 	const bool bServerOnly = IsRunningDedicatedServer();
@@ -1801,14 +1811,21 @@ float ABSHeroCharacter::GetTopSpeed() const
 	// accessory adds to a mount's speed (acc-001).
 	if (MountComponent->HasMount())
 	{
-		return MountComponent->GetSpec().GallopSpeed * MountComponent->GetGallopSpeedScale() * GearMountSpeedScale;
+		return MountComponent->GetSpec().GallopSpeed * MountComponent->GetGallopSpeedScale() * GearMountSpeedScale
+			* (ABSGameState::Rule(this, TEXT("mount_percent"), 100) / 100.f);
 	}
-	float Speed = RunSpeed * GearSpeedScale;
-	// Shift = fast run (WoW-style sprint feel).
+	const float Speed = RunSpeed * GearSpeedScale * (ABSGameState::Rule(this, TEXT("run_percent"), 100) / 100.f);
+	// A remote controller has no local keyboard. The server checks its maximum allowed speed.
 	const APlayerController* PC = Cast<APlayerController>(GetController());
-	if (PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift)))
+	const bool bRemote = FBSNet::IsServerCopyOfRemote(this);
+	if (bRemote || (PC && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift))))
 	{
-		Speed *= SprintSpeedScale;
+		const ABSGameState* Rules = GetWorld()->GetGameState<ABSGameState>();
+		if (!Rules || Rules->bAllowSprint)
+		{
+			const float Sprint = Speed * SprintSpeedScale * (ABSGameState::Rule(this, TEXT("sprint_percent"), 100) / 100.f);
+			return bRemote ? FMath::Max(Speed, Sprint) : Sprint;
+		}
 	}
 	return Speed;
 }
@@ -1918,7 +1935,8 @@ void ABSHeroCharacter::OnMountChanged()
 		Move->MaxAcceleration = 2600.f;
 		Move->BrakingDecelerationWalking = 2400.f;
 		Move->JumpZVelocity = 520.f;
-		JumpMaxCount = 2;
+		const ABSGameState* Rules = GetWorld()->GetGameState<ABSGameState>();
+		JumpMaxCount = !Rules || Rules->bAllowDoubleJump ? 2 : 1;
 		CameraDistanceScale = 1.f;
 		WantedPivotHeight = CameraPivotHeight;
 	}

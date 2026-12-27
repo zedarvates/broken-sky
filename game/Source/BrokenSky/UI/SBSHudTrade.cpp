@@ -11,6 +11,7 @@
 #include "BSNpcTypes.h"
 #include "BSUISettings.h"
 #include "BrokenSky.h"
+#include "Framework/Application/SlateApplication.h"
 
 namespace
 {
@@ -52,11 +53,10 @@ namespace
 	FBox2f BuyRect(const FBSUIGroup& Group) { return FBox2f(FVector2f(220.f, 502.f), FVector2f(Group.Size.X - 28.f, 546.f)); }
 
 	/** A sum of silver with its coin, its right end at Right; returns where it begins. */
-	float PaintSilver(FBSUIPaint& Paint, int32 Silver, const FBSUITypeStyle& Type, float Right, float Middle, const FLinearColor& Color)
+	float PaintSilver(FBSUIPaint& Paint, const FString& Number, const FBSUITypeStyle& Type, float Right, float Middle, const FLinearColor& Color)
 	{
 		const FBox2f Coin(FVector2f(Right - 18.f, Middle - 9.f), FVector2f(Right, Middle + 9.f));
 		Paint.Piece(TEXT("coin_silver"), Coin);
-		const FString Number = FString::FromInt(Silver);
 		const float Width = Paint.Measure(Number, Type.Font);
 		Paint.Text(Number, Type, FBox2f(FVector2f(Coin.Min.X - 6.f - Width - 4.f, Middle - 12.f), FVector2f(Coin.Min.X - 5.f, Middle + 12.f)), Color, EBSUIAlign::Right, false);
 		return Coin.Min.X - 6.f - Width;
@@ -99,9 +99,6 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 	{
 		return;
 	}
-	FBSUIStyle& Style = Paint.Style;
-	const FBSUIBag& Bag = Subsystem->GetBag();
-
 	const float Opening = static_cast<float>(Model.Now - Model.ShopChanged) / 0.16f;
 	Paint.Alpha *= FMath::Clamp(Opening, 0.f, 1.f);
 	Paint.Origin = FVector2f(0.f, 12.f * (1.f - TradeEase(Opening)));
@@ -115,32 +112,54 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 		Name = Person.Name;
 		Trade = Person.Title;
 	}
-	BSUIPaintWindowFrame(Paint, FBox2f(FVector2f::ZeroVector, Group.Size), Name, Pointer);
+	TakeOpening(Model);
+	Scroll = FMath::Clamp(Scroll, 0, FMath::Max(Offers.Num() - WareRowsShown(Offers.Num()), 0));
+	FBSVendorSheet Sheet;
+	Sheet.Name = Name;
+	Sheet.Trade = Trade;
+	Sheet.Selected = Model.ShopSelected;
+	Sheet.Count = Model.ShopCount;
+	Sheet.Purse = FString::FromInt(Subsystem->GetBag().GetMoney());
+	Sheet.Note = Subsystem->GetShopNote();
+	PaintStock(Paint, Group, Pointer, Subsystem->GetBag(), Offers, Sheet, Subsystem, Scroll, &PaintedWares);
+}
+
+FBox2f SBSVendorWindow::StockRow(const FBSUIGroup& Group, int32 Index) { return WareRow(Group, Index); }
+FBox2f SBSVendorWindow::BuyButton(const FBSUIGroup& Group) { return BuyRect(Group); }
+FBox2f SBSVendorWindow::SellButton(const FBSUIGroup& Group)
+{
+	return FBox2f(FVector2f(185.f, FootTop - 58.f), FVector2f(Group.Size.X - 28.f, FootTop - 14.f));
+}
+
+void SBSVendorWindow::PaintStock(FBSUIPaint& Paint, const FBSUIGroup& Group, const FVector2f& Pointer,
+	const FBSUIBag& Bag, const TArray<FBSVendorOffer>& Offers, const FBSVendorSheet& Sheet,
+	const UBSUISubsystem* Subsystem, int32 FirstRow, TArray<FName>* OutPainted)
+{
+	FBSUIStyle& Style = Paint.Style;
+	BSUIPaintWindowFrame(Paint, FBox2f(FVector2f::ZeroVector, Group.Size), Sheet.Name, Pointer);
 	const float Left = 28.f;
 	const float Right = Group.Size.X - 28.f;
 	const FBSUITypeStyle& Label = Style.Type(TEXT("label"));
-	Paint.Text(Trade.IsEmpty() ? FString(BSLOC("Wares")) : Trade, Label, FBox2f(FVector2f(Left, 66.f), FVector2f(Right - 110.f, 82.f)), Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
+	Paint.Text(Sheet.Trade.IsEmpty() ? FString(BSLOC("Wares")) : Sheet.Trade, Label, FBox2f(FVector2f(Left, 66.f), FVector2f(Right - 110.f, 82.f)), Style.Color(TEXT("thread.400")), EBSUIAlign::Left);
 	Paint.Text(BSLOC("Price"), Label, FBox2f(FVector2f(Right - 110.f, 66.f), FVector2f(Right, 82.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Right);
 
 	// The wares, in the design's order.
 	const int32 Shown = WareRowsShown(Offers.Num());
-	TakeOpening(Model);
-	Scroll = FMath::Clamp(Scroll, 0, FMath::Max(Offers.Num() - Shown, 0));
 	const FBSUITypeStyle& NameType = Style.Type(TEXT("body.bold"));
 	const FBSUITypeStyle& Small = Style.Type(TEXT("small"));
 	if (Offers.Num() == 0)
 	{
 		Paint.Text(BSLOC("Nothing for sale today."), Style.Faced(Small, TEXT("text"), 400, true), FBox2f(FVector2f(Left, WareTop + 8.f), FVector2f(Right, WareTop + 28.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 	}
-	for (int32 Row = 0; Row < Shown && Scroll + Row < Offers.Num(); ++Row)
+	for (int32 Row = 0; Row < Shown && FirstRow + Row < Offers.Num(); ++Row)
 	{
-		const FBSVendorOffer& Offer = Offers[Scroll + Row];
-		PaintedWares.Add(Offer.ItemId);
+		const FBSVendorOffer& Offer = Offers[FirstRow + Row];
+		if (OutPainted) OutPainted->Add(Offer.ItemId);
 		const FBSUIItem* Item = Bag.FindItem(Offer.ItemId);
 		const FBox2f Rect = WareRow(Group, Row);
 		const bool bHover = TradeInBox(Rect, Pointer);
 		const bool bCanBuy = Offer.bCanAfford && Offer.bFits;
-		if (Offer.ItemId == Model.ShopSelected)
+		if (Offer.ItemId == Sheet.Selected)
 		{
 			Paint.Piece(TEXT("plate_row_selected"), Rect);
 		}
@@ -161,13 +180,22 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 		Paint.Piece(bHover ? TEXT("slot_line_hover") : TEXT("slot_line"), Slot);
 
 		// What he cannot afford is plain: the price in red, the ware dimmed. What does not fit says so.
-		const float PriceLeft = PaintSilver(Paint, Offer.PriceSilver, NameType, Right, Rect.Min.Y + 15.f, Style.Color(Offer.bCanAfford ? TEXT("ivory") : TEXT("danger")));
+		const float PriceLeft = PaintSilver(Paint, FString::FromInt(Offer.PriceSilver), NameType, Right, Rect.Min.Y + 15.f, Style.Color(Offer.bCanAfford ? TEXT("ivory") : TEXT("danger")));
 		Paint.Text(Item ? Item->Name : Offer.ItemId.ToString(), NameType, FBox2f(FVector2f(Left + 56.f, Rect.Min.Y + 4.f), FVector2f(PriceLeft - 10.f, Rect.Min.Y + 25.f)),
 			Style.Color(Item ? Item->QualityToken : FName(TEXT("ivory")), bCanBuy ? 1.f : 0.6f), EBSUIAlign::Left);
 		const bool bNoRoom = Offer.bCanAfford && !Offer.bFits;
-		Paint.Text(!Offer.bCanAfford ? FString(BSLOC("You cannot afford it")) : bNoRoom ? FString(BSLOC("No room in your bag")) : Subsystem->DescribeItemShort(Offer.ItemId), Small,
+		FString Description;
+		if (!Offer.bCanAfford) Description = BSLOC("You cannot afford it");
+		else if (bNoRoom) Description = BSLOC("No room in your bag");
+		else if (Subsystem) Description = Subsystem->DescribeItemShort(Offer.ItemId);
+		else
+		{
+			const FString Kind = Item && Item->Kind == TEXT("food") ? BSLOC("Food") : BSLOC("Buy");
+			Description = FBSText::Raw(FString::Printf(TEXT("[%d]   %s"), Row + 2, *FBSText::Tr(Kind)));
+		}
+		Paint.Text(Description, Small,
 			FBox2f(FVector2f(Left + 56.f, Rect.Min.Y + 26.f), FVector2f(Right, Rect.Min.Y + 43.f)), Style.Color(bCanBuy ? TEXT("ivory.dim") : TEXT("danger"), bCanBuy ? 1.f : 0.85f), EBSUIAlign::Left);
-		if (bHover)
+		if (bHover && Subsystem)
 		{
 			FBSUITooltip Tip;
 			if (Subsystem->BuildItemTooltipById(Offer.ItemId, 1, Tip, Offer.PriceSilver))
@@ -185,19 +213,19 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 	{
 		// In the free row's middle, between the last ware in view and the foot's line.
 		const float Middle = 0.5f * (WareRow(Group, Shown - 1).Max.Y + FootTop);
-		Paint.Text(BSFMT("{First} to {Last} of {Total}: the wheel shows the rest", { TEXT("First"), Scroll + 1 }, { TEXT("Last"), FMath::Min(Scroll + Shown, Offers.Num()) }, { TEXT("Total"), Offers.Num() }), Small,
+		Paint.Text(BSFMT("{First} to {Last} of {Total}: the wheel shows the rest", { TEXT("First"), FirstRow + 1 }, { TEXT("Last"), FMath::Min(FirstRow + Shown, Offers.Num()) }, { TEXT("Total"), Offers.Num() }), Small,
 			FBox2f(FVector2f(Left, Middle - 10.f), FVector2f(Right, Middle + 10.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Right);
 	}
 
 	// The foot: the chosen ware and its sum, how many, Buy, the purse.
 	Paint.Fill(FBox2f(FVector2f(20.f, FootTop), FVector2f(Group.Size.X - 20.f, FootTop + 1.f)), Style.Color(TEXT("thread.400"), 0.26f));
-	const FBSVendorOffer* Chosen = Offers.FindByPredicate([&Model](const FBSVendorOffer& Each) { return Each.ItemId == Model.ShopSelected; });
-	const int32 Count = Chosen ? FMath::Clamp(Model.ShopCount, 1, FMath::Max(Chosen->MaxBuy, 1)) : 1;
+	const FBSVendorOffer* Chosen = Offers.FindByPredicate([&Sheet](const FBSVendorOffer& Each) { return Each.ItemId == Sheet.Selected; });
+	const int32 Count = Chosen ? FMath::Clamp(Sheet.Count, 1, FMath::Max(Chosen->MaxBuy, 1)) : 1;
 	const bool bCanBuyChosen = Chosen && Chosen->MaxBuy >= Count;
 	if (Chosen)
 	{
 		const FBSUIItem* Item = Bag.FindItem(Chosen->ItemId);
-		const float SumLeft = PaintSilver(Paint, Chosen->PriceSilver * Count, NameType, Right, FootTop + 24.f, Style.Color(bCanBuyChosen ? TEXT("ivory") : TEXT("danger")));
+		const float SumLeft = PaintSilver(Paint, FString::FromInt(Chosen->PriceSilver * Count), NameType, Right, FootTop + 24.f, Style.Color(bCanBuyChosen ? TEXT("ivory") : TEXT("danger")));
 		Paint.Text(Item ? Item->Name : Chosen->ItemId.ToString(), NameType, FBox2f(FVector2f(Left, FootTop + 13.f), FVector2f(SumLeft - 10.f, FootTop + 35.f)),
 			Style.Color(Item ? Item->QualityToken : FName(TEXT("ivory"))), EBSUIAlign::Left);
 	}
@@ -205,25 +233,43 @@ void SBSVendorWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, cons
 	{
 		Paint.Text(BSLOC("Choose a ware."), Style.Type(TEXT("body")), FBox2f(FVector2f(Left, FootTop + 13.f), FVector2f(Right, FootTop + 35.f)), Style.Color(TEXT("ivory.dim")), EBSUIAlign::Left);
 	}
-	BSUIPaintButton(Paint, MinusRect(), TEXT("-"), Pointer, Chosen && Count > 1, false);
-	Paint.Text(Chosen ? FString::FromInt(Count) : FString(TEXT("-")), Style.Type(TEXT("heading")), CountRect(), Style.Color(Chosen ? TEXT("ivory") : TEXT("ivory.faint")), EBSUIAlign::Centre, false);
-	BSUIPaintButton(Paint, PlusRect(), TEXT("+"), Pointer, Chosen && Count < Chosen->MaxBuy, false);
-	BSUIPaintButton(Paint, MaxRect(), BSLOC("Max"), Pointer, Chosen && Chosen->MaxBuy > 1 && Count < Chosen->MaxBuy, false);
-	BSUIPaintButton(Paint, BuyRect(Group), BSLOC("Buy"), Pointer, bCanBuyChosen, true);
+	if (Sheet.bSingleUnit)
+	{
+		// This protocol has exactly three offers. The space above the foot
+		// identifies the selected bag stack separately from the shop row.
+		Paint.Text(BSLOC("Bag"), Label, FBox2f(FVector2f(Left, FootTop - 58.f), FVector2f(175.f, FootTop - 39.f)), Style.Color(TEXT("thread.400")));
+		Paint.Text(Sheet.Sale, Small, FBox2f(FVector2f(Left, FootTop - 38.f), FVector2f(175.f, FootTop - 14.f)), Style.Color(TEXT("ivory")));
+		const FBox2f Sell = SellButton(Group);
+		const bool bEnabled = Sheet.bCanSell && !Sheet.bPending;
+		const bool bHover = bEnabled && TradeInBox(Sell, Pointer);
+		const bool bPressed = bHover && FSlateApplication::IsInitialized() &&
+			FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::LeftMouseButton);
+		Paint.Button(Sell, BSLOCX("Sell selected", "west"), bHover, bPressed, bEnabled, false, true);
+		Paint.Text(TEXT("× 1"), NameType, FBox2f(FVector2f(Left, 502.f), FVector2f(210.f, 546.f)), Style.Color(TEXT("ivory.dim")));
+	}
+	else
+	{
+		BSUIPaintButton(Paint, MinusRect(), TEXT("-"), Pointer, Chosen && Count > 1, false);
+		Paint.Text(Chosen ? FString::FromInt(Count) : FString(TEXT("-")), Style.Type(TEXT("heading")), CountRect(), Style.Color(Chosen ? TEXT("ivory") : TEXT("ivory.faint")), EBSUIAlign::Centre, false);
+		BSUIPaintButton(Paint, PlusRect(), TEXT("+"), Pointer, Chosen && Count < Chosen->MaxBuy, false);
+		BSUIPaintButton(Paint, MaxRect(), BSLOC("Max"), Pointer, Chosen && Chosen->MaxBuy > 1 && Count < Chosen->MaxBuy, false);
+	}
+	BSUIPaintButton(Paint, BuyRect(Group), BSLOC("Buy"), Pointer, bCanBuyChosen && !Sheet.bPending, true);
 
 	// The help under the purse: one row, or two when the player's language needs them (lang-002: the Portuguese help was
 	// cut). With two, the purse stands 6 higher and the help 10, so that both rows end over the frame's foot (the
 	// window is win.left's size, which other windows share, so it cannot grow).
 	// The help is looked up once and measured as Text draws it (in capitals if the type has them); the rows are drawn
 	// as they are. The note is "Click again to sell {Item} for {Price}.", already in the player's words.
-	const FString Note = Subsystem->GetShopNote();
-	const FString Help = FBSText::Tr(Note.IsEmpty() ? FString(BSLOC("Right click buys one. Bag: click sells one, hold sells all.")) : Note);
+	const FString& Note = Sheet.Note;
+	const FString Hint = Sheet.bSingleUnit ? BSLOC("Right-click to buy one") : BSLOC("Right click buys one. Bag: click sells one, hold sells all.");
+	const FString Help = FBSText::Tr(Note.IsEmpty() ? Hint : Note);
 	TArray<FString> HelpRows;
 	FBSUIPaint::WrapText(FBSText::Raw(Small.bUpper ? FBSText::Upper(Help) : Help), Small.Font, Right - Left, Paint.GetScale(), 2, HelpRows);
 	const bool bTwoRows = HelpRows.Num() > 1;
 	const float PurseMiddle = bTwoRows ? 560.f : 566.f;
 	Paint.Text(BSLOC("Your purse"), Small, FBox2f(FVector2f(Left, PurseMiddle - 10.f), FVector2f(Left + 160.f, PurseMiddle + 10.f)), Style.Color(TEXT("ivory.dim")), EBSUIAlign::Left);
-	PaintSilver(Paint, Bag.GetMoney(), NameType, Right, PurseMiddle, Style.Color(TEXT("ivory")));
+	PaintSilver(Paint, Sheet.Purse, NameType, Right, PurseMiddle, Style.Color(TEXT("ivory")));
 	float HelpY = bTwoRows ? 572.f : 582.f;
 	for (const FString& Row : HelpRows)
 	{
@@ -367,8 +413,18 @@ namespace
 		}
 	}
 
+	// The existing trainer transaction checks the price and consumes the book on purchase.
+	bool IsSpellbookOffer(const FBSTrainerOffer& Offer)
+	{
+		return Offer.Kind == TEXT("skill") && Offer.CostSilver > 0 && Offer.State != EBSTrainState::Known;
+	}
+
 	FString TrainerKindWord(const FBSTrainerOffer& Offer)
 	{
+		if (IsSpellbookOffer(Offer))
+		{
+			return BSLOC("Spellbook");
+		}
 		if (Offer.Kind == TEXT("rank"))
 		{
 			return BSLOC("Rank");
@@ -389,7 +445,12 @@ namespace
 		switch (Offer.State)
 		{
 		case EBSTrainState::Known: return BSLOC("Known");
-		case EBSTrainState::CanLearn: return Offer.CostSilver > 0 ? BSFMT("Learn: {Price}", FBSPrice::Amount(Offer.CostSilver)) : FString(BSLOC("Learn: free"));
+		case EBSTrainState::CanLearn:
+			if (IsSpellbookOffer(Offer))
+			{
+				return BSFMT("Buy book for {Price}", FBSPrice::Amount(Offer.CostSilver));
+			}
+			return Offer.CostSilver > 0 ? BSFMT("Learn: {Price}", FBSPrice::Amount(Offer.CostSilver)) : FString(BSLOC("Learn: free"));
 		case EBSTrainState::NeedsFirst: return !Offer.Branch.IsNone() && Offer.Choice.IsNone() ? FString(BSLOC("Choose the way first")) : FString(BSLOC("Learn the one before"));
 		case EBSTrainState::OtherBranch: return BSLOC("The other way");
 		default: return BSFMT("At level {Level}", { TEXT("Level"), Offer.Level });
@@ -525,7 +586,8 @@ void SBSTrainerWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, con
 		// A rank shows its skill's icon; a talent the icon of the skill it changes, else the class's own.
 		const FName* Icon = Config->SkillIcons.Find(Offer.IconOf.IsNone() ? Offer.SkillId : Offer.IconOf);
 		Paint.Piece(TEXT("slot_normal"), Slot);
-		Paint.Piece(Icon ? *Icon : Config->DefaultSkillIcon, Slot.ExpandBy(-3.f), bDim ? FLinearColor(0.3f, 0.31f, 0.36f, 1.f) : FLinearColor::White);
+		const FName Art = IsSpellbookOffer(Offer) ? FName(TEXT("icon_ui_book")) : (Icon ? *Icon : Config->DefaultSkillIcon);
+		Paint.Piece(Art, Slot.ExpandBy(-3.f), bDim ? FLinearColor(0.3f, 0.31f, 0.36f, 1.f) : FLinearColor::White);
 		Paint.Piece(bHover && bLearn ? TEXT("slot_line_hover") : TEXT("slot_line"), Slot);
 		if (bDim)
 		{
@@ -545,6 +607,10 @@ void SBSTrainerWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, con
 			Tip.Title = Offer.Name;
 			Tip.Add(TrainerKindWord(Offer), TEXT("thread.300"));
 			Tip.Add(Offer.Does, TEXT("ivory"));
+			if (IsSpellbookOffer(Offer))
+			{
+				Tip.Add(BSLOC("Buy this book from your class trainer to learn the spell immediately."));
+			}
 			Tip.Add(TrainerStateWords(Offer), Offer.State == EBSTrainState::Known ? TEXT("ok") : TEXT("ivory.dim"));
 			if (!Offer.Choice.IsNone() && Offer.State == EBSTrainState::CanLearn)
 			{

@@ -1,4 +1,6 @@
 // Fast travel in the interface (task travel-001): the signs on the map, the map opened at a sign with every destination
+#include "Engine/World.h"
+#include "BSGameState.h"
 // on it, and the click that travels. The rules are UBSTravelSubsystem's; the prompt "Fast travel" is offered in
 // GatherReach (BSUIQuests.cpp) and F opens this map (Interact, BSUIInteract.cpp).
 
@@ -63,6 +65,27 @@ void UBSUISubsystem::GatherTravelMarks()
 	const bool bEvery = !Model.TravelSign.IsNone();
 	const FName* Configured = UBSUISettings::Get()->ServiceMarkerPieces.Find(UITravelService);
 	const FName Piece = Configured ? *Configured : UITravelMarkPiece;
+	const bool bBossMark = ABSGameState::Rule(this, TEXT("wb_map"), 0) && ABSGameState::Rule(this, TEXT("wb_enabled"), 0);
+	const bool bTerritory = ABSGameState::Rule(this, TEXT("capture"), 0) != 0;
+	if (bBossMark || bTerritory)
+	{
+		// Fixed encounter location from places.json. This never implies a live spawn.
+		FBSUIMapMark Boss;
+		Boss.World = FVector2f(-33750.f, 15000.f);
+		Boss.Kind = 2;
+		Boss.Sign = EBSUIMapSign::Service;
+		Boss.Piece = Piece;
+		Boss.Key = TEXT("pl_grounded_rock");
+		Boss.Name = bBossMark ? TEXT("Cragback") : TEXT("The Grounded Rock");
+		Boss.Line = bBossMark ? BSLOC("World boss encounter at the Grounded Rock") : BSLOC("Guild territory");
+		if (const auto* GS = Hero->GetWorld()->GetGameState<ABSGameState>(); bTerritory && GS)
+		{
+			Boss.More = GS->TerritoryOwner.IsEmpty() ? TEXT("Unclaimed") : GS->TerritoryOwner;
+			if (ABSGameState::Rule(this, TEXT("territory_fund"), 0))
+				Boss.More += FString::Printf(TEXT("  |  %lld silver"), GS->TerritorySilver);
+		}
+		Model.Marks.Add(MoveTemp(Boss));
+	}
 	for (const FBSTravelDestination& Destination : UBSTravelSubsystem::GetData().Destinations)
 	{
 		if (!Travel->IsSignHere(Destination.Id))
@@ -96,6 +119,7 @@ void UBSUISubsystem::GatherTravelMarks()
 		else if (bOpen)
 		{
 			Mark.Line = BSLOC("Click to travel here");
+			if (Travel->Fare()) Mark.Line += FString::Printf(TEXT(" (%d silver)"), Travel->Fare());
 		}
 		else
 		{

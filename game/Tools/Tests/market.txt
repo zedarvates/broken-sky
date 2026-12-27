@@ -1,0 +1,23 @@
+# Auction house, solo preview. 1280x720, 1600x900 design sheet.
+#! -Extra -RenderOffscreen
+0.5 BSUIScale 1.0
+1.0 BSBagMoney 120
+1.1 BSBagGive it_boar_tusk 6
+1.2 BSBagGive it_millwrights_blade 1
+1.3 BSBagGive it_kestrel_blade 1
+1.4 BSBagGive it_copper_band 1
+4.0 BSUIWindow bag 1
+4.5 shot market_01_bag
+5.0 BSUISay "/hdv"
+5.5 BSUIExpect part.market shown
+5.6 shot market_02_buy
+6.0 BSUIClick screen 0.294 0.171
+6.6 shot market_03_sell
+7.0 BSUIKey Escape
+7.5 BSUIExpect part.market hidden
+7.8 BSUISay "/hdv"
+8.0 BSUIExpect part.market shown
+8.5 BSUIKey Escape
+9.0 BSUIExpect part.market hidden
+9.2 BSUIExpect silver 120
+10.0 quit

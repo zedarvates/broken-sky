@@ -1,0 +1,29 @@
+# Disposable verified realm only. This changes the connected administrator's saved level.
+2.0 EnableCheats
+9.0 BSUIKey F1
+12.0 BSDevExpect panel 1
+12.2 BSDevClick Progression
+13.0 BSDevClick Level 5
+16.0 BSDevExpect level 5
+16.4 shot realm_admin_level
+17.0 BSDevClick Dashboard
+18.0 BSDevExpect page Dashboard
+18.5 shot realm_admin_dashboard
+19.0 BSDevClick Refresh dashboard
+21.0 BSDevClick Support
+22.0 BSDevClick Bug note
+24.0 shot realm_admin_support
+25.0 BSDevClick Addons
+26.0 BSDevClick Enable
+28.0 shot realm_admin_addons
+29.0 BSDevClick Disable
+31.0 BSUIKey F1
+32.0 BSDevExpect panel 0
+33.0 BSUIKey F10
+35.0 shot realm_admin_inspect
+36.0 BSUIKey F10
+37.0 BSUIKey F1
+40.0 BSDevExpect panel 1
+41.0 BSDevClick Close
+42.0 BSDevExpect panel 0
+44.0 quit

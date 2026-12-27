@@ -1,4 +1,7 @@
 #include "BSItemSubsystem.h"
+#include "BSWorldRules.h"
+#include "BSGameState.h"
+#include "BSWorldRuleMath.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
@@ -781,6 +784,18 @@ const TArray<FName>* UBSItemSubsystem::StockOf(FName NpcId) const
 	return Vendors.Find(NpcId);
 }
 
+static int32 BSVendorBuyPrice(const UBSItemSubsystem* Items, FName Vendor, const FBSItemSpec& Spec)
+{
+	int32 Tax = ABSGameState::Rule(Items, TEXT("vendor_buy_tax"), 0);
+	if (const auto* Rates = FBSWorldRules::Get().VendorRates.Find(Vendor))
+	{
+		if (ABSGameState::Rule(Items, TEXT("shop_tax"), 0)) Tax = Rates->Shop;
+		if (ABSGameState::Rule(Items, TEXT("regional_tax"), 0)) Tax += Rates->Regional;
+		if (ABSGameState::Rule(Items, TEXT("faction_tax"), 0)) Tax += Rates->Faction;
+	}
+	return BSWorldRuleMath::BuyPrice(Spec.PriceSilver, FMath::Min(100, Tax));
+}
+
 bool UBSItemSubsystem::GetVendorStock(FName NpcId, TArray<FBSVendorOffer>& OutOffers) const
 {
 	OutOffers.Reset();
@@ -799,9 +814,9 @@ bool UBSItemSubsystem::GetVendorStock(FName NpcId, TArray<FBSVendorOffer>& OutOf
 		}
 		FBSVendorOffer Offer;
 		Offer.ItemId = ItemId;
-		Offer.PriceSilver = Spec->PriceSilver;
+		Offer.PriceSilver = BSVendorBuyPrice(this, NpcId, *Spec);
 		const int32 Room = Inventory ? Inventory->RoomFor(ItemId) : 0;
-		const int32 Paid = (Inventory && Spec->PriceSilver > 0) ? Inventory->GetMoney() / Spec->PriceSilver : 0;
+		const int32 Paid = (Inventory && Offer.PriceSilver > 0) ? Inventory->GetMoney() / Offer.PriceSilver : 0;
 		Offer.bCanAfford = Paid >= 1;
 		Offer.bFits = Room >= 1;
 		Offer.MaxBuy = FMath::Min3(Paid, Room, Spec->MaxStack);
@@ -848,7 +863,7 @@ EBSItemResult UBSItemSubsystem::BuyFor(UBSInventoryComponent& Bag, FName NpcId, 
 		return EBSItemResult::NotSold;
 	}
 	// The price in a wider number: any count a request names is priced right (and is then more than any purse holds).
-	const int64 Price = static_cast<int64>(Spec->PriceSilver) * Count;
+	const int64 Price = static_cast<int64>(BSVendorBuyPrice(this, NpcId, *Spec)) * Count;
 	if (Price > static_cast<int64>(Inventory->GetMoney()))
 	{
 		return EBSItemResult::TooPoor;
@@ -880,7 +895,11 @@ EBSItemResult UBSItemSubsystem::BuyFor(UBSInventoryComponent& Bag, FName NpcId, 
 int32 UBSItemSubsystem::GetSellPrice(FName ItemId) const
 {
 	const FBSItemSpec* Spec = Items.Find(ItemId);
-	return Spec ? Spec->SellSilver : 0;
+	if (!Spec || Spec->SellSilver <= 0) return 0;
+	const int32 Rate = ABSGameState::Rule(this, TEXT("buyback"), 50);
+	const int32 Base = Spec->SellSilver == Spec->PriceSilver || Rate == 50 ? Spec->SellSilver :
+		(Rate ? FMath::Max(1, int32(int64(Spec->PriceSilver) * Rate / 100)) : 0);
+	return BSWorldRuleMath::SellPrice(Base, ABSGameState::Rule(this, TEXT("vendor_sell_tax"), 0));
 }
 
 EBSItemResult UBSItemSubsystem::Sell(FName NpcId, int32 BagSlot, int32 Count)
@@ -920,13 +939,14 @@ EBSItemResult UBSItemSubsystem::SellFor(UBSInventoryComponent& Bag, FName NpcId,
 	}
 	const FName ItemId = Slots[BagSlot].ItemId;
 	const FBSItemSpec* Spec = Items.Find(ItemId);
-	if (!Spec || Spec->SellSilver <= 0)
+	const int32 Each = GetSellPrice(ItemId);
+	if (!Spec || Each <= 0)
 	{
 		return EBSItemResult::NotSellable;
 	}
 	const int32 Sold = (Count < 1 || Count > Slots[BagSlot].Count) ? Slots[BagSlot].Count : Count;
-	const int64 Price = static_cast<int64>(Spec->SellSilver) * Sold;
-	if (Price > static_cast<int64>(MAX_int32) - Inventory->GetMoney())
+	const int64 Price = static_cast<int64>(Each) * Sold;
+	if (!ABSGameState::PurseAllows(this, Inventory->GetMoney(), Price + Inventory->GetMoney()))
 	{
 		return EBSItemResult::NotSellable;   // (a purse can hold no more)
 	}

@@ -1,6 +1,7 @@
 # Online P2P trade test (Mission M6): Client A (Saelis) trades 2 road biscuits + 5 silver for Vaenor's 10 silver.
 # Run: pwsh -File game/Tools/Online/run_online.ps1 -Test online_p2p_trade -Headless
 2.00 EnableCheats
+18.00 BSNetStartTogether 2
 20.00 BSNetPlace -136340 53543 ground 42
 24.00 BSNetGive silver 20
 26.00 BSVendorBuy npc_ossenka it_road_biscuit 3
@@ -16,4 +17,14 @@
 44.00 BSP2PTrade confirm
 47.00 BSP2PTradeExpect completed 1
 48.00 BSNetSee p2p_after_a who=Saelis silver=22 bag=0:it_road_biscuit*1
-52.00 quit
+# At MAX_int32 an incoming silver must leave BOTH purses unchanged.
+50.00 BSNetStartTogether 2
+51.00 BSNetGive silver 2147483625
+53.00 BSP2PTrade invite Vaenor
+58.00 BSP2PTradeExpect other_silver 1
+59.00 BSP2PTrade lock
+62.00 BSP2PTrade confirm
+66.00 BSP2PTradeExpect active 0
+66.20 BSP2PTradeExpect completed 1
+67.00 BSNetSee p2p_overflow_a who=Saelis silver=2147483647
+70.00 quit

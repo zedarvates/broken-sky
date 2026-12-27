@@ -38,5 +38,37 @@
       "requires": {},
       "optional": {}
     }
+  },
+  "profession-mining": {
+    "1.0.0": {
+      "file": "mining.json",
+      "sha256": "33ef4ffd9677e1a65bdc7c3745d849a87d530f8f0f59ee77967a741fca0469df",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-smithing": {
+    "1.0.0": {
+      "file": "smithing.json",
+      "sha256": "25bcbcefb56ba80b7a1ef0e4e93cbe87a7c51a34b550c9ce85bde88cc84dcb8f",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-herbalism": {
+    "1.0.0": {
+      "file": "herbalism.json",
+      "sha256": "85db785a24c89d331314a381e548433e88e2f4c1dff4398eaf6068b032ab1191",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-alchemy": {
+    "1.0.0": {
+      "file": "alchemy.json",
+      "sha256": "2d44c15807644a9cf18f59df818f1cbab927b876f7aa8a391a5dedc16d79952d",
+      "requires": {},
+      "optional": {}
+    }
   }
 }

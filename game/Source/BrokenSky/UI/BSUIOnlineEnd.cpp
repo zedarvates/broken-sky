@@ -1,4 +1,5 @@
 #include "BSUIOnlineEnd.h"
+#include "BSWindowDrag.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSLoadingSubsystem.h"
 #include "BSNet.h"
@@ -161,12 +162,21 @@ public:
 
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
 	{
+		if (Drag.Begin(DesignGeometry(MyGeometry), MouseEvent))
+		{
+			bPressed = false;
+			return FReply::Handled().CaptureMouse(SharedThis(this));
+		}
 		bPressed = MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && IsOnButton(MyGeometry, MouseEvent);
 		return FReply::Handled();
 	}
 
 	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
 	{
+		if (HasMouseCapture() && MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+		{
+			return FReply::Handled().ReleaseMouseCapture();
+		}
 		const bool bClicked = bPressed && MouseEvent.GetEffectingButton() == EKeys::LeftMouseButton && IsOnButton(MyGeometry, MouseEvent);
 		bPressed = false;
 		if (bClicked && Owner.IsValid())
@@ -178,9 +188,18 @@ public:
 
 	virtual FReply OnMouseButtonDoubleClick(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override { return OnMouseButtonDown(MyGeometry, MouseEvent); }
 	virtual FReply OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override { return FReply::Handled(); }
-	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override { return FReply::Handled(); }
+	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override
+	{
+		if (HasMouseCapture())
+		{
+			Drag.Move(DesignGeometry(MyGeometry), MouseEvent);
+			Invalidate(EInvalidateWidgetReason::Paint);
+		}
+		return FReply::Handled();
+	}
 
 private:
+	mutable FBSWindowDrag Drag;
 	static constexpr float Width = 600.f;
 	static constexpr float Side = 44.f;
 	static constexpr float HeaderHeight = 52.f;
@@ -210,7 +229,7 @@ private:
 		FBSUIPaint::WrapText(FBSText::Tr(UBSOnlineEndSubsystem::WordsOf(Reason)), Style.Type(TEXT("read")).Font, Wide - 2.f * Side, Scale, 0, OutRows);
 		const float Tall = HeaderHeight + Pad + RowHeight * static_cast<float>(OutRows.Num()) + Pad + ButtonHeight + Pad;
 		const FVector2f Middle(Screen.X * 0.5f, Screen.Y * 0.45f);
-		return FBox2f(FVector2f(Middle.X - Wide * 0.5f, Middle.Y - Tall * 0.5f), FVector2f(Middle.X + Wide * 0.5f, Middle.Y + Tall * 0.5f));
+		return Drag.Place(Middle - FVector2f(Wide, Tall) * 0.5f, FVector2f(Wide, Tall), Screen);
 	}
 
 	static FBox2f ButtonIn(const FBox2f& Frame)

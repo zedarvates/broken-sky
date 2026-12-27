@@ -1,0 +1,23 @@
+0.5 BSUIScale 1.0
+0.8 BSLanguage fr
+1.2 BSTeleport -2500 -2500 100 180
+1.4 BSLook 215 -24
+1.6 BSCombatClass cl_knight
+1.8 BSCombatLevel 10
+2.1 BSCombatTeach sk_ringing_blow
+2.3 BSCombatTeach sk_stand_fast
+2.5 BSCombatTeach tl_unbroken
+3.2 BSUIKey P
+3.8 BSUIBarExpect skills open
+4.0 BSUIHover off
+4.8 shot livre_1_passifs
+5.3 BSUIClick skills 0.915 0.26
+5.6 BSUIHover off
+6.3 shot livre_2_mur
+6.9 BSUIClick skills 0.915 0.36
+7.2 BSUIHover off
+7.9 shot livre_3_charge
+8.5 BSUIClick skills 0.915 0.46
+8.8 BSUIHover off
+9.5 shot livre_4_general
+10.5 quit

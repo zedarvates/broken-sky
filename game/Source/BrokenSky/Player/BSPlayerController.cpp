@@ -23,7 +23,6 @@
 #include "BSNetPlayerComponent.h"
 #include "BSNetRealm.h"
 #include "BSPluginAdmin.h"
-#include "BSNetTools.h"
 #include "BSNetRequests.h"
 #include "BSNetSettings.h"
 #include "BSSwimComponent.h"
@@ -417,13 +416,8 @@ bool ABSPlayerController::InputKey(const FInputKeyEventArgs& Params)
 			return true;
 		}
 	}
-	const bool bCanOpenDevPanel = GetNetMode() == NM_Standalone
-#if !UE_BUILD_SHIPPING && !BS_PUBLIC_BUILD
-		|| FBSNetTools::TestsAllowed()
-#endif
-		;
 	if (Params.Key == UBSDevSettings::Get()->OpenKey && UBSDevSubsystem::IsPanelAllowed()
-		&& IsLocalController() && bCanOpenDevPanel)
+		&& IsLocalController())
 	{
 		if (UBSDevSubsystem* Dev = UBSDevSubsystem::Get(this))
 		{

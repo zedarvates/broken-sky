@@ -1,0 +1,46 @@
+# Two disposable accounts only. Saelis is the only realm admin. Compare server BSNetSee positions and HP.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Dashboard
+14.0 BSDevClick Player directory
+15.0 BSDevExpect page Heroes
+16.0 BSDevClick Search
+16.5 BSDev query nobodyhere
+17.5 shot realm_2a_empty
+18.0 BSDevClick Clear filter
+19.0 BSDevClick Search
+19.5 BSDev query vAe
+20.5 BSDevExpect button Heroes profile
+21.0 shot realm_2a_search
+22.0 BSDevClick Vaenor: Details
+23.0 BSDevExpect button Heroes goto
+24.0 shot realm_2a_profile
+25.0 BSNetStartTogether 2
+26.0 BSNetSee before_go who=Vaenor
+27.0 BSDevClick Go To
+29.0 BSNetSee after_go who=Vaenor
+30.0 BSNetPlace -153059 56951 ground 0
+33.0 BSNetSee before_bring who=Vaenor
+34.0 BSDevClick Bring Here
+36.0 BSNetSee after_bring who=Vaenor
+37.0 BSNetStartTogether 2
+40.0 BSDevClick Heal
+42.0 BSNetSee healed who=Vaenor dead=0
+43.0 BSDevClick Resurrect
+45.0 BSNetStartTogether 2
+48.0 BSDevClick Resurrect
+50.0 BSNetSee revived who=Vaenor dead=0
+51.0 shot realm_2a_recovered
+52.0 BSDevClick Action journal
+54.0 shot realm_2a_journal
+55.0 BSDevClick Players
+56.0 BSDevClick Clear filter
+57.0 BSDevClick Search
+57.5 BSDev query #3
+58.5 shot realm_2a_account
+59.0 BSDevExpect button Heroes profile
+60.0 BSUIKey F1
+61.0 BSDevExpect panel 0
+63.0 quit

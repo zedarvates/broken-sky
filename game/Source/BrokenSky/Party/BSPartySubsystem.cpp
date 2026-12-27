@@ -1,4 +1,5 @@
 #include "BSPartySubsystem.h"
+#include "BSGameState.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSAIPlayerSettings.h"
 #include "BSCombatComponent.h"
@@ -916,7 +917,7 @@ void UBSPartySubsystem::TellCrowd()
 void UBSPartySubsystem::TakeSettings()
 {
 	const float Again = UBSPartySettings::Get()->AskAgainSeconds;
-	Book.Most = BSPartyLocal::MostHere();
+	Book.Most = FMath::Min(BSPartyLocal::MostHere(), ABSGameState::Rule(this, TEXT("party"), FBSPartyRules::MostOnline));
 	Book.AgainSeconds = FMath::IsFinite(Again) ? FMath::Max(static_cast<double>(Again), 0.0) : 0.0;
 }
 

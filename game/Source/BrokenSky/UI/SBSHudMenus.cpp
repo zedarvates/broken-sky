@@ -1,6 +1,8 @@
 // The character window (C), and the layer that holds the menu (Escape) and the settings.
 
 #include "SBSHud.h"
+#include "BSWindowDrag.h"
+#include "BSProfessions.h"
 #include "BSAudioSubsystem.h"
 #include "BSEffectsSubsystem.h"
 #include "BSGraphics.h"
@@ -8,6 +10,7 @@
 #include "BSUINews.h"
 #include "BSUISettings.h"
 #include "BrokenSky.h"
+#include "DevTools/BSDevSubsystem.h"
 #include "BSText.h"
 #include "Return/BSReturnSubsystem.h"
 #include "Framework/Application/SlateApplication.h"
@@ -47,16 +50,17 @@ namespace
 	{
 		const TCHAR* Label;
 		const TCHAR* Window;
+		int32 AtlasPage;
 	};
 
 	const FGuideEntry GuideEntries[] = {
-		{ BSLOC("Character"), TEXT("character") }, { BSLOC("Bag"), TEXT("bag") },
-		{ BSLOC("Skills"), TEXT("skills") }, { BSLOC("Quest log"), TEXT("log") },
-		{ BSLOC("Map"), TEXT("map") }, { BSLOC("Settings"), TEXT("settings") },
-		{ BSLOC("Achievements"), nullptr }, { BSLOC("Collections"), nullptr },
-		{ BSLOC("Group finder"), nullptr }, { BSLOC("Calendar"), nullptr },
-		{ BSLOC("Friends"), nullptr }, { BSLOC("Raid roster"), nullptr },
-		{ BSLOC("Professions"), nullptr }, { BSLOC("Add-ons"), nullptr },
+		{ BSLOC("Character"), TEXT("character"), -1 }, { BSLOC("Bag"), TEXT("bag"), -1 },
+		{ BSLOC("Skills"), TEXT("skills"), -1 }, { BSLOC("Quest log"), TEXT("log"), -1 },
+		{ BSLOC("Map"), TEXT("map"), -1 }, { BSLOC("Settings"), TEXT("settings"), -1 },
+		{ BSLOC("Achievements"), TEXT("atlas"), 1 }, { BSLOC("Collections"), nullptr, -1 },
+		{ BSLOC("Group finder"), nullptr, -1 }, { BSLOC("Calendar"), nullptr, -1 },
+		{ BSLOC("Friends"), nullptr, -1 }, { BSLOC("Raid roster"), nullptr, -1 },
+		{ BSLOC("Professions"), TEXT("atlas"), 3 }, { BSLOC("Add-ons"), nullptr, -1 },
 	};
 
 	FBox2f GuideRect(const FBox2f& Window, int32 I)
@@ -644,19 +648,28 @@ bool SBSCharacterWindow::IsSolidAt(const FBSUIGroup& Group, const FVector2f& Loc
 	return MenuInBox(FBox2f(FVector2f::ZeroVector, Group.Size), Local);
 }
 
-FBox2f SBSCharacterWindow::WornRect(const FBSUIGroup& Group, int32 Index)
+FBox2f SBSCharacterWindow::WornRect(const FBSUIGroup& Group, int32 Index, int32 SideCount)
 {
+	if (SideCount > 0)
+	{
+		const bool Right = Index % 2 != 0;
+		const int32 Rows = (SideCount + (Right ? 0 : 1)) / 2;
+		const float Width = (Group.Size.X - 196.f) * .5f;
+		const float Y = WornTop + 112.f + (Index / 2 - (Rows - 1) * .5f) * 55.f;
+		const FVector2f Start(Right ? Group.Size.X - 24.f - Width : 24.f, Y - WornSlot * .5f);
+		return FBox2f(Start, Start + FVector2f(Width, WornSlot));
+	}
 	// Two columns under the heading "Worn": six places at the left, six at the right, WornPitch apart.
 	const float Column = (Group.Size.X - 56.f) * 0.5f;
 	const FVector2f Min(28.f + (Index >= WornRowsLeft ? Column : 0.f), WornTop + WornPitch * static_cast<float>(Index >= WornRowsLeft ? Index - WornRowsLeft : Index));
 	return FBox2f(Min, Min + FVector2f(Column - 6.f, WornSlot));
 }
 
-int32 SBSCharacterWindow::WornAt(const FBSUIGroup& Group, const FVector2f& Local)
+int32 SBSCharacterWindow::WornAt(const FBSUIGroup& Group, const FVector2f& Local, int32 SideCount)
 {
-	for (int32 Index = 0; Index < WornPlaces; ++Index)
+	for (int32 Index = 0; Index < (SideCount > 0 ? SideCount : WornPlaces); ++Index)
 	{
-		if (MenuInBox(WornRect(Group, Index), Local))
+		if (MenuInBox(WornRect(Group, Index, SideCount), Local))
 		{
 			return Index;
 		}
@@ -739,7 +752,6 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 	{
 		return;
 	}
-	FBSUIStyle& Style = Paint.Style;
 	FBSUICharacterSheet Sheet;
 	Subsystem->BuildCharacterSheet(Sheet);
 
@@ -747,6 +759,15 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 	Paint.Alpha *= FMath::Clamp(Opening, 0.f, 1.f);
 	Paint.Origin = FVector2f(0.f, 12.f * (1.f - MenuEase(Opening)));
 
+	PaintSheet(Paint, Group, Pointer, Sheet, Model.Player, Subsystem->GetBag(),
+		FString::FromInt(Subsystem->GetBag().GetMoney()), Subsystem, DragFrom);
+}
+
+void SBSCharacterWindow::PaintSheet(FBSUIPaint& Paint, const FBSUIGroup& Group, const FVector2f& Pointer,
+	const FBSUICharacterSheet& Sheet, const FBSUIUnitState& Player, const FBSUIBag& Bag,
+	const FString& Money, const UBSUISubsystem* Subsystem, int32 HeldIndex)
+{
+	FBSUIStyle& Style = Paint.Style;
 	const FBox2f Frame(FVector2f::ZeroVector, Group.Size);
 	BSUIPaintWindowFrame(Paint, Frame, BSLOC("Character"), Pointer);
 	const float Left = 28.f;
@@ -758,11 +779,11 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 	// Never an empty ring (BSUIShownPortrait).
 	Paint.DiscPiece(BSUIShownPortrait(Style, Sheet.Portrait), Face, 34.f);
 	Paint.Piece(TEXT("ring_portrait_76"), FBox2f(Face - FVector2f(38.f, 38.f), Face + FVector2f(38.f, 38.f)));
-	if (Model.Player.Level > 0)
+	if (Player.Level > 0)
 	{
 		const FBox2f Badge(Face + FVector2f(9.f, 9.f), Face + FVector2f(43.f, 43.f));
 		Paint.Piece(TEXT("badge_level"), Badge);
-		Paint.Text(FString::FromInt(Model.Player.Level), Style.Type(TEXT("small.bold")), Badge, Style.Color(TEXT("ivory")), EBSUIAlign::Centre, false);
+		Paint.Text(FString::FromInt(Player.Level), Style.Type(TEXT("small.bold")), Badge, Style.Color(TEXT("ivory")), EBSUIAlign::Centre, false);
 	}
 	const float TextLeft = Left + 92.f;
 	Paint.Text(Sheet.Name, Style.Type(TEXT("heading")), FBox2f(FVector2f(TextLeft, 82.f), FVector2f(Right, 108.f)), Style.Color(TEXT("ivory")), EBSUIAlign::Left);
@@ -788,15 +809,15 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 	for (int32 Index = 0; Index < Sheet.Gear.Num() && Index < WornPlaces; ++Index)
 	{
 		const FBSUIGearRow& Row = Sheet.Gear[Index];
-		const FBox2f Whole = WornRect(Group, Index);
+		const FBox2f Whole = WornRect(Group, Index, Subsystem ? 0 : Sheet.Gear.Num());
 		const FBox2f Slot(Whole.Min, Whole.Min + FVector2f(WornSlot, WornSlot));
 		const bool bEmpty = Row.ItemId.IsNone();
-		const bool bHover = DragFrom == INDEX_NONE && MenuInBox(Whole, Pointer);
-		const float Held = Index == DragFrom ? 0.35f : 1.f;
+		const bool bHover = HeldIndex == INDEX_NONE && MenuInBox(Whole, Pointer);
+		const float Held = Index == HeldIndex ? 0.35f : 1.f;
 		Paint.Piece(bEmpty ? TEXT("slot_empty") : TEXT("slot_normal"), Slot);
 		if (!bEmpty)
 		{
-			const FBSUIItem* Worn = Subsystem->GetBag().FindItem(Row.ItemId);
+			const FBSUIItem* Worn = Bag.FindItem(Row.ItemId);
 			Paint.Item(Row.Icon.IsNone() ? FName(TEXT("icon_ui_bag")) : Row.Icon, Slot.ExpandBy(-3.f), Worn ? Worn->QualityToken : NAME_None, true, FLinearColor(1.f, 1.f, 1.f, Held));
 			const float Before = Paint.Alpha;
 			Paint.Alpha *= Held;
@@ -810,10 +831,10 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 			Paint.Text(Row.Slot, PlaceType, FBox2f(FVector2f(TextLeftX, Whole.Min.Y + 9.f), FVector2f(Whole.Max.X, Whole.Min.Y + 27.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Left);
 			continue;
 		}
-		const FBSUIItem* Item = Subsystem->GetBag().FindItem(Row.ItemId);
+		const FBSUIItem* Item = Bag.FindItem(Row.ItemId);
 		Paint.Text(Row.Name, PieceType, FBox2f(FVector2f(TextLeftX, Whole.Min.Y + 1.f), FVector2f(Whole.Max.X, Whole.Min.Y + 19.f)), Style.Color(Item ? Item->QualityToken : FName(TEXT("ivory")), Held), EBSUIAlign::Left);
 		Paint.Text(Row.Slot, PlaceType, FBox2f(FVector2f(TextLeftX, Whole.Min.Y + 19.f), FVector2f(Whole.Max.X, Whole.Min.Y + 36.f)), Style.Color(TEXT("ivory.dim"), Held), EBSUIAlign::Left);
-		if (bHover)
+		if (bHover && Subsystem)
 		{
 			FBSUITooltip Tip;
 			if (Subsystem->BuildItemTooltipById(Row.ItemId, 1, Tip))
@@ -834,7 +855,6 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 	Rule(Y);
 	Y += 14.f;
 	Heading(BSLOC("Numbers"), Y);
-	const FString Money = FString::FromInt(Subsystem->GetBag().GetMoney());
 	Paint.Piece(TEXT("coin_silver"), FBox2f(FVector2f(Right - 21.f, Y - 3.f), FVector2f(Right, Y + 18.f)));
 	Paint.Text(Money, Style.Type(TEXT("body.bold")), FBox2f(FVector2f(Left + 145.f, Y - 4.f), FVector2f(Right - 27.f, Y + 19.f)), Style.Color(TEXT("ivory")), EBSUIAlign::Right);
 	Y += 24.f;
@@ -850,20 +870,20 @@ void SBSCharacterWindow::PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, c
 		const bool bHealth = Number.Key == TEXT("Health");
 		if (bHealth || Number.Key == TEXT("Experience"))
 		{
-			const float Share = bHealth ? FMath::Clamp(Model.Player.Health / FMath::Max(Model.Player.MaxHealth, 1.f), 0.f, 1.f) : Sheet.ExperienceShare;
+			const float Share = bHealth ? FMath::Clamp(Player.Health / FMath::Max(Player.MaxHealth, 1.f), 0.f, 1.f) : Sheet.ExperienceShare;
 			Paint.Bar(TEXT("bar_track_16"), TEXT("bar_fill_12_tint"), FBox2f(FVector2f(Left, Y), FVector2f(Right, Y + 16.f)), Share, Style.Color(bHealth ? TEXT("health") : TEXT("xp")));
 			Y += 22.f;
 		}
 	}
 
 	// The piece being dragged follows the pointer.
-	if (Sheet.Gear.IsValidIndex(DragFrom) && !Sheet.Gear[DragFrom].ItemId.IsNone())
+	if (Sheet.Gear.IsValidIndex(HeldIndex) && !Sheet.Gear[HeldIndex].ItemId.IsNone())
 	{
 		const FVector2f Half(20.f, 20.f);
 		const FVector2f Before = Paint.Origin;
 		Paint.Origin = FVector2f::ZeroVector;
-		const FBSUIItem* Dragged = Subsystem->GetBag().FindItem(Sheet.Gear[DragFrom].ItemId);
-		Paint.Item(Sheet.Gear[DragFrom].Icon.IsNone() ? FName(TEXT("icon_ui_bag")) : Sheet.Gear[DragFrom].Icon, FBox2f(Pointer - Half, Pointer + Half), Dragged ? Dragged->QualityToken : NAME_None, true);
+		const FBSUIItem* Dragged = Bag.FindItem(Sheet.Gear[HeldIndex].ItemId);
+		Paint.Item(Sheet.Gear[HeldIndex].Icon.IsNone() ? FName(TEXT("icon_ui_bag")) : Sheet.Gear[HeldIndex].Icon, FBox2f(Pointer - Half, Pointer + Half), Dragged ? Dragged->QualityToken : NAME_None, true);
 		BSUIPaintItemQuality(Paint, FBox2f(Pointer - Half, Pointer + Half).ExpandBy(3.f), Dragged ? Dragged->QualityToken : NAME_None);
 		Paint.Origin = Before;
 	}
@@ -972,7 +992,15 @@ FBox2f SBSPauseLayer::WindowRect(const FGeometry& Geometry) const
 		: bGuide ? FVector2f(FMath::Min(600.f, Screen.X - 32.f), 510.f)
 		: Subsystem ? Subsystem->GetStyle().Group(bSettings ? TEXT("win.settings") : TEXT("win.pause")).Size : FVector2f(360.f, 498.f);
 	const FVector2f Min = (Screen - Size) * 0.5f;
-	return FBox2f(Min, Min + Size);
+	const FBox2f Placed = FBSWindowDrag::Modal(*this, Min, Size, Screen);
+	if (bSettings)
+	{
+		if (const auto Drag = GetMetaData<FBSWindowDrag>())
+		{
+			Drag->Header(Placed, SettingsTabRect(Placed, SettingsTabCount - 1).Max.X + 6.f);
+		}
+	}
+	return Placed;
 }
 
 float SBSPauseLayer::GetSetting(int32 Row) const
@@ -1097,10 +1125,27 @@ FReply SBSPauseLayer::OnMouseButtonDown(const FGeometry& MyGeometry, const FPoin
 		}
 		for (int32 I = 0; I < UE_ARRAY_COUNT(GuideEntries); ++I)
 		{
-			if (!GuideEntries[I].Window || !MenuInBox(GuideRect(Window, I), Local)) continue;
+			if (!MenuInBox(GuideRect(Window, I), Local)) continue;
+			const bool bAddon = GuideEntries[I].Window == nullptr && FCString::Strcmp(GuideEntries[I].Label, TEXT("Add-ons")) == 0;
+			if (!GuideEntries[I].Window && !(bAddon && UBSDevSubsystem::IsPanelAllowed())) continue;
 			GuideOpenedFor = -1.;
 			Subsystem->SetWindowOpen(TEXT("menu"), false);
-			Subsystem->SetWindowOpen(FName(GuideEntries[I].Window), true);
+			if (bAddon)
+			{
+				if (UBSDevSubsystem* Dev = UBSDevSubsystem::Get(Subsystem))
+				{
+					Dev->SetPanelOpen(true, TEXT("the adventure guide"));
+				}
+			}
+			else if (FCString::Strcmp(GuideEntries[I].Window, TEXT("atlas")) == 0)
+			{
+				if (GuideEntries[I].AtlasPage != 3 || !BSProfessions::Open(Subsystem->GetWorld()))
+					Subsystem->OpenAtlas(GuideEntries[I].AtlasPage);
+			}
+			else
+			{
+				Subsystem->SetWindowOpen(FName(GuideEntries[I].Window), true);
+			}
 			break;
 		}
 		return FReply::Handled();
@@ -1322,7 +1367,9 @@ int32 SBSPauseLayer::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 			BSUIPaintWindowFrame(Paint, Window, BSLOC("Adventure guide"), Pointer);
 			for (int32 I = 0; I < UE_ARRAY_COUNT(GuideEntries); ++I)
 			{
-				PaintButton(Paint, GuideRect(Window, I), GuideEntries[I].Label, Pointer, GuideEntries[I].Window != nullptr);
+				const bool bAddon = GuideEntries[I].Window == nullptr && FCString::Strcmp(GuideEntries[I].Label, TEXT("Add-ons")) == 0;
+				const bool bEnabled = GuideEntries[I].Window != nullptr || (bAddon && UBSDevSubsystem::IsPanelAllowed());
+				PaintButton(Paint, GuideRect(Window, I), GuideEntries[I].Label, Pointer, bEnabled);
 			}
 			Paint.Text(BSLOC("Grey buttons are unavailable."), Style.Type(TEXT("small")),
 				FBox2f(Window.Min + FVector2f(24.f, 411.f), Window.Max - FVector2f(24.f, 73.f)), Style.Color(TEXT("ivory.soft")), EBSUIAlign::Centre);

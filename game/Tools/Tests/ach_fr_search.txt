@@ -1,0 +1,24 @@
+#! -Extra -BSSaveSlot=Test_B6e7Fr
+#! -Extra -BSLanguage=fr
+0.5 BSUIScale 1.0
+1.0 BSUITitle 0
+4.0 BSUIWindow menu 1
+4.6 BSUIClick pause 0.5 0.771
+5.2 BSUIClick screen 0.412 0.485
+6.0 shot fr_resume
+6.6 BSUIClick atlas 0.14 0.23
+7.0 BSUIType quêtez
+7.7 shot fr_aucun
+8.2 BSUIKey BackSpace
+8.6 BSUIKey Enter
+9.3 shot fr_recherche
+9.9 BSUIClick atlas 0.325 0.23
+10.5 BSUIClick atlas 0.38 0.926
+11.1 shot fr_trophees
+11.6 BSUIClick atlas 0.14 0.23
+12.0 BSUIType platine
+12.5 BSUIKey Escape
+13.2 shot fr_platine
+13.9 BSUIKey Escape
+14.5 shot fr_ferme
+15.2 quit

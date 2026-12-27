@@ -1,0 +1,270 @@
+--- a/src/networking/handlers/entity.zig
++++ b/src/networking/handlers/entity.zig
+@@ -504,7 +504,22 @@
+     }
+ }
+ 
++const roster_retry = @import("../roster_retry.zig");
++
+ pub fn refreshWorldPlayerPresence(server: *Server, allocator: Allocator) !void {
++    // A regular refresh supersedes any queued retry.
++    server.roster_retries.len = 0;
++    server.roster_retries.pass = 0;
++    return refreshPresence(server, allocator, null);
++}
++
++pub fn retryWorldPlayerPresence(server: *Server, allocator: Allocator) !void {
++    if (server.roster_retries.len == 0) return;
++    const pending = server.roster_retries.take();
++    try refreshPresence(server, allocator, &pending);
++}
++
++fn refreshPresence(server: *Server, allocator: Allocator, pending: ?*const roster_retry.Queue) !void {
+     // One coherent membership/session view per refresh, not one registry copy per recipient.
+     var memberships = try server.world_memberships.snapshot(allocator);
+     defer memberships.deinit();
+@@ -541,7 +556,7 @@
+     var names: [partition_count]std.ArrayList(u8) = @splat(.empty);
+     var looks: [partition_count]std.ArrayList(u8) = @splat(.empty);
+     const generation = server.world_memberships.nextPlayerRosterGeneration();
+-    const refresh_names = generation % 5 == 0; // approximately five seconds under the normal roster cadence
++    const refresh_names = pending == null and generation % 5 == 0; // approximately five seconds under the normal roster cadence
+     var incomplete: [partition_count]bool = @splat(false);
+     var legacy_needed: [partition_count]bool = @splat(false);
+     for (recipients.items) |recipient| if (recipient.scope == null or !recipient.scope.?.confirmed) {
+@@ -619,6 +634,26 @@
+     for (0..recipients.items.len) |step| {
+         const slot = (start + step) % recipients.items.len;
+         const recipient = recipients.items[slot];
++        // Rebuild every peer in the partition above, but on retry send only to
++        // the exact session that previously lost the non-blocking I/O race.
++        const pinned: ?roster_retry.Key = pin: {
++            const scope = recipient.scope orelse break :pin null;
++            if (!scope.confirmed or scope.world != .vates_carte) break :pin null;
++            if (scope.private_instance != server.world.privateInstanceScope(recipient.actor)) continue;
++            const target = server.captureBroadcastRecipient(recipient.stream, recipient.actor) orelse break :pin null;
++            break :pin .{
++                .actor = recipient.actor,
++                .registration = target.registration_id,
++                .epoch = scope.selection_epoch,
++                .nonce = scope.nonce,
++                .world = @intFromEnum(scope.world),
++                .instance = scope.private_instance,
++            };
++        };
++        if (pending) |batch| {
++            const key = pinned orelse continue;
++            if (!batch.contains(key)) continue;
++        }
+         if (server.activeSessionEntity(recipient.stream) != recipient.actor) continue;
+         if (server.usesMobilePresence(recipient.stream)) continue;
+         const index = recipient.partition;
+@@ -672,18 +707,41 @@
+         writeU32BE(payload[10..14], scope.nonce);
+         writeU64BE(payload[14..22], generation);
+         writeU16BE(payload[22..24], @intCast((packet.len - 30) / 20));
+-        server.sendRosterWithBudget(recipient.stream, recipient.actor, packet, 0) catch |err| {
+-            std.log.warn("Complete player roster write failed: {s}", .{@errorName(err)});
+-            continue;
+-        };
++        if (pinned) |key| {
++            const sent = server.roster_retries.send(server, recipient.stream, key, packet) catch |err| {
++                std.log.warn("Complete player roster write failed: {s}", .{@errorName(err)});
++                continue;
++            };
++            if (!sent) {
++                std.log.info("SKY_PRESENCE deferred roster pass={d}", .{server.roster_retries.pass});
++                continue;
++            }
++        } else {
++            server.sendRosterWithBudget(recipient.stream, recipient.actor, packet, 0) catch |err| {
++                std.log.warn("Complete player roster write failed: {s}", .{@errorName(err)});
++                continue;
++            };
++        }
+         if (scope.confirmed) {
+             const appearance = appearances[index].items;
+             @memcpy(appearance[6..30], packet[6..30]);
+             writeU32BE(appearance[0..4], @intCast(appearance.len - 4));
+             writeU16BE(appearance[4..6], @intFromEnum(types.MessageType.player_leather_appearance));
+-            server.sendRosterWithBudget(recipient.stream, recipient.actor, appearance, 0) catch |err| {
+-                std.log.warn("Player appearance refresh failed: {s}", .{@errorName(err)});
+-            };
++            if (pinned) |key| {
++                const sent = server.roster_retries.send(server, recipient.stream, key, appearance) catch |err| {
++                    std.log.warn("Player appearance refresh failed: {s}", .{@errorName(err)});
++                    continue;
++                };
++                if (!sent) {
++                    std.log.info("SKY_PRESENCE deferred appearance pass={d}", .{server.roster_retries.pass});
++                } else if (pending != null) {
++                    std.log.info("SKY_PRESENCE delivered pass={d}", .{server.roster_retries.pass});
++                }
++            } else {
++                server.sendRosterWithBudget(recipient.stream, recipient.actor, appearance, 0) catch |err| {
++                    std.log.warn("Player appearance refresh failed: {s}", .{@errorName(err)});
++                };
++            }
+         }
+     }
+ }
+--- a/src/networking/server.zig
++++ b/src/networking/server.zig
+@@ -1035,6 +1035,7 @@
+     last_offline_shop_drain_time: i64,
+     mobile_presence_active: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+     last_player_presence_refresh_ms: i64 = 0,
++    roster_retries: @import("roster_retry.zig").Queue = .{},
+     last_world_event_drain_ms: i64 = 0,
+     world_event_drain_cursor: usize = 0,
+     ground_interest_cursor: usize = 0,
+@@ -5592,6 +5593,10 @@
+             @import("handlers/entity.zig").refreshWorldPlayerPresence(self, self.allocator) catch |err| {
+                 std.log.warn("Player presence refresh failed: {s}", .{@errorName(err)});
+             };
++        } else if (self.roster_retries.len != 0) {
++            entity_handler.retryWorldPlayerPresence(self, self.allocator) catch |err| {
++                std.log.warn("Player presence retry failed: {s}", .{@errorName(err)});
++            };
+         }
+ 
+         // Achats hors jeu : commandes enregistrees par le WebAdmin, appliquees ici sur
+@@ -6857,6 +6862,10 @@
+ 
+     pub fn sendMobileIdentity(self: *Server, stream: net.Stream, actor: u64, registration: u64, subject: u64) !void {
+         return @import("handlers/entity.zig").sendMobileIdentity(self, stream, actor, registration, subject);
++    }
++
++    pub fn sendPresenceForRegistration(self: *Server, stream: net.Stream, actor: types.EntityId, registration: u64, bytes: []const u8) !void {
++        return self.sendOptionalSnapshot(stream, actor, bytes, 0, false, registration, false);
+     }
+ 
+     pub fn sendMobileSnapshot(self: *Server, stream: net.Stream, actor: types.EntityId, registration: u64, bytes: []const u8) !void {
+--- /dev/null
++++ b/src/networking/roster_retry.zig
+@@ -0,0 +1,125 @@
++//! Tick-owned retry list. Store identities only, never pointers, TLS buffers or
++//! serialized positions. Each pass rebuilds the latest authoritative snapshot.
++const std = @import("std");
++
++pub const Key = struct {
++    actor: u64,
++    registration: u64,
++    epoch: u64,
++    nonce: u32,
++    world: u8,
++    instance: u64,
++};
++
++pub const Queue = struct {
++    pub const capacity = 64;
++    keys: [capacity]Key = undefined,
++    len: usize = 0,
++    pass: u8 = 0,
++
++    pub fn contains(self: *const Queue, key: Key) bool {
++        for (self.keys[0..self.len]) |entry| {
++            if (std.meta.eql(entry, key)) return true;
++        }
++        return false;
++    }
++
++    pub fn take(self: *Queue) Queue {
++        const previous = self.*;
++        self.len = 0;
++        self.pass += 1;
++        return previous;
++    }
++
++    // Only tryLock contention is known to precede admission. Never replay a
++    // timeout, partial TLS write, queued event or stale transport registration.
++    pub fn send(self: *Queue, server: anytype, stream: anytype, key: Key, bytes: []const u8) !bool {
++        server.sendPresenceForRegistration(stream, key.actor, key.registration, bytes) catch |err| {
++            if (err != error.TransportBusy or self.pass >= 2) return err;
++            if (self.contains(key)) return false;
++            if (self.len == capacity) return err;
++            self.keys[self.len] = key;
++            self.len += 1;
++            return false;
++        };
++        return true;
++    }
++};
++
++const Peer = struct {
++    blocked: ?anyerror = error.TransportBusy,
++    attempts: usize = 0,
++    delivered: u8 = 0,
++
++    pub fn sendPresenceForRegistration(self: *Peer, _: usize, _: u64, _: u64, bytes: []const u8) !void {
++        self.attempts += 1;
++        if (self.blocked) |err| return err;
++        self.delivered = bytes[0];
++    }
++};
++
++const key1 = Key{ .actor = 31, .registration = 56, .epoch = 9, .nonce = 19, .world = 9, .instance = 0 };
++
++test "busy peer waits a tick while the healthy one receives immediately, retry uses fresh positions" {
++    var q: Queue = .{};
++    var busy: Peer = .{};
++    var healthy: Peer = .{ .blocked = null };
++    try std.testing.expect(!try q.send(&busy, 1, key1, "a"));
++    try std.testing.expectEqual(1, busy.attempts);
++    var key2 = key1;
++    key2.actor += 1;
++    try std.testing.expect(try q.send(&healthy, 2, key2, "b"));
++    const pending = q.take();
++    try std.testing.expect(pending.contains(key1) and !pending.contains(key2));
++    busy.blocked = null;
++    try std.testing.expect(try q.send(&busy, 1, key1, "c"));
++    try std.testing.expectEqual(@as(u8, 'c'), busy.delivered);
++    try std.testing.expectEqual(0, q.len);
++}
++
++test "no delivery across a reconnect, selection, world or instance change" {
++    var q: Queue = .{};
++    var busy: Peer = .{};
++    try std.testing.expect(!try q.send(&busy, 1, key1, "x"));
++    inline for (std.meta.fields(Key)) |field| {
++        var changed = key1;
++        @field(changed, field.name) += 1;
++        try std.testing.expect(!q.contains(changed));
++    }
++}
++
++test "persistent contention stays visible after two retries, never duplicates an identity" {
++    var q: Queue = .{};
++    var busy: Peer = .{};
++    for (0..2) |_| {
++        try std.testing.expect(!try q.send(&busy, 1, key1, "a"));
++        try std.testing.expect(!try q.send(&busy, 1, key1, "a"));
++        try std.testing.expectEqual(1, q.len);
++        _ = q.take();
++    }
++    try std.testing.expectError(error.TransportBusy, q.send(&busy, 1, key1, "a"));
++    try std.testing.expectEqual(0, q.len);
++}
++
++test "timeout and stale registration are never treated as pre-write contention" {
++    var q: Queue = .{};
++    var peer: Peer = .{ .blocked = error.TransportTimedOut };
++    try std.testing.expectError(error.TransportTimedOut, q.send(&peer, 1, key1, "a"));
++    peer.blocked = error.StaleTransportRegistration;
++    try std.testing.expectError(error.StaleTransportRegistration, q.send(&peer, 1, key1, "a"));
++    try std.testing.expectEqual(0, q.len);
++}
++
++test "full bounded list rejects further busy send and preserves earlier work" {
++    var q: Queue = .{};
++    var busy: Peer = .{};
++    for (0..Queue.capacity) |i| {
++        var key = key1;
++        key.actor += i;
++        try std.testing.expect(!try q.send(&busy, 1, key, "a"));
++    }
++    var extra = key1;
++    extra.actor += Queue.capacity;
++    try std.testing.expectError(error.TransportBusy, q.send(&busy, 1, extra, "a"));
++    try std.testing.expect(q.contains(key1));
++}

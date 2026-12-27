@@ -724,7 +724,7 @@ void UBSNetUnitComponent::TickServer(UBSCombatComponent& Shown)
 		}
 		// A dead player's hero stands again by himself after the settings' time, as in single player, or when his
 		// player released him (tried again here while no spot near the camp is free).
-		if (Shown.IsDead() && (bStandUpDue || Shown.GetSecondsDead() >= UBSCombatSettings::Get()->PlayerReviveSeconds))
+		if (Shown.IsDead() && (bStandUpDue || Shown.GetSecondsDead() >= Shown.GetReviveDelay()))
 		{
 			StandUp();
 		}
@@ -2621,7 +2621,7 @@ void UBSNetUnitComponent::ClientDashEnded_Implementation(int32 Number, FVector P
 
 void UBSNetUnitComponent::ClientRefused_Implementation(FName SkillId, uint8 Result)
 {
-	const EBSSkillResult Why = static_cast<EBSSkillResult>(FMath::Min<uint8>(Result, static_cast<uint8>(EBSSkillResult::NotInSight)));
+	const EBSSkillResult Why = static_cast<EBSSkillResult>(FMath::Min<uint8>(Result, static_cast<uint8>(EBSSkillResult::DisabledByRule)));
 	Deliver([SkillId, Why](UBSCombatComponent& Shown)
 	{
 		UE_LOG(LogBrokenSky, Display, TEXT("BSNetUnit: the server refuses %s's %s: %s"), *Shown.GetUnitName(), *SkillId.ToString(), *UBSCombatComponent::ResultText(Why));

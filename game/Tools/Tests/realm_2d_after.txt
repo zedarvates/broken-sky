@@ -1,0 +1,18 @@
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+9.0 BSUIKey F1
+11.0 BSDev page Dashboard
+13.0 BSDevClick Accounts
+16.0 BSDevClick Staff
+19.0 shot realm_2d_directory
+20.0 BSDevClick #3
+23.0 BSDevClick Staff & Access
+26.0 BSDevClick Player
+28.0 shot realm_2d_demote
+31.0 BSDevClick Confirm grade
+34.0 shot realm_2d_demoted
+36.0 BSDevClick Staff & Access
+38.0 shot realm_2d_history
+41.0 BSDev page Heroes
+44.0 shot realm_2d_roster
+52.0 quit

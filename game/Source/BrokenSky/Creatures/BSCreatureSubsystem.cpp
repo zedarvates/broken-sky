@@ -1,4 +1,9 @@
 #include "BSCreatureSubsystem.h"
+#include "BSGameState.h"
+#include "BSWorldRuleMath.h"
+#include "Math/RandomStream.h"
+#include "Misc/DateTime.h"
+#include "BSNetRealm.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
@@ -247,10 +252,13 @@ int32 UBSCreatureSubsystem::StartDesignCamps()
 		}
 		for (const FBSCreatureCamp& Camp : Pair.Value.Camps)
 		{
-			if (AddCamp(Pair.Key, Camp.Centre, Camp.Radius, Camp.Count, Camp.Place, Camp.Level) != INDEX_NONE)
+			// Keep unique and authored elite encounters intact, including quest bosses.
+			const bool bOrdinary = Pair.Value.bHasAttack && !Pair.Value.bNamed && Pair.Value.Rank == EBSCreatureRank::Normal;
+			const int32 Count = bOrdinary ? BSWorldRuleMath::Reward(Camp.Count, ABSGameState::Rule(this, TEXT("density"), 100)) : Camp.Count;
+			if (Count > 0 && AddCamp(Pair.Key, Camp.Centre, Camp.Radius, Count, Camp.Place, Camp.Level) != INDEX_NONE)
 			{
 				++Made;
-				Creatures += Camp.Count;
+				Creatures += Count;
 			}
 		}
 	}
@@ -504,7 +512,48 @@ bool UBSCreatureSubsystem::SpawnBody(FBSCreatureCampState& Camp, FBSCreatureSlot
 	}
 	// At the camp's own level (a pack of the far meadows, a quest's ambush), and an ambush runs out further than its leash.
 	FBSCreatureSpec Made = Spec->AtLevel(Camp.Level);
-	Made.Leash = FMath::Max(Made.Leash, Camp.LeashAtLeast);
+	// Leave private quests, named creatures and harmless wildlife out of the random pool.
+	const bool bPublic = !Camp.bOnce && !Camp.bOnlyForOne;
+	if (bPublic && !Made.bNamed && Made.Rank == EBSCreatureRank::Normal && Made.bHasAttack && Made.bAttackable
+		&& (Made.Behaviour == EBSCreatureBehaviour::Hostile || Made.Behaviour == EBSCreatureBehaviour::Territorial))
+	{
+		const int32 Chance = ABSGameState::Rule(this, TEXT("elite_spawn"), 0);
+		// Streaming the same slot out and in must not reroll its rank. Death changes RespawnAt.
+		FRandomStream SpawnRoll(static_cast<int32>(HashCombine(GetTypeHash(Camp.Centre), HashCombine(GetTypeHash(Index), GetTypeHash(Slot.RespawnAt)))));
+		if (Chance > 0 && SpawnRoll.RandRange(1, 100) <= Chance)
+		{
+			Made.Rank = EBSCreatureRank::Elite;
+			if (ABSGameState::Rule(this, TEXT("random_variants"), 0))
+			{
+				const int32 Roll = SpawnRoll.RandRange(1, 100);
+				Made.Rank = Roll <= 50 ? EBSCreatureRank::Veteran : Roll <= 80 ? EBSCreatureRank::Elite
+					: Roll <= 90 ? EBSCreatureRank::Champion : Roll <= 99 ? EBSCreatureRank::Rare : EBSCreatureRank::Boss;
+			}
+		}
+	}
+	// Below quorum Cragback remains the usual quest elite. Never stack both population bonuses.
+	const bool bCandidate = bPublic && Made.Id == TEXT("cr_cragback") && ABSGameState::Rule(this, TEXT("wb_enabled"), 0);
+	const bool bScaleElite = Made.Rank != EBSCreatureRank::Normal && ABSGameState::Rule(this, TEXT("elite_scaling"), 0);
+	const bool bScaleNormal = Made.Rank == EBSCreatureRank::Normal && Made.bHasAttack && ABSGameState::Rule(this, TEXT("difficulty_scaling"), 0);
+	if (bCandidate || bScaleElite || bScaleNormal)
+	{
+		int32 Participants = 0;
+		for (auto It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			const APawn* Pawn = It->Get() ? It->Get()->GetPawn() : nullptr;
+			if (Pawn && FVector::DistSquared2D(Pawn->GetActorLocation(), Ground) <= FMath::Square(10000.0)) ++Participants;
+		}
+		if (bCandidate && Participants >= ABSGameState::Rule(this, TEXT("wb_players"), 5))
+		{
+			Made.Rank = EBSCreatureRank::WorldBoss;
+		}
+		if (Made.Rank == EBSCreatureRank::WorldBoss ? ABSGameState::Rule(this, TEXT("wb_scaling"), 0) != 0 : bScaleElite || bScaleNormal)
+		{
+			Made.Health *= BSWorldRuleMath::PopulationScale(Participants);
+		}
+	}
+	Made.AggroRadius *= ABSGameState::Rule(this, TEXT("aggro"), 100) / 100.f;
+	Made.Leash = FMath::Max(Made.Leash * (ABSGameState::Rule(this, TEXT("chase"), 100) / 100.f), Camp.LeashAtLeast);
 	Body->InitCreature(Made, Ground, Camp.Radius);
 	if (Camp.bOnlyForOne)
 	{
@@ -694,8 +743,21 @@ void UBSCreatureSubsystem::HandleUnitDied(UBSCombatComponent* Unit, UBSCombatCom
 			{
 				Slot.bDead = true;
 				// (One made once for a quest never comes back: its corpse lies the usual time, then the camp is gone.)
-				Slot.RespawnAt = Camp.bOnce ? TNumericLimits<double>::Max() : Now + Spec->RespawnSeconds;
-				Slot.CorpseUntil = Now + (Camp.bOnce ? UBSCombatSettings::Get()->CorpseSeconds : FMath::Min(UBSCombatSettings::Get()->CorpseSeconds, Spec->RespawnSeconds));
+				float RespawnDelay = Spec->RespawnSeconds * (ABSGameState::Rule(this, TEXT("spawn"), 100) / 100.f);
+				if (Spec->Rank == EBSCreatureRank::WorldBoss && !Camp.bOnce)
+				{
+					const int32 Interval = FMath::Max(1, ABSGameState::Rule(this, TEXT("wb_respawn"), 180)) * 60;
+					RespawnDelay = static_cast<float>(Interval);
+					if (ABSGameState::Rule(this, TEXT("wb_schedule"), 0))
+					{
+						// Align the next return to a UTC interval. A fixed schedule overrides jitter.
+						RespawnDelay -= static_cast<float>(FDateTime::UtcNow().ToUnixTimestamp() % Interval);
+					}
+					else if (ABSGameState::Rule(this, TEXT("wb_random"), 0)) RespawnDelay *= FMath::FRandRange(0.9f, 1.1f);
+					Slot.bBossNoticePending = ABSGameState::Rule(this, TEXT("wb_announce"), 10) > 0;
+				}
+				Slot.RespawnAt = Camp.bOnce ? TNumericLimits<double>::Max() : Now + RespawnDelay;
+				Slot.CorpseUntil = Now + (Camp.bOnce ? UBSCombatSettings::Get()->CorpseSeconds : FMath::Min(UBSCombatSettings::Get()->CorpseSeconds, RespawnDelay));
 				return;
 			}
 		}
@@ -827,6 +889,12 @@ void UBSCreatureSubsystem::Tick(float DeltaTime)
 				{
 					Body->Destroy();   // the corpse is taken away
 					Slot.Body = nullptr;
+				}
+				if (Slot.bBossNoticePending && Slot.RespawnAt - Now <= ABSGameState::Rule(this, TEXT("wb_announce"), 10) * 60.0)
+				{
+					Slot.bBossNoticePending = false;
+					if (ABSGameState::Rule(this, TEXT("wb_enabled"), 0) && ABSGameState::Rule(this, TEXT("wb_announce"), 10) > 0)
+						if (auto* Realm = UBSNetRealm::Get(this)) Realm->Announce(TEXT("Cragback returns soon at the Grounded Rock."));
 				}
 				if (Now >= Slot.RespawnAt)
 				{

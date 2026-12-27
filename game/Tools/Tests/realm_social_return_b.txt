@@ -1,0 +1,9 @@
+# Disposable accounts only. Join the same realm with both players. See docs/REALM_TRANSACTIONS.md.
+2.0 EnableCheats
+14.0 BSNetStartTogether 2
+16.0 BSGuildExpect rank officer
+17.0 BSGuildExpect members 2
+18.0 BSNetSee back_b who=Vaenor silver=10
+24.0 BSGuildExpect rank leader
+25.0 BSGuildExpect members 1
+28.0 quit

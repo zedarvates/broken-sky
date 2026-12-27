@@ -1,0 +1,16 @@
+# Disposable accounts only. Join the same realm with both players. See docs/REALM_TRANSACTIONS.md.
+2.0 EnableCheats
+14.0 BSNetStartTogether 2
+16.0 BSNetPlace -136400 53650 ground 0
+17.0 BSNetGive silver 15
+26.0 BSGuildExpect invite 1
+27.0 BSGuild accept
+30.0 BSGuildExpect members 2
+33.0 BSGuildExpect rank officer
+36.0 BSP2PTrade accept
+39.0 BSP2PTrade silver 10
+42.0 BSP2PTradeExpect other_silver 5
+44.0 BSP2PTrade lock
+48.0 BSP2PTrade confirm
+53.0 BSP2PTradeExpect completed 1
+56.0 quit

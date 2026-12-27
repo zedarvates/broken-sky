@@ -1,0 +1,15 @@
+# The mail button under the day mark, and the plate that says there are no letters.
+0.8 BSUIScale 1.0
+2.0 shot mail_01_button
+2.6 BSUIClick minimap 0.885 0.818
+3.2 BSUIState
+3.6 shot mail_02_open
+4.4 BSUIClick mail 0.900 0.271
+5.0 BSUIState
+5.4 shot mail_03_closed
+6.0 BSUIClick minimap 0.885 0.818
+6.6 shot mail_04_open
+7.2 BSUIKey Escape
+8.0 BSUIState
+8.4 shot mail_05_escape
+9.0 quit

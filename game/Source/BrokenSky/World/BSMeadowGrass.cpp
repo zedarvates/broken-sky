@@ -17,6 +17,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformMemory.h"
 #include "HAL/PlatformTime.h"
 #include "LandscapeProxy.h"
 #include "Materials/MaterialParameterCollection.h"
@@ -112,6 +113,17 @@ namespace
 		{
 			const UBSMeadowGrassSubsystem* Grass = GrassOf(World);
 			UE_LOG(LogBrokenSky, Display, TEXT("BSMeadowGrass: %s"), Grass ? *Grass->Describe() : TEXT("none in this world"));
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdMeadowGrassMemory(
+		TEXT("BSMeadowGrassMemory"),
+		TEXT("BSMeadowGrassMemory [label]: tile buffers and whole-process memory in bytes."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (const auto* Grass = GrassOf(World))
+			{
+				Grass->LogMemory(Args.IsEmpty() ? TEXT("sample") : Args[0]);
+			}
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdMeadowGrassExpect(
@@ -703,8 +715,10 @@ void UBSMeadowGrassSubsystem::FreePart(FTile& Tile, int32 KindIndex)
 	Tile.Made[KindIndex] = false;
 	if (Tile.RestTransforms.IsValidIndex(KindIndex))
 	{
-		Tile.RestTransforms[KindIndex].Reset();
-		Tile.BentIndices[KindIndex].Reset();
+		Tile.RestTransforms[KindIndex].Empty();
+		Tile.BentIndices[KindIndex].Empty();
+		checkSlow(Tile.RestTransforms[KindIndex].GetAllocatedSize() == 0);
+		checkSlow(Tile.BentIndices[KindIndex].GetAllocatedSize() == TSet<int32>().GetAllocatedSize());
 	}
 	// the tile's ground stays traced while it is in the file: it is a few kilobytes, and the camera often comes back
 }
@@ -983,7 +997,7 @@ void UBSMeadowGrassSubsystem::TickWake()
 		M.LastPos = Pos;
 		M.bHasLast = true;
 
-		const float SpeedM = DistMoved / 100.f;
+		const float SpeedM = SpeedCmS / 100.f;
 		const bool bFast = SpeedCmS > 520.f;
 
 		// Trail marks interpolated along the movement segment (Warion RE).
@@ -1014,7 +1028,7 @@ void UBSMeadowGrassSubsystem::TickWake()
 			}
 
 			// Alternating side spray every 0.68 m of travel (Warion RE's V cadence).
-			M.StepDistance += SpeedM;
+			M.StepDistance += DistMoved / 100.f;
 			if (M.StepDistance >= 0.68f)
 			{
 				M.StepDistance = FMath::Fmod(M.StepDistance, 0.68f);
@@ -1278,6 +1292,44 @@ int32 UBSMeadowGrassSubsystem::CountNear(const FVector2D& At, float RadiusCm) co
 		}
 	}
 	return Count;
+}
+
+void UBSMeadowGrassSubsystem::LogMemory(const FString& Label) const
+{
+	// Capacity, including slack. Only the inner arrays of unloaded parts must shrink to zero.
+	// Mesh assets, HISM component storage and GPU buffers are outside these CPU counters.
+	// A sparse TSet counts inline allocation flags even when empty. The outer array
+	// already includes that storage. Measure growth above an empty set on this build.
+	const SIZE_T EmptySetBytes = TSet<int32>().GetAllocatedSize();
+	uint64 Layout = Tiles.GetAllocatedSize();
+	uint64 Heights = 0, Rest = 0, Bent = 0, Inactive = 0;
+	int32 LiveTiles = 0;
+	for (const FTile& Tile : Tiles)
+	{
+		Layout += Tile.Weight.GetAllocatedSize() + Tile.Parts.GetAllocatedSize() + Tile.PartCount.GetAllocatedSize()
+			+ Tile.Made.GetAllocatedSize() + Tile.RestTransforms.GetAllocatedSize() + Tile.BentIndices.GetAllocatedSize();
+		Heights += Tile.Height.GetAllocatedSize();
+		bool bLive = false;
+		for (int32 K = 0; K < Tile.RestTransforms.Num(); ++K)
+		{
+			const uint64 Transforms = Tile.RestTransforms[K].GetAllocatedSize();
+			const SIZE_T SetBytes = Tile.BentIndices[K].GetAllocatedSize();
+			const uint64 Indices = SetBytes > EmptySetBytes ? SetBytes - EmptySetBytes : 0;
+			Rest += Transforms;
+			Bent += Indices;
+			if (Tile.Parts[K].IsValid()) bLive = true;
+			else Inactive += Transforms + Indices;
+		}
+		if (bLive) ++LiveTiles;
+	}
+	if (Inactive != 0)
+	{
+		UE_LOG(LogBrokenSky, Error, TEXT("MeadowMemory %s: unloaded parts still hold %llu bytes"), *Label, Inactive);
+	}
+	const FPlatformMemoryStats Memory = FPlatformMemory::GetStats();
+	UE_LOG(LogBrokenSky, Display, TEXT("MeadowMemory %s on=%d settled=%d tiles=%d live=%d instances=%d made=%d freed=%d layout=%llu heights=%llu rest=%llu bent=%llu inactive=%llu working_set=%llu commit=%llu"),
+		*Label, bOn, bSettled, Tiles.Num(), LiveTiles, StandingCount(), PartsMade, PartsFreed,
+		Layout, Heights, Rest, Bent, Inactive, uint64(Memory.UsedPhysical), uint64(Memory.UsedVirtual));
 }
 
 FString UBSMeadowGrassSubsystem::Describe() const

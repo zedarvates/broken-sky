@@ -1,0 +1,7 @@
+#! -Extra -BSTitle
+# The next start reads Saved/Config/remember_account.txt into the account field and the Remember tick.
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+2.0 BSUIState
+2.4 shot title_remember_reloaded
+3.2 quit

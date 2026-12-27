@@ -69,7 +69,22 @@ public:
 	 *  client's. True when the skill started. (BSNetSkillNear: at the moment a unit stands within a reach of him.) */
 	static bool UseForTest(APawn* Hero, int32 Slot);
 
+	/** The server counts the pair in both directions. Realm accounts survive reconnects. */
+	bool AllowDuelReward(const UBSCombatComponent* First, const UBSCombatComponent* Second);
+	bool TakeLootPriority(UBSCombatComponent* Unit);
+
 private:
+	TMap<TPair<int64, int64>, double> DuelWins;
+	struct FLootTag
+	{
+		TWeakObjectPtr<UBSCombatComponent> Owner;
+		double At = -1.0;
+	};
+	TMap<TWeakObjectPtr<UBSCombatComponent>, FLootTag> LootTags;
+
+	UFUNCTION()
+	void HandleTagReset(UBSCombatComponent* Unit, bool bInCombat);
+
 	/** Once for the whole process: the requests' handlers and the client's route for the player's asks. */
 	static void RegisterOnce();
 

@@ -1,0 +1,7 @@
+#! -Extra -BSTitle
+# Tick Remember account name, then leave without unticking: writes Saved/Config/remember_account.txt for the next start.
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+1.6 BSUIClick screen 0.2344 0.6639
+2.0 shot title_remember_saved
+2.8 quit

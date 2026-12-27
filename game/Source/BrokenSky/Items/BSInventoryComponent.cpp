@@ -1,4 +1,6 @@
 #include "BSInventoryComponent.h"
+#include "BSGameState.h"
+#include "BSMountComponent.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSettings.h"
 #include "BSCombatSubsystem.h"
@@ -171,14 +173,16 @@ void UBSInventoryComponent::FitJump()
 	}
 	const ACharacter* Body = Cast<ACharacter>(GetOwner());
 	UCharacterMovementComponent* Move = Body ? Body->GetCharacterMovement() : nullptr;
-	if (!Move)
+	const UBSMountComponent* Mount = Body ? Body->FindComponentByClass<UBSMountComponent>() : nullptr;
+	if (!Move || (Mount && Mount->HasMount()))
 	{
 		return;
 	}
 	const float Percent = GetWornEffect(EffectJump);
 	// Height goes with the square of the speed he leaves the ground at.
-	const float Wanted = Percent > 0.f ? BaseJump * FMath::Sqrt(1.f + Percent / 100.f) : BaseJump;
-	const bool bOurs = FMath::IsNearlyEqual(Move->JumpZVelocity, BaseJump, 0.5f) || (JumpGiven > 0.f && FMath::IsNearlyEqual(Move->JumpZVelocity, JumpGiven, 0.5f));
+	const float GearJump = Percent > 0.f ? BaseJump * FMath::Sqrt(1.f + Percent / 100.f) : BaseJump;
+	const float Wanted = GearJump * (ABSGameState::Rule(this, TEXT("jump_percent"), 100) / 100.f);
+	const bool bOurs = FMath::IsNearlyEqual(Move->JumpZVelocity, BaseJump, 0.5f) || FMath::IsNearlyEqual(Move->JumpZVelocity, JumpGiven, 0.5f);
 	if (bOurs && !FMath::IsNearlyEqual(Move->JumpZVelocity, Wanted, 0.5f))
 	{
 		Move->JumpZVelocity = Wanted;
@@ -754,6 +758,10 @@ int32 UBSInventoryComponent::AddItem(FName ItemId, int32 Count, EBSItemWhy Why)
 		}
 		Count = 1;
 	}
+	if (Why == EBSItemWhy::Loot && Spec->EquipSlot != EBSEquipSlot::None && ABSGameState::Rule(this, TEXT("bind_pickup"), 0))
+	{
+		if (auto* GS = GetWorld()->GetGameState<ABSGameState>()) GS->BoundEquipment(Cast<APawn>(GetOwner()), ItemId, true);
+	}
 	int32 Slot = INDEX_NONE;
 	const int32 Left = PlaceInSlots(*Spec, Count, Slot);
 	const int32 Taken = Count - Left;
@@ -1273,6 +1281,10 @@ EBSItemResult UBSInventoryComponent::EquipFromSlot(int32 Slot)
 		Slots[Slot].Count = 1;
 	}
 	SetWorn(Where, ItemId);
+	if (ABSGameState::Rule(this, TEXT("bind_equip"), 0))
+	{
+		if (auto* GS = GetWorld()->GetGameState<ABSGameState>()) GS->BoundEquipment(Cast<APawn>(GetOwner()), ItemId, true);
+	}
 	if (Items)
 	{
 		const UBSCombatComponent* Combat = GetCombat();
@@ -1614,7 +1626,10 @@ void UBSInventoryComponent::HandleLoot(UBSCombatComponent* Unit, FName ItemId, i
 		static const FName Silver(TEXT("silver"));
 		if (ItemId == Silver)
 		{
-			AddMoney(Count);
+			const int32 Limit = ABSGameState::Rule(this, TEXT("wallet_cap"), 0);
+			int32 Credit = Limit ? FMath::Clamp(Count, 0, FMath::Max(0, Limit - Money)) : FMath::Min(Count, MAX_int32 - Money);
+			if (auto* GS = GetWorld()->GetGameState<ABSGameState>()) Credit = GS->CollectGuildTax(Cast<APawn>(GetOwner()), Credit);
+			AddMoney(Credit);
 			return;
 		}
 		AddItem(ItemId, Count, EBSItemWhy::Loot);

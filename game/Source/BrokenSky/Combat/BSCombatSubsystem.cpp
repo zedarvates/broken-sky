@@ -1,4 +1,8 @@
 #include "BSCombatSubsystem.h"
+#include "BSNetRealm.h"
+#include "BSGameState.h"
+#include "BSWorldRuleMath.h"
+#include "BSDuelRules.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BSAIPlayerSubsystem.h"
 #include "BSCombatCheats.h"
@@ -6,7 +10,9 @@
 #include "BSCombatSettings.h"
 #include "BSGameSettings.h"
 #include "BSHeroCharacter.h"
+#include "BSItemSubsystem.h"
 #include "BSNet.h"
+#include "BSNetCombat.h"
 #include "BSNetCensus.h"
 #include "BSNetRequests.h"
 #include "BSNetTools.h"
@@ -140,6 +146,8 @@ void UBSCombatSubsystem::Register(UBSCombatComponent* Unit)
 
 void UBSCombatSubsystem::Unregister(UBSCombatComponent* Unit)
 {
+	if (auto* Net = GetWorld() ? GetWorld()->GetSubsystem<UBSNetCombatSubsystem>() : nullptr)
+		Net->TakeLootPriority(Unit);
 	Units.Remove(Unit);
 }
 
@@ -1122,6 +1130,11 @@ void UBSCombatSubsystem::LaunchAimed(UBSCombatComponent* Source, UBSCombatCompon
 
 void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent* Killer)
 {
+	if (Unit && Unit->GetFaction() == EBSFaction::Heroes && FBSNet::RunsWorldRules(GetWorld()))
+		ABSGameState::ApplyGearWear(Unit);
+	UBSDuelRules::ResolveKill(Killer, Unit);
+	auto* NetCombat = GetWorld()->GetSubsystem<UBSNetCombatSubsystem>();
+	const bool bOwnerPriority = NetCombat && NetCombat->TakeLootPriority(Unit);
 	Note(FString::Printf(TEXT("%s dies%s%s"), *Unit->GetUnitName(), Killer ? TEXT(", killed by ") : TEXT(""), Killer ? *Killer->GetUnitName() : TEXT("")));
 	// Online a creature is the kill of the hero who struck it first (the rule of 3 Dec 2026, the classic way),
 	// not of whoever lands the last blow, and stays his while the fight lasts, though he died in it. Single player stays
@@ -1207,33 +1220,44 @@ void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent*
 		// What a kill teaches: the creature's own number (its size and danger, creatures.json "xp"), more for one above
 		// the killer's level and less, down to nothing, for one below (board-001: FBSCombatData::KillExperienceShare);
 		// a worn thing may add to it (a quest's reward is changed only by "experience from quests"). Shared, each has an
-		// equal part of it, by the owner's level, rounded down (a split makes no experience), and his own worn things
+		// equal part of it, normally by the owner's level, rounded down (a split makes no experience), and his own worn things
 		// add to his part.
-		const float Share = Data.KillExperienceShare(Unit->GetLevel(), Killer->GetLevel());
-		const float Part = static_cast<float>(Creature->Experience) * Share / static_cast<float>(Takers.Num());
-		// (Rounded down only when it is split: one taker, the owner or a member alone, has it whole, rounded as always.)
-		const bool bSplit = Takers.Num() > 1;
-		auto PartFor = [bSplit, Part](const UBSCombatComponent* Member)
+		// In synced groups use the highest present level for the kill and help lower levels catch up.
+		const bool bShareXP = ABSGameState::Rule(this, TEXT("share_xp"), 1) != 0;
+		const bool bSplit = bShareXP && Takers.Num() > 1;
+		const bool bSync = bSplit && ABSGameState::Rule(this, TEXT("sync_group"), 0);
+		int32 RewardLevel = Killer->GetLevel();
+		if (bSync)
 		{
-			const float Worth = Part * Member->GetKillExperienceFactor();
+			RewardLevel = 1;
+			for (const UBSCombatComponent* Member : Takers) RewardLevel = FMath::Max(RewardLevel, Member->GetLevel());
+		}
+		float Share = Data.KillExperienceShare(Unit->GetLevel(), RewardLevel);
+		if (Unit->GetLevel() < RewardLevel)
+			Share *= 1.f - ABSGameState::Rule(this, TEXT("lower_penalty"), 0) / 100.f;
+		const float EliteScale = Creature->RuleScale(this, EBSCreatureStat::Experience);
+		const float Part = static_cast<float>(Creature->Experience) * Share * EliteScale / (bShareXP ? static_cast<float>(Takers.Num()) : 1.f);
+		// (Rounded down only when it is split: one taker, the owner or a member alone, has it whole, rounded as always.)
+		const float Catchup = bSync ? ABSGameState::Rule(this, TEXT("catchup"), 50) / 100.f : 0.f;
+		auto PartFor = [bSplit, Part, RewardLevel, Catchup](const UBSCombatComponent* Member)
+		{
+			const float Worth = Part * Member->GetKillExperienceFactor() * (Member->GetLevel() < RewardLevel ? 1.f + Catchup : 1.f);
+			if (Worth >= static_cast<float>(MAX_int32)) return MAX_int32;
 			return bSplit ? FMath::FloorToInt32(Worth + 0.001f) : FMath::RoundToInt32(Worth);
 		};
 		const bool bKillerTakes = Takers.Contains(Killer);
-		const int32 Gained = bKillerTakes ? PartFor(Killer) : 0;
+		const int32 KillerLevel = Killer->GetLevel();
+		const int32 Gained = bKillerTakes ? Killer->GiveExperience(PartFor(Killer), Creature->Name, UBSCombatComponent::EExperienceSource::Combat) : 0;
 		if (Creature->Experience > 0)
 		{
-			Note(FString::Printf(TEXT("%s (level %d) killed by %s (level %d): %d x %.2f%s x %.2f = %d experience"), *Unit->GetUnitName(), Unit->GetLevel(),
-				*Killer->GetUnitName(), Killer->GetLevel(), Creature->Experience, Share,
+			Note(FString::Printf(TEXT("%s (level %d) killed by %s (level %d): %d x %.2f%s x %.2f before world rules, %d experience granted"), *Unit->GetUnitName(), Unit->GetLevel(),
+				*Killer->GetUnitName(), KillerLevel, Creature->Experience, Share,
 				bShared ? *FString::Printf(TEXT(" / %d (shared)"), Takers.Num()) : TEXT(""), Killer->GetKillExperienceFactor(), Gained));
 		}
 		if (Killer->IsPlayer())
 		{
 			const int32 Count = LastKillExperience.Count + 1;
-			LastKillExperience = { Unit->GetCreatureId(), Unit->GetLevel(), Killer->GetLevel(), Creature->Experience, Share, Killer->GetKillExperienceFactor(), Gained, Count };
-		}
-		if (bKillerTakes)
-		{
-			Killer->GiveExperience(Gained, Creature->Name);
+			LastKillExperience = { Unit->GetCreatureId(), Unit->GetLevel(), KillerLevel, Creature->Experience, Share, Killer->GetKillExperienceFactor(), Gained, Count };
 		}
 		// An accessory's "health back on a kill" (acc-001): a share of his greatest health, as a heal of his own.
 		static const FName KillHealSkill(TEXT("kill_heal"));
@@ -1265,8 +1289,23 @@ void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent*
 				}
 			}
 		}
-		UBSCombatComponent* Looter = Killer;
-		if (!FBSNet::IsSinglePlayer(GetWorld()))
+		if (Creature->Rank == EBSCreatureRank::WorldBoss && ABSGameState::Rule(this, TEXT("wb_ranking"), 0))
+		{
+			const FString Scores = Unit->BossRanking();
+			if (!Scores.IsEmpty())
+			{
+				const FString Result = Creature->Name + Scores;
+				Note(Result);
+				if (auto* Realm = UBSNetRealm::Get(this)) Realm->Announce(Result);
+			}
+		}
+		// Mode 1 defers the party rotation only while the original tag has priority and its owner is present.
+		const int32 LootMode = ABSGameState::Rule(this, TEXT("loot_mode"), 0);
+		const bool bBossLoot = Creature->Rank == EBSCreatureRank::WorldBoss && ABSGameState::Rule(this, TEXT("wb_personal"), 0);
+		const bool bPersonal = bBossLoot || LootMode == 2;
+		const int32 MinimumShare = bBossLoot ? ABSGameState::Rule(this, TEXT("wb_share"), 1) : 0;
+		UBSCombatComponent* Looter = bKillerTakes ? Killer : Takers[0];
+		if (!bPersonal && !(LootMode == 1 && bOwnerPriority && bKillerTakes) && !FBSNet::IsSinglePlayer(GetWorld()))
 		{
 			// (In a party the turn goes on with every kill of his party's, one he takes alone too, near or far; with no
 			// party the answer is the owner.)
@@ -1277,6 +1316,14 @@ void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent*
 			}
 			Looter = Takers[FBSPartyQuestion::PickLooter(GetWorld(), Killer->GetOwner(), Heroes)];
 		}
+		TArray<UBSCombatComponent*, TInlineAllocator<FBSPartyRules::MostMembers>> Looters;
+		for (UBSCombatComponent* Member : Takers)
+		{
+			if (bPersonal ? Unit->HasBossShare(Member, MinimumShare) : Member == Looter)
+			{
+				Looters.Add(Member);
+			}
+		}
 		if (bShared)
 		{
 			for (UBSCombatComponent* Member : Takers)
@@ -1284,25 +1331,27 @@ void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent*
 				int32 Got = Gained;
 				if (Member != Killer)
 				{
-					Got = PartFor(Member);
+					Got = bShareXP ? Member->GiveExperience(PartFor(Member), Creature->Name, UBSCombatComponent::EExperienceSource::Combat) : 0;
 					Note(FString::Printf(TEXT("%s shares the kill of %s: %d experience"), *Member->GetUnitName(), *Unit->GetUnitName(), Got));
-					Member->GiveExperience(Got, Creature->Name);
 				}
 				FBSKillShare Each;
 				Each.Unit = Unit;
 				Each.Member = Member;
 				Each.bOwner = Member == Killer;
 				Each.Experience = Got;
-				Each.bLoot = Member == Looter;
+				Each.bLoot = Looters.Contains(Member);
 				OnKillShared.Broadcast(Each);
 			}
 		}
-		RollDrops(*Creature, [this, Looter](FName Item, int32 Count)
+		for (UBSCombatComponent* Recipient : Looters)
 		{
-			Note(FString::Printf(TEXT("%s receives %d x %s"), *Looter->GetUnitName(), Count, *Item.ToString()));
-			TGuardValue<bool> Giving(bGivingLoot, true);
-			Looter->OnLootReceived.Broadcast(Looter, Item, Count);
-		});
+			RollDrops(*Creature, [this, Recipient](FName Item, int32 Count)
+			{
+				Note(FString::Printf(TEXT("%s receives %d x %s"), *Recipient->GetUnitName(), Count, *Item.ToString()));
+				TGuardValue<bool> Giving(bGivingLoot, true);
+				Recipient->OnLootReceived.Broadcast(Recipient, Item, Count);
+			}, Recipient);
+		}
 	}
 	if (Unit == PlayerCombat.Get())
 	{
@@ -1310,13 +1359,72 @@ void UBSCombatSubsystem::NoteDeath(UBSCombatComponent* Unit, UBSCombatComponent*
 	}
 }
 
-void UBSCombatSubsystem::RollDrops(const FBSCreatureSpec& Creature, TFunctionRef<void(FName Item, int32 Count)> Give)
+void UBSCombatSubsystem::RollDrops(const FBSCreatureSpec& Creature, TFunctionRef<void(FName Item, int32 Count)> Give, UBSCombatComponent* Recipient)
 {
+	const int32 Daily = ABSGameState::Rule(this, TEXT("reward_limit"), 0);
+	const int32 Lock = Creature.Rank == EBSCreatureRank::WorldBoss ? ABSGameState::Rule(this, TEXT("wb_lock"), 0) : 0;
+	const bool bFarm = ABSGameState::Rule(this, TEXT("farm_limit"), 0) != 0;
+	const bool bPity = ABSGameState::Rule(this, TEXT("pity"), 0) != 0;
+	bool bOptional = true;
+	int32* Misses = nullptr;
+	if (Recipient && (Daily || Lock || bFarm || bPity))
+	{
+		auto* State = GetWorld()->GetGameState<ABSGameState>();
+		int64 Id = 0;
+		auto* History = State ? State->LootHistoryFor(Recipient, Id) : nullptr;
+		const int64 UTC = FDateTime::UtcNow().ToUnixTimestamp();
+		bOptional = History && (!Daily || History->Rolls < Daily) && (!Lock || UTC - History->LastBoss >= int64(Lock) * 3600);
+		if (bOptional && bFarm)
+		{
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (History->Species != Creature.Id || Now - History->Started >= 60.)
+			{
+				History->Species = Creature.Id;
+				History->Started = Now;
+				History->Repeat = 0;
+			}
+			bOptional = ++History->Repeat <= 10;
+		}
+		if (bOptional && (Daily || Lock))
+		{
+			auto Next = *History;
+			if (Daily) ++Next.Rolls;
+			if (Lock) Next.LastBoss = UTC;
+			bOptional = State->SaveLootHistory(Id, Next);
+			if (bOptional) *History = Next;
+		}
+		if (bOptional && bPity) Misses = &Recipient->OptionalDropMisses;
+	}
+	static const FName Silver(TEXT("silver"));
+	const float LootScale = (Recipient ? ABSGameState::EffectiveRule(Recipient, TEXT("loot_percent"), 100) : ABSGameState::Rule(this, TEXT("loot_percent"), 100)) / 100.f * Creature.RuleScale(this, EBSCreatureStat::Loot);
+	const UBSItemSubsystem* Items = UBSItemSubsystem::Get(this);
 	for (const FBSDropSpec& Drop : Creature.Drops)
 	{
-		if (Random.FRand() <= Drop.Chance)
+		// Guaranteed drops can be required to complete a quest. Coin has its own amount rule.
+		const bool bCoin = Drop.Item == Silver;
+		if (!bOptional && (bCoin || Drop.Chance < 1.f)) continue;
+		float Chance = Drop.Chance;
+		if (!bCoin && Chance < 1.f)
 		{
-			Give(Drop.Item, Random.RandRange(Drop.CountMin, FMath::Max(Drop.CountMax, Drop.CountMin)));
+			const FBSItemSpec* Item = Items ? Items->FindItem(Drop.Item) : nullptr;
+			// The UI groups tiers 0 and 1 together. Keep separate rates for basic goods and tier-one gear.
+			const int32 Tier = Item ? Item->Tier : 0;
+			const TCHAR* Key = Tier >= 4 ? TEXT("drop_legendary") : Tier == 3 ? TEXT("drop_epic")
+				: Tier == 2 ? TEXT("drop_rare") : Tier == 1 ? TEXT("drop_uncommon") : TEXT("drop_common");
+			Chance = FMath::Min(1.f, Chance * LootScale * (ABSGameState::Rule(this, Key, 100) / 100.f));
+		}
+		if (Chance <= 0.f) continue;
+		const bool bProtect = Misses && !bCoin && Chance < 1.f;
+		const bool bWon = (bProtect && *Misses >= 19) || Random.FRand() <= Chance;
+		if (bProtect) *Misses = bWon ? 0 : *Misses + 1;
+		if (bWon)
+		{
+			const int32 Rolled = Random.RandRange(Drop.CountMin, FMath::Max(Drop.CountMax, Drop.CountMin));
+			const int32 Count = bCoin ? BSWorldRuleMath::Reward(Rolled, ABSGameState::Rule(this, TEXT("gold_percent"), 100)) : Rolled;
+			if (Count > 0)
+			{
+				Give(Drop.Item, Count);
+			}
 		}
 	}
 }
@@ -1407,7 +1515,7 @@ float UBSCombatSubsystem::GetPlayerReviveLeft() const
 	const UBSCombatComponent* Player = PlayerCombat.Get();
 	// A client counts the time as its copy of the unit does: the server's count is the one that stands him up.
 	const float DeadFor = (Player && FBSNet::IsJoinedClient(GetWorld())) ? Player->GetSecondsDead() : PlayerDeadSeconds;
-	return (Player && Player->IsDead()) ? FMath::Max(UBSCombatSettings::Get()->PlayerReviveSeconds - DeadFor, 0.f) : 0.f;
+	return (Player && Player->IsDead()) ? FMath::Max(Player->GetReviveDelay() - DeadFor, 0.f) : 0.f;
 }
 
 FVector UBSCombatSubsystem::FindRevivePoint(const FVector& From, FString& OutPlaceName, TOptional<float>* OutYaw) const
@@ -1632,7 +1740,7 @@ void UBSCombatSubsystem::Tick(float DeltaTime)
 				}
 				// What this beat would do to him; a beat that would do nothing does not count as his beat, so it cannot
 				// keep another caster's circle of the same skill from him.
-				const bool bFriend = Unit->GetFaction() == Source->GetFaction();
+				const bool bFriend = Unit->GetFaction() == Source->GetFaction() && !Source->IsHostileTo(Unit);
 				const float Heal = FMath::RoundToFloat(Beat.Skill.HealPerSecond * Beat.HealPower);
 				const float Hurt = FMath::RoundToFloat(Beat.Skill.DamagePerSecond * Beat.DamagePower * Source->GetDamageBuffMultiplier());
 				const bool bHeals = bFriend && Heal >= 1.f && Unit->GetHealth() < Unit->GetMaxHealth();
@@ -1704,7 +1812,7 @@ void UBSCombatSubsystem::Tick(float DeltaTime)
 		if (Player->IsDead())
 		{
 			PlayerDeadSeconds += DeltaTime;
-			if (PlayerDeadSeconds >= UBSCombatSettings::Get()->PlayerReviveSeconds)
+			if (PlayerDeadSeconds >= Player->GetReviveDelay())
 			{
 				ReleasePlayer();
 			}

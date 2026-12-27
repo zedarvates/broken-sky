@@ -1,0 +1,4 @@
+2.0 EnableCheats
+9.0 BSNetSee back who=Vaenor
+12.0 shot realm_2c_back
+90.0 quit

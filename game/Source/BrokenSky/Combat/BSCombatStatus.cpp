@@ -161,7 +161,7 @@ void UBSCombatSubsystem::AppendGroundStatuses(const UBSCombatComponent& Unit, TA
 		{
 			continue;
 		}
-		const bool bFriend = Unit.GetFaction() == Source->GetFaction();
+		const bool bFriend = Unit.GetFaction() == Source->GetFaction() && !Source->IsHostileTo(&Unit);
 		if (bFriend ? Field.Skill.HealPerSecond <= 0.f :
 			(!Source->IsHostileTo(&Unit) || (Unit.GetFaction() == EBSFaction::Neutral && !Unit.IsInCombat()) || Field.Skill.DamagePerSecond <= 0.f))
 		{

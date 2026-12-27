@@ -29,8 +29,11 @@ bool FBSNetCall::IsCode(const FString& Word)
 	static const TCHAR* Codes[] = { TEXT("bad_request"), TEXT("too_fast"), TEXT("unavailable"), TEXT("login_refused"),
 		TEXT("email_invalid"), TEXT("password_invalid"), TEXT("email_unconfirmed"), TEXT("mail_failed"), TEXT("code_invalid"), TEXT("test_logins_off"), TEXT("session_unknown"), TEXT("realm_unknown"),
 		TEXT("name_taken"), TEXT("name_short"), TEXT("name_long"), TEXT("name_letters"), TEXT("name_refused"), TEXT("too_many_heroes"), TEXT("identity_refused"), TEXT("hero_unknown"), TEXT("hero_online"),
+		TEXT("ip_restricted"), TEXT("realm_banned"), TEXT("admin_denied"), TEXT("account_unknown"), TEXT("already_banned"), TEXT("ban_unknown"),
 		TEXT("realm_full"), TEXT("realm_down"), TEXT("realm_refused"), TEXT("realm_replaced"), TEXT("ticket_unknown"), TEXT("ticket_used"), TEXT("ticket_old"), TEXT("wrong_realm"), TEXT("version_old"),
-		TEXT("not_here"), TEXT("no_ticket"), TEXT("hero_refused"), TEXT("odycer_unavailable"), TEXT("terms_required") };
+		TEXT("not_here"), TEXT("no_ticket"), TEXT("hero_refused"), TEXT("odycer_unavailable"), TEXT("terms_required"),
+		TEXT("guild_name_taken"), TEXT("guild_name_invalid"), TEXT("guild_unknown"), TEXT("guild_full"),
+		TEXT("not_in_guild"), TEXT("already_in_guild"), TEXT("no_permission") };
 	for (const TCHAR* Code : Codes)
 	{
 		if (Word.Equals(Code, ESearchCase::CaseSensitive))

@@ -1,0 +1,147 @@
+# L_Dev, isolated test profile, BS_PLUGIN_ADMIN_PREVIEW=1 for the plugin snapshot.
+#! -Extra -BSDragFixtures
+#! -Extra -BSSaveSlot=Test_WindowDragAll
+1.0 BSUIScale 1.0
+1.1 BSUIShow all 1
+1.2 BSCombatClass cl_knight
+1.3 BSUITrainerRule 1
+1.5 BSUIHelpForget 0
+2.0 BSUIWindow bag 1
+2.7 BSDragCheck bag SBSBagWindow -90 -50
+3.3 BSUIExpect moved.bag yes
+3.4 BSUIClick bag 0.17 0.085
+4.2 BSDragCheck market SBSMarket 32 16
+4.8 shot drag_01_market
+5.5 BSUIKey Escape
+5.8 BSUIWindow bag 0
+6.0 BSUIWindow character 1
+6.6 BSDragCheck character SBSCharacterWindow 75 28
+7.2 shot drag_02_character
+7.9 BSUIWindow character 0
+8.0 BSUIWindow log 1
+8.6 BSDragCheck log SBSQuestLog 70 30
+9.2 shot drag_03_log
+9.9 BSUIWindow log 0
+10.0 BSUIWindow skills 1
+10.7 BSDragCheck skills SBSSkillsWindow 75 18
+11.3 shot drag_04_skills
+12.0 BSUIWindow skills 0
+12.2 BSUIWindow atlas 1
+12.9 BSDragCheck atlas SBSAtlasWindow 64 26
+13.5 shot drag_05_atlas
+14.2 BSUIWindow atlas 0
+14.3 BSDragFixture mail
+14.9 BSDragCheck mail SBSMailWindow -90 45
+15.5 shot drag_06_mail
+16.2 BSUIKey Escape
+16.6 BSDragFixture pictures
+17.3 BSDragCheck pictures SBSPictureWindow 65 20
+17.9 shot drag_07_pictures
+18.6 BSUIKey Escape
+19.0 BSQuestShow q_home_before_dark handin
+19.6 BSDragCheck quest SBSQuestWindow 80 20
+20.2 shot drag_08_quest
+20.9 BSQuestShow q_home_before_dark close
+21.2 BSDragFixture mount
+21.8 BSDragCheck mount SBSMountWindow 90 18
+22.4 shot drag_09_mount
+23.1 BSUIKey Escape
+23.5 BSDragFixture guild
+24.1 BSDragCheck guild SBSGuildWindow 90 20
+24.7 shot drag_10_guild
+25.4 BSUIKey Escape
+25.8 BSDragFixture board
+26.4 BSDragCheck board SBSBoardWindow 80 -42
+27.0 shot drag_11_board
+27.7 BSUIKey Escape
+28.2 BSNpcGoto ossenka 240
+29.4 BSUIShop npc_ossenka
+30.0 BSDragCheck vendor SBSVendorWindow 60 15
+30.6 BSUIWindow character 1
+31.2 BSDragCheck character2 SBSCharacterWindow 65 20
+31.8 shot drag_12_vendor
+32.5 BSUIWindow character 0
+32.6 BSUIShop none
+33.0 BSNpcGoto haathek 240
+34.2 BSUIShop npc_haathek
+34.9 BSDragCheck trainer SBSTrainerWindow 85 25
+35.5 shot drag_13_trainer
+36.2 BSUIShop none
+36.4 BSBagGive it_travellers_pack 1
+36.6 BSBagUse it_travellers_pack
+36.8 BSUIWindow bag 1
+37.4 BSDragCheck bag32 SBSBagWindow -100 -50
+38.0 shot drag_14_bag32
+38.7 BSUIWindow bag 0
+39.0 BSDragFixture group
+39.7 BSDragCheck group SBSGroupAsk 70 35
+40.3 shot drag_15_group
+41.0 BSDragFixture endgroup
+42.0 BSDragFixture invite
+42.7 BSDragCheck invite SBSP2PTradeLayer 80 30
+43.3 shot drag_16_invite
+44.0 BSDragFixture trade
+44.7 BSDragCheck trade SBSP2PTradeLayer -120 -25
+45.3 shot drag_17_trade
+46.0 BSDragFixture endtrade
+46.5 BSDragFixture jobs
+47.1 BSDragCheck jobs SBox 80 15
+47.7 shot drag_18_jobs
+48.4 BSDragFixture closejobs
+48.8 BSDragFixture plugin
+49.5 BSDragCheck plugin SBox 65 12
+50.1 shot drag_19_plugin
+50.8 BSDragFixture plugin
+51.2 BSUIKey F1
+51.9 BSDragCheck admin SBSDevPanel 80 12
+52.5 shot drag_20_admin
+53.2 BSUIKey Escape
+53.8 BSUIWindow map 1
+54.6 BSDragCheck map SBSMapWindow -70 12
+55.2 BSUIExpectMap zoom 1 0.001
+55.3 shot drag_21_map
+56.0 BSUIWindow map 0
+56.5 BSUIWindow menu 1
+57.2 BSUIClick pause 0.5 0.663
+57.9 BSDragCheck quit SBSPauseLayer 65 28
+58.5 shot drag_22_quit
+59.2 BSUIKey Escape
+59.6 BSUIWindow menu 0
+60.0 BSUIWindow settings 1
+60.8 BSDragCheck settings SBSPauseLayer -135 -45
+61.4 shot drag_23_settings
+62.1 BSUIWindow settings 0
+62.6 BSUIWindow menu 1
+63.3 BSDragCheck menu SBSPauseLayer 70 17
+63.9 shot drag_24_menu
+64.6 BSUIClick pause 0.5 0.77
+65.3 BSDragCheck guide SBSPauseLayer 85 45
+65.9 shot drag_25_guide
+66.6 BSUIKey Escape
+67.0 BSUIWindow menu 0
+67.5 BSOnlineEndShow lost
+68.1 shot drag_26_a_online
+68.8 BSUIDrag screen 0.5 0.355 0.60 0.415
+69.4 shot drag_26_b_online
+70.1 BSOnlineEndShow none
+# L_Dev has no ground at the pentagram. Finish before the one-second fall recovery.
+72.0 BSDemonGo centre
+72.0 BSDragFixture riddle
+72.35 BSDragCheck riddle SBSDemonRiddleWindow 78 22
+72.69 shot drag_27_riddle
+72.78 BSDemonCloseRiddle
+72.83 BSNpcGoto haathek 240
+75.5 BSDemonSet 31 0 1
+76.2 BSDragCheck choice SBSDemonChoiceWindow 90 15
+76.8 shot drag_28_choice
+77.5 BSDemonSet 0 0 0
+78.0 BSUIChatOpen
+78.3 BSDragFixture hoverchat
+78.9 BSDragCheck chat SBSChatWindow 80 -60
+79.5 shot drag_29_chat
+80.2 BSUIChatClose
+80.5 BSUITitle 1
+83.5 BSUIClick screen 0.88 0.829
+84.2 BSDragCheck reader SBSTitleLayer 90 42
+84.8 shot drag_30_reader
+86.0 quit

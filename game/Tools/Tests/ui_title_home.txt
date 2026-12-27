@@ -1,0 +1,17 @@
+#! -Extra -BSTitle
+# First screen: login panel with Remember account name, Breaking news card, server lamp and footer links.
+0.5 BSUIScale 1.0
+0.6 BSUIDebug 1
+2.0 BSUIState
+2.4 shot title_home_01
+# Tick Remember account name (the row under the password field), then untick it to leave no saved account behind.
+3.0 BSUIClick screen 0.2344 0.6639
+3.6 shot title_home_02_remembered
+4.2 BSUIClick screen 0.2344 0.6639
+4.8 shot title_home_03_unchecked
+# The Breaking news card opens the news reader; Escape puts it away.
+5.4 BSUIClick screen 0.875 0.32
+6.0 shot title_home_04_news_reader
+6.8 BSUIKey Escape
+7.4 shot title_home_05_reader_closed
+8.4 quit

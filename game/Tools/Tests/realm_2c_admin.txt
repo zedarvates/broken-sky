@@ -1,0 +1,34 @@
+# 2C.1 and 2C.2, disposable fixtures only. See docs/REALM_ADMIN_2C.md
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -153059 56951 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Dashboard
+14.0 BSDevClick Accounts
+17.0 shot realm_2c_directory
+18.0 BSDevClick Type search
+19.0 BSDev query Vae
+20.0 BSDevClick Find
+22.0 shot realm_2c_search
+23.0 BSDevClick #3
+26.0 shot realm_2c_profile
+27.0 BSDevClick Write text
+28.0 BSDev query Test note
+29.0 BSDevClick Note
+31.0 BSDevClick Write text
+32.0 BSDev query Respect others
+33.0 BSDevClick Warn
+37.0 BSDevClick Ban account
+38.0 BSDevClick Spam
+39.0 shot realm_2c_confirm
+40.0 BSDevClick Confirm ban
+45.0 BSDevClick Refresh profile
+47.0 shot realm_2c_banned
+48.0 BSDev page Dashboard
+50.0 BSDevClick Server controls
+52.0 BSDevClick 30 seconds
+54.0 BSDevClick Confirm restart
+58.0 shot realm_2c_countdown
+79.0 shot realm_2c_restart
+105.0 quit

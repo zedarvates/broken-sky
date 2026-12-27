@@ -429,6 +429,13 @@ struct FBSUIModel
 	bool bSkillsOpen = false;
 	double SkillsChanged = -1000.0;
 	TArray<FBSUISkillRow> SkillRows;
+	/** The atlas (the adventure guide): open, when it last opened or closed, and the page (0 chronicle … 5 the road). */
+	bool bAtlasOpen = false;
+	double AtlasChanged = -1000.0;
+	int32 AtlasPage = 0;
+	/** The mail window beside the minimap. There is no post in the world yet: the window says so. */
+	bool bMailOpen = false;
+	double MailChanged = -1000.0;
 	/** A place of the action bar being dragged (-1 none) and the pointer where it is now, in desktop pixels. */
 	int32 BarDragFrom = INDEX_NONE;
 	FVector2f BarDragAbsolute = FVector2f::ZeroVector;
@@ -861,6 +868,10 @@ public:
 	/** Leave the game (the menu's last button). */
 	void QuitGame();
 
+	void ShowMarket(bool bOpen, const FString& Search = FString());
+	bool bMarketOpen = false;
+	FString MarketSearch;
+	int32 MarketOpening = 0;
 	void ToggleBag() { SetWindowOpen(TEXT("bag"), !Model.bBagOpen); }
 	void ToggleMap() { SetWindowOpen(TEXT("map"), !Model.bMapOpen); }
 
@@ -1117,6 +1128,12 @@ public:
 
 	/** The skills window (key P). */
 	void ToggleSkills() { SetWindowOpen(TEXT("skills"), !Model.bSkillsOpen); }
+
+	/** Open the atlas on a page (0 chronicle, 1 record, 2 standing, 3 trades, 4 talents, 5 the road). A page change while it is open does not play the window again. */
+	void OpenAtlas(int32 Page);
+
+	/** The mail window beside the minimap. */
+	void SetMailOpen(bool bOpen);
 
 	/** The right button on a bag slot at a trader: pressed (the hold begins; false when no trader's window shows, and
 	 *  the press is a plain right click), let go over the same slot or not, or given up. Let go before SellHoldSeconds

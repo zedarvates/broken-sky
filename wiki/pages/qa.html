@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en" data-game-theme="custom" data-root="../" data-route="qa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Quality assurance · The Broken Sky wiki</title>
+<link rel="icon" href="../media/films/steam/logo-the_broken_sky_logo.webp">
+<link rel="stylesheet" href="../tokens.css?v=96cdbb39">
+<link rel="stylesheet" href="../article.css?v=3b8b6efc">
+<link rel="stylesheet" href="qa.css">
+<script src="../frame.js?v=1a3d457d" defer></script>
+<script src="../article.js?v=fe603c29" defer></script>
+<script src="qa.js" defer></script>
+</head>
+<body class="doc">
+<a class="wiki-bar" href="../index.html#qa" hidden><img src="../media/films/steam/logo-the_broken_sky_logo.webp" width="34" height="24" alt=""><span><b>The Broken Sky</b> game wiki</span><i>Open with the menu</i></a>
+<div class="page">
+<article class="article">
+<header class="page-head">
+<p class="kicker">The making · QA field guide</p>
+<h1>Quality assurance</h1>
+<p class="lead">If a hero falls through the road on the way to Maera, can they get back up? Can they reload without losing the quest or claiming the reward twice?</p>
+<div class="meta"><span class="chip">AAA test plan</span><span>18 cases</span><span>Win64</span><span>Solo and private realm</span></div>
+</header>
+<h2 id="campaign">Test campaign</h2>
+<p>Choose one build and one configuration. Start with the first check in scope. Stop dependent work if it fails. Use a fresh test profile. The plan, build and configuration lock when you record results.</p>
+<section id="sheet" hidden aria-label="Campaign record">
+<div class="fields">
+<label>Test plan<select id="plan">
+<option value="solo">Development · Solo</option>
+<option value="dev">Development · Smoke only</option>
+<option value="view">Development · Movement and HUD</option>
+<option value="net">Development · Private realm</option>
+<option value="rc">Shipping · Release candidate</option>
+</select></label>
+<label>Build ID<input id="build" placeholder="Revision or package ID" maxlength="120"></label>
+<label>Configuration<input id="config" placeholder="Machine, map, language, input"></label>
+<label>Scope and owner<input id="owner" placeholder="Tester alias, change, spec revision"></label>
+</div>
+<div class="score" aria-live="polite"><strong id="verdict"></strong><span id="counts"></span></div>
+<progress id="progress" aria-label="Cases passed"></progress>
+<div class="actions"><button id="export" type="button">Download report (.md)</button><button id="archive" type="button">Save campaign (.json)</button><button id="reset" type="button">New campaign</button></div>
+<small id="storage">Export before leaving. Use evidence IDs only. Keep credentials, private paths and saves out of the report.</small>
+<div class="actions imports">
+<button id="resume" type="button">Resume campaign</button><button id="compare" type="button">Compare builds</button>
+<button id="detach" type="button" hidden>Remove reference</button>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<a href="#history">How it works</a><a href="#runners">Script instructions</a>
+</div>
+<div role="status" id="notice"></div>
+<div id="comparison" hidden><strong id="reference"></strong><p id="changes"></p><ul id="differences"></ul></div>
+</section>
+<noscript>All procedures are readable below. Enable JavaScript for the local checklist and Markdown export.</noscript>
+<p><b>Pass</b> requires a matching observation and evidence. <b>Fail</b> means you saw a discrepancy. <b>Blocked</b> means a prerequisite prevented the test. Keep untested cases open. Cases outside the selected plan remain available for reference.</p>
+<p>Before each change, the QA lead maps the design rule to a case ID, a starting state and an expected result. Record the design revision and any exclusions. Start with world access, progression and save integrity. Add cases for uncovered features before claiming coverage.</p>
+<template id="result">
+<div class="record">
+<label>Result<select data-field="status"><option>Untested</option><option>Pass</option><option>Fail</option><option>Blocked</option></select></label>
+<label>Observation and evidence<input data-field="note" placeholder="Observed result · capture or log ID"></label>
+<div class="issue" hidden>
+<label>Severity<select data-field="severity"><option value="">Assess impact</option><option>Critical</option><option>Major</option><option>Minor</option></select></label>
+<label>Priority<select data-field="priority"><option value="">Set priority</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select></label>
+<label>Bug or blocker<textarea rows="3" data-field="ticket" placeholder="ID, steps, actual vs expected, occurrences/attempts, workaround, owner, retest"></textarea></label>
+</div>
+</div>
+</template>
+<h2 id="first-check">Can testing start?</h2>
+<details id="DEV-01" data-plans="dev view solo net" open>
+<summary><small>DEV-01</small> Walk, ride and jump</summary>
+<div class="procedure">
+<p>Run smoke.txt on L_Dev in Development. Check exit code 0, the final <code>script ran to its end: True</code> and the log for errors. Inspect all three PNGs in <code>game/Saved/Tests/</code>.</p>
+<p><strong>Expected</strong> · At 4.3 s the hero has walked, at 9.1 s the rider is seated, at 11.6 s the hero is airborne after dismount. Record each image name and your verdict. This covers the test level only.</p>
+</div>
+</details>
+<details id="FQA-01" data-plans="solo net rc">
+<summary><small>FQA-01</small> Enter the valley</summary>
+<div class="procedure">
+<p>On L_Zone start a new test hero from the title, reach Valley Gate, move, turn and speak to Hegga. For a realm use a private test account. On Shipping use the public controls.</p>
+<p><strong>Expected</strong> · The correct hero spawns above ground, responds to input and sees the quest offer. Capture the route and load time. If the level is unavailable mark Blocked and stop the dependent checks.</p>
+</div>
+</details>
+<details id="HUD-01" data-plans="view solo net rc">
+<summary><small>HUD-01</small> Keep travel buttons clear at 720p</summary>
+<div class="procedure">
+<p>At 1280 × 720, inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.</p>
+<p><strong>Expected</strong> · No round menu button covers either travel slot or key label. Keep the three views. Track click behaviour separately as described in <a href="#qa-hud-001">QA-HUD-001</a>.</p>
+</div>
+</details>
+<h2 id="journey">The first quest and the road home</h2>
+<details id="FQA-02" data-plans="solo net rc">
+<summary><small>FQA-02</small> Claim the first reward once</summary>
+<div class="procedure">
+<p>Record the initial XP, purse and bag. Accept <a href="quests.html#q-the-reeves-welcome">The Reeve’s Welcome</a> at Hegga. Walk to the Five Hands Fountain, speak to Maera, turn in and speak again.</p>
+<p><strong>Expected</strong> · The tracker leads to Maera. The change is exactly 55 XP, 5 silver, one Reeve’s Badge and two Millwheel Loaves. No second grant. Keep before and after counts. Reconcile any design change against <code>q_the_reeves_welcome</code> in quests.json.</p>
+</div>
+</details>
+<details id="SAVE-01" data-plans="solo net rc">
+<summary><small>SAVE-01</small> Return to the same hero</summary>
+<div class="procedure">
+<p>After FQA-02 let the save finish. Leave normally, restart, select the same test hero and revisit Maera. Then switch to a second fresh hero.</p>
+<p><strong>Expected</strong> · The first hero keeps exactly one reward and the completed quest. The other hero has independent progress. Compare both snapshots. In a realm also check that the local solo profile stayed unchanged.</p>
+</div>
+</details>
+<details id="3C-01" data-plans="solo net rc">
+<summary><small>3C-01</small> Test the rider, controls and camera</summary>
+<div class="procedure">
+<p>With an earned mount ride the road from Dawnglade. Turn the camera against a wall, dismount on a slope and jump near a seam. Repeat on foot from the same landmark.</p>
+<p><strong>Expected</strong> · The hero stays on solid ground, the camera recovers and movement resumes. Keep matching views and a clip through the transition. Log position, approach angle and whether the hero can escape.</p>
+</div>
+</details>
+<details id="UI-01" data-plans="solo net rc">
+<summary><small>UI-01</small> Recover from overlapping inputs</summary>
+<div class="procedure">
+<p>Open the bag with B and close it with Escape. Repeat with the two keys nearly simultaneous, then in reverse order. Try again after changing a <a href="controls.html">binding</a>.</p>
+<p><strong>Expected</strong> · Each visible prompt matches the active binding. The player can close every layer and walk. No lost focus, hidden blocker or accidental item use. Record key order and a short clip.</p>
+</div>
+</details>
+<details id="FQA-03" data-plans="solo rc">
+<summary><small>FQA-03</small> Finish the journey</summary>
+<div class="procedure">
+<p>Follow the main quest chain from a fresh start through Highcrown. Earn the glider and fly back to Dawnglade. Record each hand-in and any help needed.</p>
+<p><strong>Expected</strong> · Every required objective can be reached in order without developer commands. The final landing restores movement. Keep the quest log and the last safe point before any interruption.</p>
+</div>
+</details>
+<h2 id="multiplayer">Two players, one world</h2>
+<details id="NET-01" data-plans="net rc">
+<summary><small>NET-01</small> Agree on a fight</summary>
+<div class="procedure">
+<p>A and B target the same Furrow Boar. A casts Rune Bolt. Compare damage, death and recovery on both clients and the server. Repeat with delay and loss. In Development use online_fight.</p>
+<p><strong>Expected</strong> · Both clients converge on one result per hit and one death. Keep both completions and the server comparison for each network profile. Record client and server builds.</p>
+</div>
+</details>
+<details id="NET-02" data-plans="net rc">
+<summary><small>NET-02</small> Keep quest progress private</summary>
+<div class="procedure">
+<p>Have A accept a quest while B waits. Form a party, let A turn it in and leave the party. Reconnect A. Swap roles on fresh heroes. Use online_quests for the scripted part.</p>
+<p><strong>Expected</strong> · Only the eligible hero gains personal credit, exactly once across reconnect. Compare both journals and server state. Keep the party and reconnect observations separate from the scripted checks.</p>
+</div>
+</details>
+<details id="NET-03" data-plans="net rc">
+<summary><small>NET-03</small> Balance both sides of a trade</summary>
+<div class="procedure">
+<p>Start A with 17 silver and three road biscuits, B with 15 silver and none. A offers two biscuits and 5 silver for 10 silver. Cancel once, then complete once. Repeat on a delayed link.</p>
+<p><strong>Expected</strong> · Cancel changes nothing. A ends with 22 silver and one biscuit, B with 10 and two. Compare both ledgers after reconnect. The Development script online_p2p_trade also checks rejection on overflow.</p>
+</div>
+</details>
+<h2 id="presentation">Language, access and performance</h2>
+<details id="LQA-01" data-plans="solo rc">
+<summary><small>LQA-01</small> Read the quest in context</summary>
+<div class="procedure">
+<p>A fluent reviewer follows Hegga’s offer through the journal, Maera’s reply and the bag in the target language. Compare the glossary, register, names, item counts and placeholders.</p>
+<p><strong>Expected</strong> · The same people, places and rewards are recognizable throughout. Grammar and tone fit the speaker. Flag ambiguous cultural references for review with a string ID, a screenshot and a proposed reading.</p>
+</div>
+</details>
+<details id="LQA-02" data-plans="solo rc">
+<summary><small>LQA-02</small> Fit the longest prompt</summary>
+<div class="procedure">
+<p>At 1280 × 720 and the target resolution, check the longest quest and reward lines. Switch languages, reopen the bag and test the local keyboard layout. Include right-to-left and CJK runs where shipped.</p>
+<p><strong>Expected</strong> · No clipping, missing glyphs, raw variables, reversed numbers or hidden actions. Record locale, scale and matched images. Recheck every affected language after a shared layout change.</p>
+</div>
+</details>
+<details id="UX-01" data-plans="solo rc">
+<summary><small>UX-01</small> Find the next action without sound</summary>
+<div class="procedure">
+<p>Mute in-game audio, track the first objective and navigate the bag with the supported inputs. Restore the original mix and repeat the hand-in.</p>
+<p><strong>Expected</strong> · Progress and focus remain legible without relying solely on sound or colour. The restored cue plays once and matches the action. Record missing cues separately from preferences.</p>
+</div>
+</details>
+<details id="PERF-01" data-plans="solo net rc">
+<summary><small>PERF-01</small> Measure the busiest crossing</summary>
+<div class="procedure">
+<p>Define the target machine, settings and frame-time budget before testing. Capture a cold arrival at the fountain and three warm runs of the same ride with the same crowd. Repeat after a long session.</p>
+<p><strong>Expected</strong> · Compare p95, p99, worst hitch and peak memory to the agreed limits and baseline. Keep raw traces, duration and crowd size. Mark Blocked if the target or measurements are missing.</p>
+</div>
+</details>
+<h2 id="release">Shipping and compliance</h2>
+<details id="CQA-01" data-plans="rc">
+<summary><small>CQA-01</small> Install the public package</summary>
+<div class="procedure">
+<p>On an isolated Win64 profile try a fresh install and an upgrade from the previous package using a disposable test save. Launch through the distributed entry point, play, quit and relaunch.</p>
+<p><strong>Expected</strong> · The declared build starts without editor dependencies. Progress survives the upgrade. Test scripts and the development panel are inaccessible. Keep package ID and both launch logs.</p>
+</div>
+</details>
+<details id="CQA-02" data-plans="rc">
+<summary><small>CQA-02</small> Recover from a failed save</summary>
+<div class="procedure">
+<p>In an isolated fault fixture simulate a failed write after a known good test save. Restore normal writes and reload. Never fill a shared disk, interrupt a real save or cut power.</p>
+<p><strong>Expected</strong> · The failure is visible. The previous good state loads intact and the next save succeeds. Keep the error and state comparison. Without a safe fixture mark Blocked.</p>
+</div>
+</details>
+<details id="CQA-03" data-plans="rc">
+<summary><small>CQA-03</small> Check the distribution target</summary>
+<div class="procedure">
+<p>Record the target channel and revision of its authorized checklist. Match supported devices, input icons, notices, credits, languages and store claims against the actual package.</p>
+<p><strong>Expected</strong> · Attach a verdict per applicable requirement and owner for each gap. Missing requirements or evidence block this case. A local Win64 review cannot certify another platform.</p>
+</div>
+</details>
+<h2 id="history">Campaign history and regression</h2>
+<p>Save a JSON file for each build. Use <b>Resume campaign</b> to continue a saved run. Loading replaces the current draft after confirmation. The file contains your notes and results. Keep the actual evidence separately.</p>
+<p>For a retest, save the old run, start a new campaign and enter a different build ID. Use the same plan and configuration text. Choose <b>Compare builds</b> and select the old JSON. Record fresh observations. A previous pass followed by a failure is a possible regression. A blocked or untested case still needs investigation.</p>
+<p>The Markdown report includes the comparison. The JSON file holds only the current run. Reattach the reference after resuming. Keep the files private and use trusted archives. The wiki cannot verify a tester’s claims.</p>
+<h2 id="runners">Development scripts</h2>
+<p>From the repository root, follow the <a href="../../docs/BUILDING.md" target="_blank" rel="noopener">build guide</a> and <a href="../../game/Tools/Tests/README.md" target="_blank" rel="noopener">scenario guide</a>. Use isolated saves. The test scripts require Development. Repeat the player routes manually in Shipping.</p>
+<pre><code>pwsh -File game/Tools/run_game.ps1 -Test Tools/Tests/smoke.txt
+pwsh -File game/Tools/Online/run_online.ps1 -Test online_fight -Headless
+pwsh -File game/Tools/Online/run_online.ps1 -Test online_fight -Headless -Lag 200 -Loss 5</code></pre>
+<p>Repeat both online profiles with <code>online_quests</code> and <code>online_p2p_trade</code>. Inspect <code>game/Saved/Online/</code> after each run. Archive the logs before repeating. A headless comparison cannot verify what either player saw. Use the <a href="../../docs/visual-review/GUIDE.md" target="_blank" rel="noopener">visual review guide</a> for matching before and after shots.</p>
+<p>Keep the <a href="tech-online.html">realm</a> and the <a href="../../docs/ODYCER_FULL_AUTHORITY.md" target="_blank" rel="noopener">experimental Odycer path</a> separate. Neither two players nor simulated traffic establishes live capacity. For a load study define concurrency, duration, latency and error limits in advance on an isolated server.</p>
+<pre><code>python game/Tools/Loc/loc.py check --strict
+python game/Tools/Lang/lang_check.py --strict</code></pre>
+<p>Run the language checks on prepared resources. A fluent reviewer still needs to read the dialogue in context. Record each locale and device separately.</p>
+<h2 id="triage">Bug reports and regression</h2>
+<p><b>Severity measures damage.</b> A crash, lost save, permanent progression block or unmet mandatory requirement is critical. A broken route with a safe detour is major. Harmless flicker is minor. <b>Priority schedules work.</b> Weigh frequency, exposure, recovery and release timing. P0 stops the build, P1 needs a fix before the candidate, P2 targets a planned patch and P3 goes to polish. Escalate critical issues immediately even after a single occurrence.</p>
+<h3 id="qa-hud-001">QA-HUD-001 · Travel buttons overlap at 720p</h3>
+<p>On 27 December 2026 the local Development build with DLL <code>e54d32928be7</code> passed DEV-01. The hero walked, rode and jumped. The same three pictures revealed a separate HUD problem.</p>
+<p><b>Reproduce</b> — Run smoke.txt on L_Dev at 1280 × 720 with a fresh profile. Compare the lower right at 4.3, 9.1 and 11.6 seconds with reference DLL <code>b69e8ba933c7</code>. Five round buttons fit beside the travel bar in the reference. In the later capture the first two of seven overlap the mount and glider area.</p>
+<p><b>Impact</b> — The overlap appears in three frames from one run. Click behaviour and other resolutions remain unverified. Proposed triage is minor, P2 for HUD review. Escalate if a control cannot be used.</p>
+<p><b>Retest</b> — Match the original resolution and profile first. Check each travel icon, key label and tooltip, then click near each shared edge. Each click should trigger one intended action. Repeat at 1920 × 1080 and with the public button set. Keep a separate verdict for movement.</p>
+<ol>
+<li><b>Tester</b> — Record the shortest steps, start state, build, role, time and successful reproductions over attempts. Change one condition at a time. Avoid destructive retries. Link a blocked case to its upstream ticket.</li>
+<li><b>QA lead and developer</b> — Merge duplicates, compare the last good build and assign a fix owner. If the design is ambiguous, ask design to settle the rule and update the case. Keep the original result.</li>
+<li><b>Verifier</b> — Replay on a new build, then vary a neighbouring system. For SAVE-01 check the purse, inventory, another hero and party reconnect. Reopen on recurrence. Archive both reports and add a repeatable case to the next rotation.</li>
+</ol>
+<h2 id="decision">Release decision</h2>
+<p><b>Each build</b> starts with smoke. Rotate changed systems and their neighbours daily. After a normal pass, spend 15 minutes exploring the route freely. Try a slope during dismount or a dialogue during a menu change. Turn a discovery into exact steps. Run separate playtests for enjoyment, difficulty and discoverability.</p>
+<div id="observations" hidden>
+<label>Exploratory session<textarea id="explore" rows="2" placeholder="Route, time spent, attempted variations, new bug IDs"></textarea></label>
+<label>Playtest feedback<textarea id="feedback" rows="2" placeholder="Player profile, hesitation, difficulty or enjoyment"></textarea></label>
+</div>
+<p><b>Before release</b> compare all candidate reports against the agreed machine, locale and network matrix. Hold for any missing required evidence, blocked requirement, critical issue or open P0/P1. For lower risks record impact, workaround, owner, target patch and explicit producer decision. A checklist can request review. Only the release owner can approve distribution.</p>
+<p><b>After release</b> group player reports by build and symptom. Remove private details, reproduce on a test profile and track recurrence after the patch. Escalate data loss or crash spikes to the release owner for a rollout pause or rollback decision.</p>
+<h2 id="source">What the episode adds</h2>
+<p>In <a href="https://youtu.be/wkGsFn6OOEk" target="_blank" rel="noopener" lang="fr">LA QA: Les testeurs du Jeu Vidéo</a>, Bazar du Grenier opens with a fall through the ground. The time a player loses changes the impact of that collision. That is why this plan pairs movement with recovery and checks the reward after reload.</p>
+<p>The episode describes continuous rotation between discovery, fix verification and build checks. Functional QA (FQA) checks rules, localization QA (LQA) checks meaning and layout, and compliance QA (CQA) checks distribution requirements. The cases, priorities and release rules here are specific to Broken Sky.</p>
+<nav class="pager" aria-label="More pages"><a class="prev" href="tech-online.html"><small>Previous</small>Online play</a><a class="up" href="../hub/tech.html"><small>All of</small>Tech</a><span></span></nav>
+</article>
+<aside class="toc" aria-label="On this page"><h2>On this page</h2><ul>
+<li><a href="#campaign">Test campaign</a></li>
+<li><a href="#first-check">Can testing start?</a></li>
+<li><a href="#journey">The first quest and the road home</a></li>
+<li><a href="#multiplayer">Two players, one world</a></li>
+<li><a href="#presentation">Language, access and performance</a></li>
+<li><a href="#release">Shipping and compliance</a></li>
+<li><a href="#history">Campaign history and regression</a></li>
+<li><a href="#runners">Development scripts</a></li>
+<li><a href="#triage">Bug reports and regression</a></li>
+<li><a href="#decision">Release decision</a></li>
+<li><a href="#source">What the episode adds</a></li>
+</ul></aside>
+</div>
+</body>
+</html>

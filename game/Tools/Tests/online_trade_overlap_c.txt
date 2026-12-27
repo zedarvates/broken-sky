@@ -1,0 +1,8 @@
+# Dedicated test with Saelis, Vaenor and Linneth. The third invitation must never close A-B.
+2.00 EnableCheats
+18.00 BSNetStartTogether 3
+20.00 BSNetPlace -136340 53753 ground 42
+27.00 BSP2PTrade invite Saelis
+30.00 BSP2PTradeExpect refusal invite_pending
+60.00 BSP2PTradeExpect active 0
+67.00 quit

@@ -1,0 +1,39 @@
+# L_Zone, normal renderer. Teleport between distant lawns with streaming enabled.
+# Sample after settling. Inner buffers for evicted parts must retain zero bytes.
+0.2 BSGraphicsPreset 3
+0.4 BS.MeadowGrass.Wake 1
+0.6 BS.MeadowGrass 0
+2.5 BSMeadowGrassExpect none
+2.6 BSMeadowGrassMemory baseline
+3.0 BS.MeadowGrass 1
+4.0 BSDev goto 68700 -36300 0
+8.5 BSPhotoCamOver 69200 -36300 350 0 0 0 50
+8.6 BSPhotoLookAt 84000 -37250 18200 0.5 0.5
+13.0 BSMeadowGrassExpect 5000
+13.1 BSMeadowGrassMemory bridge1
+13.3 shot meadow_291c9_bridge
+14.0 BSPhotoOff
+15.0 BSDev goto -138500 55200 0
+24.0 BSMeadowGrassExpect 5000
+24.1 BSMeadowGrassMemory village1
+24.4 BSDrive 1 0 0 3
+26.5 BSMeadowGrassMemory moving
+30.0 BSDev goto 68700 -36300 0
+34.5 BSPhotoCamOver 69200 -36300 350 0 0 0 50
+34.6 BSPhotoLookAt 84000 -37250 18200 0.5 0.5
+39.0 BSMeadowGrassExpect 5000
+39.1 BSMeadowGrassMemory bridge2
+40.0 BSPhotoOff
+41.0 BSDev goto -138500 55200 0
+50.0 BSMeadowGrassExpect 5000
+50.1 BSMeadowGrassMemory village2
+50.3 BS.MeadowGrass 0
+52.5 BSMeadowGrassExpect none
+52.6 BSMeadowGrassMemory off
+54.0 BS.MeadowGrass 1
+62.0 BSMeadowGrassExpect 5000
+62.1 BSMeadowGrassMemory reloaded
+63.0 BS.MeadowGrass 0
+65.5 BSMeadowGrassExpect none
+65.6 BSMeadowGrassMemory end
+66.5 quit

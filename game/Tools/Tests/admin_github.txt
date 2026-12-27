@@ -1,0 +1,30 @@
+# Fresh isolated UserDir and -BSAddonGitHubTest -unattended -Multiprocess only.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+5.0 BSDevClick Addons
+5.5 BSDevClick P2P Trade: Settings
+5.8 shot github_settings
+6.0 BSDevClick Distance: +1
+6.5 BSDevClick Save
+7.0 BSDevClick P2P Trade: Enable
+7.5 BSDevClick Check updates
+24.0 shot github_available
+24.5 BSDevClick P2P Trade: Update
+25.0 shot github_individual
+25.5 BSDevClick Cancel
+25.8 shot github_settings
+6.0 BSDevClick Update all
+26.5 shot github_confirm
+27.0 BSDevClick Next
+27.5 shot github_trade
+28.0 BSDevClick Prev
+28.5 BSDevClick Cancel
+29.0 BSDevClick Update all
+29.5 BSDevClick Confirm all
+30.0 shot github_installed
+30.5 BSDevClick P2P Trade: Restore
+31.0 shot github_restore
+31.5 BSDevClick Cancel
+32.0 BSDevClick Professions
+32.5 shot github_jobs
+33.0 quit

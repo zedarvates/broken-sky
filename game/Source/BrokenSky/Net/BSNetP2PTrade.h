@@ -8,6 +8,7 @@ class APlayerController;
 class APawn;
 class UBSInventoryComponent;
 struct FBSNetArgs;
+struct FBSBagSlot;
 
 /** One offered bag slot in a player-to-player trade. */
 struct FBSP2POfferSlot
@@ -65,6 +66,18 @@ class BROKENSKY_API UBSP2PTradeSubsystem : public UTickableWorldSubsystem
 	GENERATED_BODY()
 
 public:
+	struct FBSMarketLot
+	{
+		int32 Id = 0;
+		FBSP2POfferSlot Stack;
+		int32 Unit = 0;
+		double End = 0;
+		int32 SaleTax = 0;
+		bool bMine = false;
+		TWeakObjectPtr<APlayerController> Seller;
+		TWeakObjectPtr<APawn> Hero;
+	};
+
 	static constexpr int32 MaxOfferSlots = 6;
 	static constexpr float TradeReachCm = 1000.f;
 	static constexpr float TradeBreakCm = 1200.f;
@@ -81,6 +94,11 @@ public:
 
 	// ------------------------------------------------------------------ client-side helpers
 
+	enum class EMarket : int32 { Browse, Post, Buy, Withdraw };
+	void MarketRequest(EMarket Action, int32 Id = 0, FName Item = NAME_None, int32 Count = 0, int32 Unit = 0, int32 Hours = 0);
+	TArray<FBSMarketLot> Listings;
+	TArray<FBSMarketLot> Receipts;
+	FString MarketStatus;
 	void SendInvite(const FString& TargetName);
 	void SendAccept();
 	void SendDecline();
@@ -91,6 +109,9 @@ public:
 	void SendCancel();
 
 	const FBSP2PTradeView& GetClientView() const { return ClientView; }
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	void SetDragTestView(const FBSP2PTradeView& View) { ClientView = View; }
+#endif
 	bool CanOfferBagSlot(int32 BagSlot) const;
 	FString DescribeState() const;
 	bool IsAddonConfigured() const { return bAddonConfigured; }
@@ -117,8 +138,11 @@ private:
 	struct FSession
 	{
 		int32 Id = 0;
+		FBSMarketLot Purchase;
 		int32 Revision = 1;
+		int32 AcceptedTax = 0;
 		double LastActivityAt = 0.0;
+		bool bCommitting = false;
 		FSide A;
 		FSide B;
 
@@ -126,10 +150,15 @@ private:
 		FSide* OtherSide(const APlayerController* PC);
 	};
 
+	TArray<FBSMarketLot> Market;
+	int32 NextLot = 1;
+	void HandleMarket(APlayerController* From, APawn* Hero, const FBSNetArgs& Args);
+	void MarketReply(APlayerController* To, const FString& Status, const FBSMarketLot* Receipt = nullptr);
+	void PruneMarket();
 	static void RegisterOnce();
 	static bool IsTradableItem(const UBSInventoryComponent& Bag, FName ItemId);
 	static bool ValidateSideAssets(const APlayerController* PC, const FSide& Side, FString& OutWhy);
-	static bool HasRoomForTransfer(const UBSInventoryComponent& Receiver, const TArray<FBSP2POfferSlot>& Incoming, const TArray<FBSP2POfferSlot>& Outgoing);
+	static bool PlanTransfer(TArray<FBSBagSlot>& Sim, TArray<int32>& Destinations, const UBSInventoryComponent& Receiver, const TArray<FBSP2POfferSlot>& Incoming, const TArray<FBSP2POfferSlot>& Outgoing);
 
 	APlayerController* FindHeroByName(const FString& Name) const;
 	FSession* FindSession(const APlayerController* PC);
@@ -147,6 +176,7 @@ private:
 	void NotifyRefused(APlayerController* PC, const TCHAR* Code) const;
 	void NotifySessionState(const FSession& Session) const;
 	void CancelSession(int32 SessionIndex, const TCHAR* Reason);
+	void FinishTrade(int32 Id, bool bSaved);
 	void CommitSession(int32 SessionIndex);
 
 	void OnClientInvited(const FBSNetArgs& Args);

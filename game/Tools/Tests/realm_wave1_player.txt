@@ -1,0 +1,21 @@
+# Ordinary verified account. Same input while held and after release. Record server and local positions.
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+10.0 BSUIKey F1
+13.0 BSDevExpect panel 0
+14.0 BSDevExpect realmhero Vaenor none
+27.0 BSNetStartTogether 2
+28.0 BSNetSee held_start who=Vaenor
+29.0 BSDrive 0 1 0 1.5
+31.0 BSUISay blockedwave
+33.0 BSNetSee held_end who=Vaenor
+33.4 BSDevExpect realmhero Vaenor none
+34.0 shot realm_1b_muted
+41.0 BSNetStartTogether 2
+42.0 BSNetSee free_start who=Vaenor
+43.0 BSDrive 0 1 0 1.5
+46.0 BSUISay clearwave
+48.0 BSNetSee free_end who=Vaenor
+48.4 BSDevExpect realmhero Vaenor none
+49.0 shot realm_1b_free
+54.0 quit

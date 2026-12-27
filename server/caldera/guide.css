@@ -1,0 +1,36 @@
+.language {flex-wrap:wrap}
+.language #guide-open {color:#a7eadf; border-color:#497c74; background:#1b3031; margin-right:12px}
+.language #guide-open:hover {background:#294644}
+#guide {
+  width:min(940px,96vw); max-height:94vh; overflow:auto;
+  padding:clamp(14px,2.2vw,28px); border:1px solid #8e5742; border-radius:14px;
+  background:linear-gradient(150deg,#2c1b1e,#171419 60%); color:#ffe7c6;
+  font:15px/1.45 system-ui;
+}
+#guide::backdrop {background:#080609d9}
+#guide [hidden] {display:none}
+#guide .guide-row {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+#guide small {margin-right:auto; letter-spacing:.14em}
+#guide button {font:inherit; font-size:14px; padding:7px 13px; margin:0}
+#guide button:focus-visible,#guide summary:focus-visible {outline:2px solid #a7eadf; outline-offset:3px}
+#guide-pages {margin:14px 0 18px}
+#guide-pages button[aria-pressed=true] {background:#ffc58c; border-color:#ffc58c; color:#331a11}
+#guide h2 {font:normal clamp(23px,3vw,32px)/1.2 Georgia; margin:0; color:#fff0d6}
+#guide p {color:#decec6; margin:8px 0; font:inherit}
+#guide-shots {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:18px 0}
+#guide-shots.animated {grid-template-columns:1fr}
+#guide figure {border:1px solid #513534; background:#100e12; border-radius:8px; overflow:hidden; margin:0}
+#guide figcaption {background:#302226; font:600 14px/1.4 system-ui; padding:8px 14px; color:#ffcb98}
+#guide figure + figure figcaption {color:#adf0df; background:#1c3131}
+#guide img {display:block; max-width:100%; max-height:32vh; margin:auto; object-fit:contain}
+#guide .animated img {max-height:42vh}
+#guide #guide-copy {background:#21403d; border-color:#4b867b; color:#bcf9ed}
+#guide #guide-copy:hover {background:#315953}
+#guide [role=status] {color:#adf0df}
+#guide details {margin-top:14px; border-top:1px solid #513534; padding-top:12px}
+#guide summary {cursor:pointer; color:#ffd2a4}
+#guide textarea {box-sizing:border-box; width:100%; margin-top:10px; padding:10px; background:#110e11; color:#f6e1d3; font:inherit}
+@media(max-width:600px) {
+  #guide-shots {grid-template-columns:1fr}
+  #guide button {font-size:13px; padding:6px 9px}
+}

@@ -77,6 +77,7 @@ public:
 	/** Why he may not travel there now (none: he may), and the sign he stands at. Where the rules run this is the rule;
 	 *  on a joined client it is what his client knows (the server decides). bTrip: the check of a trip under way (its
 	 *  own "busy" does not count, and the reach has the slack of a hero who drifted while the screen came). */
+	int32 Fare() const;
 	EBSTravelRefusal Evaluate(const APawn* Hero, FName DestinationId, FName* OutFrom = nullptr, bool bTrip = false) const;
 
 	// ------------------------------------------------------------------ what the interface and the tests read

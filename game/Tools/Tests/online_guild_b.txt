@@ -1,5 +1,6 @@
-# Online persistent multiplayer guild test (Mission M7): Client B (Vaenor) accepts Dawn Watch invite, gets promoted, becomes leader when Saelis leaves, then leaves.
+# Online multiplayer guild test (Mission M7): Client B (Vaenor) accepts Dawn Watch invite, gets promoted, becomes leader when Saelis leaves, then leaves.
 2.00 EnableCheats
+18.00 BSNetStartTogether 2
 20.00 BSNetPlace -136400 53650 ground 0
 31.50 BSGuildExpect invite 1
 32.00 BSGuild accept
@@ -13,4 +14,9 @@
 42.20 BSGuildExpect members 1
 44.00 BSGuild leave
 46.50 BSGuildExpect in_guild 0
-48.00 quit
+48.00 BSNetStartTogether 2
+55.00 BSGuildExpect invite 1
+85.00 BSGuildExpect invite 0
+85.50 BSUIKey Escape
+86.00 BSGuildExpect invite 0
+90.00 quit

@@ -1,4 +1,5 @@
 #include "BSHeroMovementComponent.h"
+#include "BSGameState.h"
 #include "BSLowFences.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
@@ -356,6 +357,11 @@ void UBSHeroMovementComponent::MoveAutonomous(float ClientTimeStamp, float Delta
 {
 	if (HasValidData() && FBSNet::IsServerCopyOfRemote(CharacterOwner))
 	{
+		if (const auto* Member = UBSCombatSubsystem::GetCombatOf(GetOwner()); Member && Member->IsAdminFrozen())
+		{
+			StopMovementImmediately();
+			return;
+		}
 		const UWorld* World = GetWorld();
 		const double Now = World ? World->GetTimeSeconds() : 0.0;
 		// While the server runs him itself (a dash), his moves are heard and no more: they are not run and do not turn
@@ -1102,7 +1108,9 @@ double UBSHeroMovementComponent::AirLine(double Now, bool bWithSlack) const
 	if (bGlideRecord)
 	{
 		const double Seconds = FMath::Max(Now - GlideSince - 0.5, 0.0);
-		return GlideFromZ - Settings->GlideMinSink * Seconds + (bWithSlack ? Settings->GlideSlack : 0.f);
+		const double Offset = ABSGameState::Rule(this, TEXT("flight"), 0)
+			? FMath::Min(4000.0, 180.0 * Seconds) : -Settings->GlideMinSink * Seconds;
+		return GlideFromZ + Offset + (bWithSlack ? Settings->GlideSlack : 0.f);
 	}
 	if (bAirRecord)
 	{
@@ -1816,7 +1824,7 @@ bool UBSHeroMovementComponent::ServerShouldUseAuthoritativePosition(float Client
 	// While the server's combat has him dead, his place is the server's: read from the combat itself on every move (the
 	// engine skips ServerCheckClientError for a fall within its margin, so a flag kept there could be a move late).
 	const UBSCombatComponent* Unit = HasValidData() && FBSNet::IsServerCopyOfRemote(CharacterOwner) ? UBSCombatSubsystem::GetCombatOf(GetOwner()) : nullptr;
-	if (Unit && Unit->IsDead())
+	if (Unit && (Unit->IsDead() || Unit->IsAdminFrozen()))
 	{
 		return false;
 	}
@@ -1846,6 +1854,12 @@ bool UBSHeroMovementComponent::ServerCheckClientError(float ClientTimeStamp, flo
 	TRACE_CPUPROFILER_EVENT_SCOPE(BSNetMoveCheck);
 	const double Began = FPlatformTime::Seconds();
 	ON_SCOPE_EXIT { CheckTook += FPlatformTime::Seconds() - Began; };
+	// Correct prediction without charging the player a movement violation.
+	if (const auto* Member = UBSCombatSubsystem::GetCombatOf(GetOwner()); Member && Member->IsAdminFrozen())
+	{
+		PendingMoveSeconds = PendingClientSeconds = 0.f;
+		return !ClientWorldLocation.Equals(UpdatedComponent->GetComponentLocation(), 0.1);
+	}
 	const UBSNetSettings* Settings = UBSNetSettings::Get();
 	const UBSNetHeroComponent* Rules = GetNetHero();
 	const UWorld* World = GetWorld();

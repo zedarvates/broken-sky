@@ -1,0 +1,24 @@
+# L_Dev 1280x720. Keep the hero separate from normal play.
+#! -Extra -BSSaveSlot=Test_AchB6e7
+0.5 BSUIScale 1.0
+1.0 BSUITitle 0
+4.0 BSUIWindow menu 1
+4.6 BSUIClick pause 0.5 0.771
+5.2 BSUIClick screen 0.412 0.485
+6.0 shot bsach_summary
+6.6 BSUIClick atlas 0.18 0.471
+7.1 shot bsach_quests
+7.7 BSUIClick atlas 0.38 0.926
+8.2 shot bsach_trophies
+8.8 BSUIClick atlas 0.91 0.824
+9.3 shot bsach_next
+9.9 BSUIClick atlas 0.18 0.703
+10.4 shot bsach_secret
+11.0 BSUIClick atlas 0.62 0.926
+11.5 shot bsach_guild
+12.1 BSUIClick atlas 0.85 0.926
+12.6 shot bsach_stats
+13.2 BSUIClick atlas 0.18 0.818
+13.7 shot bsach_atlas
+14.3 BSUIKey Escape
+14.9 quit

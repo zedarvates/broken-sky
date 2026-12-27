@@ -1,0 +1,13 @@
+2.0 EnableCheats
+8.0 BSUIKey F1
+11.0 BSDev page Dashboard
+13.0 BSDevClick Firewall
+16.0 shot realm_2c3_persist
+30.0 BSDevClick Remove 127.0.0.1
+32.0 shot realm_2c3_lift
+34.0 BSDevClick Confirm removal
+38.0 shot realm_2c3_cleared
+179.0 BSDev page Dashboard
+181.0 BSDevClick Accounts
+184.0 shot realm_2c3_online
+190.0 quit

@@ -49,6 +49,63 @@ class BROKENSKY_API ABSGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
+	// World-scoped F1 settings. Only the server edits the replicated state.
+	UPROPERTY(Replicated)
+	bool bAllowDoubleJump = true;
+	UPROPERTY(Replicated)
+	bool bAllowDash = true;
+	UPROPERTY(Replicated)
+	bool bAllowSprint = true;
+
+	bool BoundEquipment(const APawn* Body, FName Item, bool bMark);
+	static int32 ApplyRestedXP(const class UBSCombatComponent* Unit, int32 Amount);
+	static void ApplyGearWear(UBSCombatComponent* Unit);
+	static bool GuildCombatAllowed(const APawn* A, const APawn* B);
+	int32 CollectGuildTax(const APawn* Body, int32 Silver);
+	void RestVisit(int64 HeroId, bool bEnter);
+	struct FLootHistory
+	{
+		int64 Day = 0, LastBoss = 0;
+		int32 Rolls = 0;
+		FName Species;
+		double Started = 0;
+		int32 Repeat = 0;
+	};
+	FLootHistory* LootHistoryFor(const UBSCombatComponent* Hero, int64& Id);
+	bool SaveLootHistory(int64 Id, const FLootHistory& Entry) const;
+	static bool PurseAllows(const UObject* Context, int32 Before, int64 After);
+	static int32 EffectiveRule(const UBSCombatComponent* Hero, const TCHAR* Key, int32 Fallback);
+	static int32 Rule(const UObject* Context, const TCHAR* Key, int32 Fallback);
+	const TArray<int32>& RulesSnapshot() const { return WorldRules; }
+	int32 RuleRevision() const;
+	bool CommitRules(int32 Revision, const FString& Payload);
+private:
+	UPROPERTY(ReplicatedUsing=OnRep_WorldRules)
+	TArray<int32> WorldRules;
+	UFUNCTION()
+	void OnRep_WorldRules();
+	void LoadWorldRules();
+	UPROPERTY(Replicated)
+	bool bRuleWindow = false;
+	void UpdateSchedule();
+	void UpdateRealmEffects();
+	FTimerHandle RealmEffectsTimer;
+	int32 WeatherTicks = 0;
+	FString RulesFile() const;
+	struct FRestBalance { int32 Bonus = 0; int64 Offline = 0; };
+	TMap<int64, FRestBalance> RestBalances;
+	TMap<int64, FLootHistory> LootHistory;
+	TMap<int64, TSet<FName>> BoundGear;
+	TMap<int64, int32> Wear;
+	FString Claimant;
+	int32 ClaimSeconds = 0;
+	void UpdateTerritory();
+public:
+	UPROPERTY(Replicated)
+	FString TerritoryOwner;
+	UPROPERTY(Replicated)
+	int64 TerritorySilver = 0;
+public:
 	/** The realm's name as the server was started with (-BSRealm=<name>); "Local" without it. Empty in single player. */
 	UPROPERTY(Replicated)
 	FString RealmName;

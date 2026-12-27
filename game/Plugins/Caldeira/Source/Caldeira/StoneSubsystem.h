@@ -13,8 +13,20 @@ public:
     virtual void Deinitialize() override;
     virtual TStatId GetStatId() const override;
 private:
+    TSharedPtr<struct FCaldeiraView> Instance;
+    void EnterInstance(APlayerController* PC, const FString& Url);
+    bool InDungeon() const;
+    void UpdateInstance(const FString& Command);
     void Close();
-    bool Place();
+    bool Place(const FVector& Site);
+    void Loaded();
+    void Probe();
+    TWeakPtr<class SWebBrowser> Embedded;
+    FString PanelKey;
+    FString LastCommand;
+    double NextProbe = 0;
+    bool bOnline = false;
+    bool bProbeOpen = false;
     void Open(APlayerController* PC);
     TWeakObjectPtr<class AStaticMeshActor> Stone;
     TWeakObjectPtr<APlayerController> OwnerPC;

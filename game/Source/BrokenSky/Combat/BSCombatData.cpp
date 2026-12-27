@@ -1,4 +1,5 @@
 #include "BSCombatData.h"
+#include "BSGameState.h"
 #include "BSCombatSettings.h"
 #include "BrokenSky.h"
 #include "BSText.h"
@@ -8,6 +9,24 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+
+float FBSCreatureSpec::RuleScale(const UObject* Context, EBSCreatureStat Stat) const
+{
+	struct FRate { const TCHAR* Key; int32 Default; };
+	// Indexed by EBSCreatureRank, then EBSCreatureStat. Read the current value at use time.
+	static constexpr FRate Rates[][4] = {
+		{ { TEXT("normal_hp"), 100 }, { TEXT("normal_damage"), 100 }, { TEXT("normal_xp"), 100 }, { TEXT("normal_loot"), 100 } },
+		{ { TEXT("veteran_hp"), 150 }, { TEXT("veteran_damage"), 120 }, { TEXT("veteran_xp"), 150 }, { TEXT("veteran_loot"), 150 } },
+		{ { TEXT("elite_hp"), 100 }, { TEXT("elite_damage"), 100 }, { TEXT("elite_xp"), 100 }, { TEXT("elite_loot"), 100 } },
+		{ { TEXT("champion_hp"), 500 }, { TEXT("champion_damage"), 200 }, { TEXT("champion_xp"), 500 }, { TEXT("champion_loot"), 500 } },
+		{ { TEXT("rare_hp"), 400 }, { TEXT("rare_damage"), 180 }, { TEXT("rare_xp"), 500 }, { TEXT("rare_loot"), 800 } },
+		{ { TEXT("boss_hp"), 1500 }, { TEXT("boss_damage"), 300 }, { TEXT("boss_xp"), 1000 }, { TEXT("boss_loot"), 1000 } },
+		{ { TEXT("world_boss_hp"), 500 }, { TEXT("world_boss_damage"), 200 }, { TEXT("world_boss_xp"), 500 }, { TEXT("world_boss_loot"), 300 } }
+	};
+	static_assert(UE_ARRAY_COUNT(Rates) == static_cast<int32>(EBSCreatureRank::WorldBoss) + 1);
+	const FRate& Rate = Rates[static_cast<uint8>(Rank)][static_cast<uint8>(Stat)];
+	return ABSGameState::Rule(Context, Rate.Key, Rate.Default) / 100.f;
+}
 
 namespace
 {
@@ -679,6 +698,11 @@ void FBSCombatData::LoadCreatures(const FString& Path)
 		Object->TryGetBoolField(TEXT("attackable_by_creatures"), Creature.bPrey);
 		Object->TryGetBoolField(TEXT("ambush"), Creature.bAmbush);
 		Object->TryGetBoolField(TEXT("named"), Creature.bNamed);
+		bool bElite = false;
+		if (Object->TryGetBoolField(TEXT("elite"), bElite) && bElite)
+		{
+			Creature.Rank = EBSCreatureRank::Elite;
+		}
 		Object->TryGetBoolField(TEXT("spares_prey"), Creature.bSparesPrey);
 		Object->TryGetBoolField(TEXT("howls"), Creature.bHowls);
 		const FJsonPtr* PerLevel = nullptr;

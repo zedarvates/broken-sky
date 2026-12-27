@@ -348,7 +348,7 @@ public:
 
 	/** A kill's loot roll (NoteDeath's, and the test's BSCombatRollDrops): each of the creature's drops against its
 	 *  chance, from the combat's random stream. Give hears each item that comes up, with its count. */
-	void RollDrops(const FBSCreatureSpec& Creature, TFunctionRef<void(FName Item, int32 Count)> Give);
+	void RollDrops(const FBSCreatureSpec& Creature, TFunctionRef<void(FName Item, int32 Count)> Give, UBSCombatComponent* Recipient = nullptr);
 
 	/** Where a dead hero comes back: the nearest safe place with ground under it, else where the player began. A place
 	 *  that names its own stand point gives it, and the way he faces there (OutYaw, when asked; unset otherwise). */

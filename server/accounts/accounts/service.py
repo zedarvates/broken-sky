@@ -45,7 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psycopg
 from psycopg.types.json import Jsonb
 
-from . import auth, limits, names, news, terms
+from . import staff, firewall, moderation, auth, limits, names, news, terms
 from .auth import Refused
 from .host import system
 from .pg import Home, REALMS
@@ -53,8 +53,8 @@ from .proc import created_of, own_created
 
 REPO = names.REPO
 sys.path.insert(0, os.path.join(REPO, "server"))
-from odycer.bridge import Provider
-from odycer.gateway import Gateway
+from .odycer_market import Gateway
+from .odycer_transport import AccountProvider, prepare_world_stream
 
 LOOPBACK = LOCAL_IPV4
 
@@ -130,6 +130,14 @@ CREATE TABLE IF NOT EXISTS realm_instances (
   instance text NOT NULL,
   PRIMARY KEY (realm, instance)
 );
+CREATE TABLE IF NOT EXISTS realm_receipts (
+  realm int NOT NULL,
+  instance text NOT NULL,
+  operation text NOT NULL,
+  fingerprint text NOT NULL,
+  reply jsonb NOT NULL,
+  PRIMARY KEY (realm, instance, operation)
+);
 CREATE TABLE IF NOT EXISTS guilds (
   id bigserial PRIMARY KEY,
   realm int NOT NULL REFERENCES realms(id),
@@ -157,7 +165,7 @@ GUILD_ROUTES = (
     "/realm/guild/create", "/realm/guild/join", "/realm/guild/leave",
     "/realm/guild/kick", "/realm/guild/rank", "/realm/guild/info",
 )
-ROUTE_NAMES = PLAYER_PATHS + ("/realm/hello", "/realm/beat", "/realm/line", "/realm/ticket", "/realm/save", "/realm/leave") + GUILD_ROUTES
+ROUTE_NAMES = PLAYER_PATHS + ("/realm/moderation", "/realm/hello", "/realm/beat", "/realm/line", "/realm/ticket", "/realm/save", "/realm/leave", "/realm/trade") + GUILD_ROUTES
 LINE_NAME = re.compile(r"^[0-9a-f]{32}$")
 SECTION_NAME = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 TEST_LOGIN_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,32}$")
@@ -199,6 +207,40 @@ def line_key(ticket):
     return hmac.new(ticket.encode(), b"the line's key", hashlib.sha256).hexdigest()
 
 
+class AccountGateway(Gateway):
+    def login(self, name, password):
+        result = super().login(name, password)
+        with self.lock:
+            link = self.links.get(result["session"])
+        if link is None:
+            raise OSError("World transport unavailable")
+        prepare_world_stream(link.world.stream)
+        return result
+
+    def call(self, path, body, count_call):
+        result = super().call(path, body, count_call)
+        if not path.startswith("/uo/party"):
+            return result
+        # The first snapshot may be a push queued before the intent. The
+        # ordered world stream answers our snapshot request before this ping.
+        # receive() applies all intervening snapshots, including unchanged polls.
+        key = body["session"]
+        with self.lock:
+            link = self.links[key]
+        with link.lock:
+            with self.lock:
+                if self.links.get(key) is not link:
+                    raise KeyError
+            try:
+                link.world.send(254)
+                if len(link.world.receive(253, 4)) != 10 or link.world.party_view is None:
+                    raise OSError("Missing party acknowledgement")
+                return link.world.party_view
+            except OSError:
+                self.remove(key)
+                raise
+
+
 class App:
     """The calls, with no HTTP: handle(path, body, address) gives the answer's fields or raises Refused."""
 
@@ -211,7 +253,7 @@ class App:
         self.classes = {c["id"] for c in design("classes.json")["classes"]}
         self.conninfo = cfg.home.conninfo()
         self.accounts = auth.Accounts(cfg.home, self.db)
-        self.odycer = Provider() if os.getenv("BS_ODYCER_HOST") else None
+        self.odycer = AccountProvider() if os.getenv("BS_ODYCER_HOST") else None
         self.gateway = None
         self.pool, self.pool_lock = [], threading.Lock()
         self.db_slots = threading.BoundedSemaphore(limits.DB_MAX_CONNECTIONS)
@@ -224,9 +266,10 @@ class App:
             "/news": self.read_news, "/terms": self.read_terms, "/terms/accept": self.accept_terms,
             "/login": self.login, "/realms": self.realms, "/heroes": self.heroes, "/name": self.name,
             "/heroes/create": self.create, "/enter": self.enter, "/logout": self.logout,
+            "/realm/moderation": self.realm_moderation,
             "/realm/hello": self.realm_hello, "/realm/beat": self.realm_beat, "/realm/line": self.realm_line,
             "/realm/ticket": self.realm_ticket,
-            "/realm/save": self.realm_save, "/realm/leave": self.realm_leave,
+            "/realm/trade": self.realm_trade, "/realm/save": self.realm_save, "/realm/leave": self.realm_leave,
             "/realm/guild/create": self.realm_guild_create,
             "/realm/guild/join": self.realm_guild_join,
             "/realm/guild/leave": self.realm_guild_leave,
@@ -240,13 +283,13 @@ class App:
                 if newest is not None and newest > SCHEMA_VERSION:
                     raise SystemExit(f"the database's tables are of a later service (schema {newest}; this one knows "
                                      f"up to {SCHEMA_VERSION}): not started")
-            c.execute(SCHEMA + auth.SCHEMA)
+            c.execute(SCHEMA + auth.SCHEMA + moderation.SCHEMA + firewall.SCHEMA + staff.SCHEMA)
             if c.execute("SELECT count(*) FROM schema_version").fetchone()[0] == 0:
                 c.execute("INSERT INTO schema_version VALUES (%s)", (SCHEMA_VERSION,))
             c.execute("UPDATE schema_version SET version = %s WHERE version < %s", (SCHEMA_VERSION, SCHEMA_VERSION))
 
         if manifest := os.getenv("BS_ODYCER_WORLD_MANIFEST"):
-            self.gateway = Gateway(self.odycer, manifest)
+            self.gateway = AccountGateway(self.odycer, manifest)
 
     # ------------------------------------------------------------------------------------------- the database
     @contextlib.contextmanager
@@ -319,6 +362,8 @@ class App:
             raise Refused("bad_request")
         if path.startswith("/realm/"):
             self.check_realm(body, address)
+            if path in ("/realm/trade", "/realm/moderation") or (path in GUILD_ROUTES and "operation" in body):
+                return self.realm_operation(route, path, body, address)
         elif "session" in body:
             self.count_call(body["session"])
         return route(body, address) or {}
@@ -529,6 +574,7 @@ class App:
                 raise Refused("hero_unknown")
             realm = row[0]                                        # a hero never changes realm
             self.lock_realm(c, realm)                             # realm, then hero, then tickets
+            moderation.check_entry(c, realm, account, hero)
             online, visit = c.execute("SELECT online_realm, visit FROM heroes WHERE id = %s FOR UPDATE", (hero,)).fetchone()
             lim, address_of, up = c.execute(f"SELECT r.lim, r.address, {self.up()} FROM realms r WHERE r.id = %s",
                                             (realm,)).fetchone()
@@ -577,6 +623,8 @@ class App:
             if not again and started and int(started.group(1)) > int(INSTANCE.match(instance).group(1)):
                 raise Refused("realm_replaced")                   # a late first hello of a process before this one
             if not again:
+                # A previous process can no longer replay a request once its instance is retired.
+                c.execute("DELETE FROM realm_receipts WHERE realm = %s", (realm,))
                 # A new process of the realm: none of its heroes is in its world, its unused tickets end, the process
                 # it replaces is retired (its calls, and its hello, are refused from now on), and its visit numbers
                 # go on from the clock.
@@ -621,10 +669,14 @@ class App:
             c.execute("DELETE FROM tickets t WHERE t.realm = %s AND t.made < now() - interval '1 day' AND NOT EXISTS "
                       "(SELECT 1 FROM heroes h WHERE h.id = t.hero AND h.online_realm = t.realm AND h.visit = t.visit)",
                       (realm,))
+            banned = [{"hero": h, "visit": v, "banned": True} for h,v in c.execute(
+                f"SELECT h.id,h.visit FROM heroes h WHERE h.online_realm=%s AND EXISTS ("
+                f"SELECT 1 FROM realm_discipline d WHERE d.realm=h.realm AND d.account=h.account "
+                f"AND (d.hero IS NULL OR d.hero=h.id) AND {moderation.ACTIVE})", (realm,))]
         with self.back_lock:
             now = time.monotonic()
             self.back = {h: one for h, one in self.back.items() if now - one[1] <= 3 * self.cfg.grace_s}
-            return {"back": [{"hero": h, "visit": self.back[h][0]} for h in heroes if h in self.back]}
+            return {"back": banned + [{"hero": h, "visit": self.back[h][0]} for h in heroes if h in self.back]}
 
     def realm_line(self, body, address):
         """The key of a line: a game stands at the realm's door and says the line's name, never yet its ticket. Nothing is used
@@ -665,16 +717,20 @@ class App:
             if row is None:                                               # replaced by a new entry meanwhile
                 raise Refused("ticket_unknown")
             account, used, old, made = row
+            moderation.check_entry(c, realm, account, hero)
+            grade = staff.grade(c, realm, account)
             if used:
                 # The same process asks again for the ticket it took (its answer was lost), and the hero is still in
                 # that visit: the same admission again, with the record as it is now. Anything else: ticket_used.
                 if made is not None and online == realm and current == made:
                     h = c.execute("SELECT id, name, identity, version, sections, level, place FROM heroes "
                                   "WHERE id = %s", (hero,)).fetchone()
-                    return self.admitted(account, h, made, again=True)
+                    return dict(self.admitted(account, h, made, again=True), grade=grade)
                 raise Refused("ticket_used")
             if old:
                 raise Refused("ticket_old")
+            if not grade:
+                firewall.check(c, body, realm, hero)
             visit = c.execute("UPDATE realms SET visits = visits + 1 WHERE id = %s RETURNING visits",
                               (realm,)).fetchone()[0]
             c.execute("UPDATE tickets SET used = clock_timestamp(), visit = %s WHERE token = %s", (visit, ticket))
@@ -684,7 +740,7 @@ class App:
                           "last_played = clock_timestamp(), version = version + 1, visit = %s "
                           "WHERE id = %s RETURNING id, name, identity, version, sections, level, place",
                           (realm, visit, hero)).fetchone()
-        return self.admitted(account, h, visit)
+        return dict(self.admitted(account, h, visit), grade=grade)
 
     @staticmethod
     def admitted(account, h, visit, again=False):
@@ -693,6 +749,12 @@ class App:
                 "record": {"version": h[3], "sections": h[4], "level": h[5], "place": h[6]}}
 
     def realm_save(self, body, address, leave=False):
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=True)
+            return self._write_record(c, body, leave)
+
+    @staticmethod
+    def _write_record(c, body, leave=False):
         hero, version, sections, level, place, visit = (body.get(k) for k in ("hero", "version", "sections", "level",
                                                                                   "place", "visit"))
         if (type(hero) is not int or type(version) is not int or type(visit) is not int or
@@ -702,14 +764,12 @@ class App:
             raise Refused("bad_request")
         realm = body["realm"]
         then = ", online_realm = NULL, online_since = NULL" if leave else ""
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)                    # realm, then the hero
-            row = c.execute(
-                f"UPDATE heroes SET sections = %s, level = %s, place = %s, version = version + 1, "
-                f"last_played = now(){then} WHERE id = %s AND online_realm = %s AND visit = %s AND version = %s "
-                "RETURNING version", (Jsonb(sections), level, place, hero, realm, visit, version)).fetchone()
-            now = None if row else c.execute("SELECT online_realm, visit, version FROM heroes WHERE id = %s",
-                                             (hero,)).fetchone()
+        row = c.execute(
+            f"UPDATE heroes SET sections = %s, level = %s, place = %s, version = version + 1, "
+            f"last_played = now(){then} WHERE id = %s AND online_realm = %s AND visit = %s AND version = %s "
+            "RETURNING version", (Jsonb(sections), level, place, hero, realm, visit, version)).fetchone()
+        now = None if row else c.execute("SELECT online_realm, visit, version FROM heroes WHERE id = %s",
+                                         (hero,)).fetchone()
         if row is not None:
             return {"version": row[0]}
         if now is None:
@@ -721,6 +781,46 @@ class App:
         # The version the service has, for this very visit: a realm whose last answer was lost sees whether its save
         # went in.
         raise Refused("version_old", version=now[2])
+
+    def realm_moderation(self, body, address, *, connection):
+        return moderation.manage(connection, body)
+
+    def realm_operation(self, route, path, body, address):
+        """One commit per operation, including the answer to a retry after a broken connection."""
+        op = body.get("operation")
+        if not isinstance(op, str) or not re.fullmatch("[0-9a-f]{32}", op):
+            raise Refused("bad_request")
+        data = {k: v for k, v in body.items() if k not in ("ask", "key")}
+        fingerprint = hashlib.sha256(json.dumps([path, data], sort_keys=True).encode()).hexdigest()
+        key = (body["realm"], body["instance"], op)
+        with self.db() as c, c.transaction():
+            self.realm_now(c, body, share=path != "/realm/moderation")
+            # Concurrent retries wait here. A rollback leaves no receipt and neither hero is saved.
+            if not c.execute(
+                    "INSERT INTO realm_receipts VALUES (%s,%s,%s,%s,'{}') "
+                    "ON CONFLICT DO NOTHING RETURNING operation", (*key, fingerprint)).fetchone():
+                previous, reply = c.execute(
+                    "SELECT fingerprint, reply FROM realm_receipts WHERE realm=%s AND instance=%s AND operation=%s",
+                    key).fetchone()
+                if previous != fingerprint:
+                    raise Refused("bad_request")
+                return reply
+            reply = route(body, address, connection=c)
+            c.execute("UPDATE realm_receipts SET reply=%s WHERE realm=%s AND instance=%s AND operation=%s",
+                      (Jsonb(reply), *key))
+            return reply
+
+    def realm_trade(self, body, address, *, connection):
+        records = body.get("records")
+        if (not isinstance(records, list) or len(records) != 2 or
+                not all(isinstance(r, dict) and type(r.get("hero")) is int and r["hero"] > 0 for r in records)
+                or records[0]["hero"] == records[1]["hero"]):
+            raise Refused("bad_request")
+        versions = {}
+        for record in sorted(records, key=lambda r: r["hero"]):
+            result = self._write_record(connection, dict(record, realm=body["realm"]))
+            versions[record["hero"]] = result["version"]
+        return {"operation": body["operation"], "versions": [versions[r["hero"]] for r in records]}
 
     def realm_leave(self, body, address):
         return self.realm_save(body, address, leave=True)
@@ -758,14 +858,22 @@ class App:
             raise Refused("guild_name_invalid")
         return clean, key
 
-    def realm_guild_create(self, body, address):
+    @contextlib.contextmanager
+    def _guild_connection(self, body, connection):
+        if connection is not None:
+            yield connection
+        else:
+            with self.db() as c, c.transaction():
+                self.realm_now(c, body, share=True)
+                yield c
+
+    def realm_guild_create(self, body, address, *, connection=None):
         hero = body.get("hero")
         if type(hero) is not int or hero <= 0:
             raise Refused("bad_request")
         name, key = self._clean_guild_name(body.get("name"))
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             h = c.execute("SELECT realm FROM heroes WHERE id = %s FOR UPDATE", (hero,)).fetchone()
             if h is None or h[0] != realm:
                 raise Refused("hero_unknown")
@@ -784,13 +892,15 @@ class App:
             )
             return {"guild": self._guild_payload(c, gid)}
 
-    def realm_guild_join(self, body, address):
+    def realm_guild_join(self, body, address, *, connection=None):
         guild_id, hero = body.get("guild"), body.get("hero")
+        member_limit = body.get("member_limit", 50)
+        if type(member_limit) is not int or not 1 <= member_limit <= 50:
+            raise Refused("bad_request")
         if type(guild_id) is not int or guild_id <= 0 or type(hero) is not int or hero <= 0:
             raise Refused("bad_request")
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             g = c.execute("SELECT name FROM guilds WHERE id = %s AND realm = %s FOR UPDATE", (guild_id, realm)).fetchone()
             if g is None:
                 raise Refused("guild_unknown")
@@ -799,6 +909,8 @@ class App:
                 raise Refused("hero_unknown")
             if c.execute("SELECT 1 FROM guild_members WHERE hero = %s", (hero,)).fetchone():
                 raise Refused("already_in_guild")
+            if c.execute("SELECT count(*) FROM guild_members WHERE guild=%s", (guild_id,)).fetchone()[0] >= member_limit:
+                raise Refused("guild_full")
             c.execute("INSERT INTO guild_members (guild, hero, rank) VALUES (%s, %s, 'member')", (guild_id, hero))
             c.execute(
                 "UPDATE heroes SET identity = jsonb_set(identity, '{guild}', to_jsonb(%s::text), true) WHERE id = %s",
@@ -806,13 +918,12 @@ class App:
             )
             return {"guild": self._guild_payload(c, guild_id)}
 
-    def realm_guild_leave(self, body, address):
+    def realm_guild_leave(self, body, address, *, connection=None):
         hero = body.get("hero")
         if type(hero) is not int or hero <= 0:
             raise Refused("bad_request")
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             m = c.execute(
                 "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
                 "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
@@ -841,13 +952,12 @@ class App:
                 c.execute("UPDATE guilds SET leader_hero = %s WHERE id = %s", (new_leader, guild_id))
             return {"disbanded": False, "new_leader": new_leader, "guild": self._guild_payload(c, guild_id)}
 
-    def realm_guild_kick(self, body, address):
+    def realm_guild_kick(self, body, address, *, connection=None):
         actor, target = body.get("actor"), body.get("target")
         if type(actor) is not int or actor <= 0 or type(target) is not int or target <= 0 or actor == target:
             raise Refused("bad_request")
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             a = c.execute(
                 "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
                 "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
@@ -871,14 +981,13 @@ class App:
             )
             return {"guild": self._guild_payload(c, guild_id)}
 
-    def realm_guild_rank(self, body, address):
+    def realm_guild_rank(self, body, address, *, connection=None):
         actor, target, rank = body.get("actor"), body.get("target"), body.get("rank")
         if (type(actor) is not int or actor <= 0 or type(target) is not int or target <= 0 or actor == target
                 or rank not in ("leader", "officer", "member")):
             raise Refused("bad_request")
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             a = c.execute(
                 "SELECT m.guild, m.rank FROM guild_members m JOIN guilds g ON g.id = m.guild "
                 "WHERE m.hero = %s AND g.realm = %s FOR UPDATE",
@@ -900,13 +1009,12 @@ class App:
                 c.execute("UPDATE guild_members SET rank = %s WHERE hero = %s", (rank, target))
             return {"guild": self._guild_payload(c, guild_id)}
 
-    def realm_guild_info(self, body, address):
+    def realm_guild_info(self, body, address, *, connection=None):
         hero, guild_id = body.get("hero"), body.get("guild")
         if hero is None and guild_id is None:
             raise Refused("bad_request")
         realm = body["realm"]
-        with self.db() as c, c.transaction():
-            self.realm_now(c, body, share=True)
+        with self._guild_connection(body, connection) as c:
             if guild_id is None:
                 if type(hero) is not int or hero <= 0:
                     raise Refused("bad_request")
@@ -915,7 +1023,8 @@ class App:
                     (hero, realm),
                 ).fetchone()
                 if row is None:
-                    return {"guild": None}
+                    former = c.execute("SELECT identity->>'guild' FROM heroes WHERE id = %s AND realm = %s", (hero, realm)).fetchone()
+                    return {"guild": None, "former_member": bool(former and former[0] == "")}
                 guild_id = row[0]
             else:
                 if type(guild_id) is not int or guild_id <= 0:

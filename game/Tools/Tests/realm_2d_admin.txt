@@ -1,0 +1,29 @@
+# Private fixture only, see docs/REALM_ADMIN_2D.md
+2.0 EnableCheats
+6.0 BSNetStartTogether 2
+8.0 BSNetPlace -153059 56951 ground 0
+9.0 BSUIKey F1
+11.0 BSDevExpect panel 1
+12.0 BSDev page Heroes
+14.0 BSDevClick Details
+16.0 shot realm_2d_commands
+17.0 BSDevClick Jail
+19.0 shot realm_2d_held
+20.0 BSDevClick Release
+22.0 BSDevClick Restore mana
+24.0 BSDev page Dashboard
+26.0 BSDevClick Accounts
+29.0 BSDevClick #3
+32.0 BSDevClick Staff & Access
+34.0 BSDevClick Game Master
+36.0 shot realm_2d_promote
+37.0 BSDevClick Confirm grade
+40.0 shot realm_2d_promoted
+42.0 BSDev page Heroes
+47.0 shot realm_2d_staff
+58.0 BSDev page Dashboard
+60.0 BSDevClick Server controls
+62.0 BSDevClick 30 seconds
+64.0 BSDevClick Confirm restart
+68.0 shot realm_2d_restart
+110.0 quit

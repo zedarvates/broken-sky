@@ -1,4 +1,5 @@
 #include "BSNetP2PTrade.h"
+#include "BSGameState.h"
 #include "BSOdycerIsolation.h"
 #include "BSCombatComponent.h"
 #include "BSCombatSubsystem.h"
@@ -243,6 +244,36 @@ void UBSP2PTradeSubsystem::RegisterOnce()
 	}
 	bRegistered = true;
 
+	FBSNetRequests::Handle(TEXT("market.request"), [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+	{
+		if (auto* Self = Get(From)) Self->HandleMarket(From, Hero, Args);
+	});
+	FBSNetRequests::HandleNotice(TEXT("market.page"), [](UWorld* World, const FBSNetArgs& Args)
+	{
+		auto* Self = Get(World);
+		if (!Self) return;
+		if (Args.Int(0))
+		{
+			Self->Listings.Reset();
+			Self->MarketStatus = Args.Text;
+		}
+		for (int32 I = 0; I < Args.Names.Num(); ++I)
+		{
+			const int32 N = 1 + I * 5;
+			FBSMarketLot Lot;
+			Lot.Id = Args.Int(N);
+			Lot.Stack = { INDEX_NONE, Args.Name(I), Args.Int(N+1) };
+			Lot.Unit = Args.Int(N+2);
+			Lot.End = FPlatformTime::Seconds() + Args.Int(N+3);
+			Lot.bMine = Args.Int(N+4) != 0;
+			if (Lot.Id > 0) Self->Listings.Add(Lot);
+			else
+			{
+				Self->Receipts.Insert(Lot, 0);
+				if (Self->Receipts.Num() > 50) Self->Receipts.Pop();
+			}
+		}
+	});
 	FBSNetRequests::Handle(KindInvite, [](APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 	{
 		if (UBSP2PTradeSubsystem* Self = Get(From)) { Self->HandleInvite(From, Hero, Args); }
@@ -321,6 +352,7 @@ void UBSP2PTradeSubsystem::Tick(float DeltaTime)
 	for (int32 Index = Sessions.Num() - 1; Index >= 0; --Index)
 	{
 		const FSession& Session = Sessions[Index];
+		if (Session.bCommitting) continue;
 		FString Why;
 		if (!AreBothValidAndNear(Session.A.Controller.Get(), Session.B.Controller.Get(), EffectiveBreakCm, Why))
 		{
@@ -339,6 +371,11 @@ bool UBSP2PTradeSubsystem::IsTradableItem(const UBSInventoryComponent& Bag, FNam
 	if (ItemId.IsNone() || !Bag.GetItemSpec(ItemId, Spec))
 	{
 		return false;
+	}
+	if (Spec.EquipSlot != EBSEquipSlot::None)
+	{
+		if (auto* GS = Bag.GetWorld()->GetGameState<ABSGameState>())
+			if (GS->BoundEquipment(Cast<APawn>(Bag.GetOwner()), ItemId, false)) return false;
 	}
 	if (Spec.bKept)
 	{
@@ -389,14 +426,10 @@ bool UBSP2PTradeSubsystem::ValidateSideAssets(const APlayerController* PC, const
 	return true;
 }
 
-bool UBSP2PTradeSubsystem::HasRoomForTransfer(const UBSInventoryComponent& Receiver, const TArray<FBSP2POfferSlot>& Incoming, const TArray<FBSP2POfferSlot>& Outgoing)
+bool UBSP2PTradeSubsystem::PlanTransfer(TArray<FBSBagSlot>& Sim, TArray<int32>& Destinations, const UBSInventoryComponent& Receiver, const TArray<FBSP2POfferSlot>& Incoming, const TArray<FBSP2POfferSlot>& Outgoing)
 {
-	if (Incoming.Num() == 0)
-	{
-		return true;
-	}
-	// Simulate the receiver's slots after removing outgoing stacks, then verify every incoming item fits without overflow.
-	TArray<FBSBagSlot> Sim = Receiver.ReadSlots();
+	// Build exactly the arrays that will be installed. No callbacks or deliveries between the two sides.
+	Sim = Receiver.ReadSlots();
 	for (const FBSP2POfferSlot& Out : Outgoing)
 	{
 		if (Sim.IsValidIndex(Out.BagSlot) && Sim[Out.BagSlot].ItemId == Out.ItemId && Sim[Out.BagSlot].Count >= Out.Count)
@@ -417,11 +450,13 @@ bool UBSP2PTradeSubsystem::HasRoomForTransfer(const UBSInventoryComponent& Recei
 		}
 		const int32 MaxStack = FMath::Max(Spec.MaxStack, 1);
 		int32 Left = In.Count;
+		int32& First = Destinations.Add_GetRef(INDEX_NONE);
 		for (FBSBagSlot& Slot : Sim)
 		{
 			if (Left <= 0) { break; }
 			if (Slot.ItemId == In.ItemId && Slot.Count < MaxStack)
 			{
+				if (First == INDEX_NONE) First = int32(&Slot - Sim.GetData());
 				const int32 Add = FMath::Min(Left, MaxStack - Slot.Count);
 				Slot.Count += Add;
 				Left -= Add;
@@ -432,6 +467,7 @@ bool UBSP2PTradeSubsystem::HasRoomForTransfer(const UBSInventoryComponent& Recei
 			if (Left <= 0) { break; }
 			if (Slot.ItemId.IsNone() || Slot.Count <= 0)
 			{
+				if (First == INDEX_NONE) First = int32(&Slot - Sim.GetData());
 				const int32 Add = FMath::Min(Left, MaxStack);
 				Slot.ItemId = In.ItemId;
 				Slot.Count = Add;
@@ -556,6 +592,12 @@ void UBSP2PTradeSubsystem::CancelSession(int32 SessionIndex, const TCHAR* Reason
 	}
 	const FSession Session = Sessions[SessionIndex];
 	Sessions.RemoveAtSwap(SessionIndex);
+	if (Session.Purchase.Id)
+	{
+		MarketReply(Session.A.Controller.Get(), Reason);
+		MarketReply(Session.B.Controller.Get(), Reason);
+		return;
+	}
 	const FBSNetArgs Args = FBSNetArgs().AddInt(Session.Id).SetText(Reason);
 	if (Session.A.Controller.IsValid()) { FBSNetRequests::Notify(Session.A.Controller.Get(), NoticeCancelled, Args); }
 	if (Session.B.Controller.IsValid()) { FBSNetRequests::Notify(Session.B.Controller.Get(), NoticeCancelled, Args); }
@@ -573,7 +615,10 @@ void UBSP2PTradeSubsystem::CommitSession(int32 SessionIndex)
 	APlayerController* PCB = Session.B.Controller.Get();
 
 	FString Why;
-	if (!AreBothValidAndNear(PCA, PCB, EffectiveReachCm, Why) ||
+	// A market seller already agreed to these exact terms on posting.
+	const bool bEligible = Session.Purchase.Id ? (IsAliveHero(PCA) && IsAliveHero(PCB))
+		: AreBothValidAndNear(PCA, PCB, EffectiveReachCm, Why);
+	if (!bEligible ||
 		!ValidateSideAssets(PCA, Session.A, Why) ||
 		!ValidateSideAssets(PCB, Session.B, Why))
 	{
@@ -588,9 +633,26 @@ void UBSP2PTradeSubsystem::CommitSession(int32 SessionIndex)
 		CancelSession(SessionIndex, TEXT("no_bag"));
 		return;
 	}
-	if (!HasRoomForTransfer(*BagA, Session.B.Offers, Session.A.Offers) ||
-		!HasRoomForTransfer(*BagB, Session.A.Offers, Session.B.Offers))
+	const int32 Rate = Session.Purchase.Id ? Session.Purchase.SaleTax : Session.AcceptedTax;
+	const auto Received = [Rate](int32 Gross) { return int64(Gross) * (100 - Rate) / 100; };
+	const int64 NetA = int64(BagA->GetMoney()) - Session.A.Silver + Received(Session.B.Silver);
+	const int64 NetB = int64(BagB->GetMoney()) - Session.B.Silver + Received(Session.A.Silver);
+	if (BagA == BagB || !ABSGameState::PurseAllows(this, BagA->GetMoney(), NetA)
+		|| !ABSGameState::PurseAllows(this, BagB->GetMoney(), NetB))
 	{
+		CancelSession(SessionIndex, TEXT("invalid_balance"));
+		return;
+	}
+	TArray<FBSBagSlot> SlotsA, SlotsB;
+	TArray<int32> DestA, DestB;
+	if (!PlanTransfer(SlotsA, DestA, *BagA, Session.B.Offers, Session.A.Offers) ||
+		!PlanTransfer(SlotsB, DestB, *BagB, Session.A.Offers, Session.B.Offers))
+	{
+		if (Session.Purchase.Id)
+		{
+			CancelSession(SessionIndex, TEXT("bag_full"));
+			return;
+		}
 		NotifyRefused(PCA, TEXT("bag_full"));
 		NotifyRefused(PCB, TEXT("bag_full"));
 		// Unlock and unconfirm both so they can adjust items or free space.
@@ -603,46 +665,71 @@ void UBSP2PTradeSubsystem::CommitSession(int32 SessionIndex)
 		return;
 	}
 
-	// Atomic transfer: deduct both sides first, then credit both sides.
-	if (Session.A.Silver > 0) { BagA->AddMoney(-Session.A.Silver); }
-	if (Session.B.Silver > 0) { BagB->AddMoney(-Session.B.Silver); }
-	for (const FBSP2POfferSlot& Offer : Session.A.Offers)
+	int32 MoneyA = int32(NetA), MoneyB = int32(NetB);
+	auto SwapBags = [&]()
 	{
-		BagA->RemoveFromSlot(Offer.BagSlot, Offer.Count);
-	}
-	for (const FBSP2POfferSlot& Offer : Session.B.Offers)
+		Swap(BagA->Slots, SlotsA);
+		Swap(BagB->Slots, SlotsB);
+		Swap(BagA->Money, MoneyA);
+		Swap(BagB->Money, MoneyB);
+	};
+	Sessions[SessionIndex].bCommitting = true;
+	SwapBags();
+	UBSNetRealm* Realm = UBSNetRealm::Get(this);
+	if (Realm && !Realm->SaveTrade(PCA, PCB, [Weak = TWeakObjectPtr<UBSP2PTradeSubsystem>(this), Id = Session.Id](bool bSaved)
 	{
-		BagB->RemoveFromSlot(Offer.BagSlot, Offer.Count);
-	}
-
-	if (Session.B.Silver > 0) { BagA->AddMoney(Session.B.Silver); }
-	if (Session.A.Silver > 0) { BagB->AddMoney(Session.A.Silver); }
-	for (const FBSP2POfferSlot& Offer : Session.B.Offers)
+		if (Weak.IsValid()) Weak->FinishTrade(Id, bSaved);
+	}))
 	{
-		BagA->AddItem(Offer.ItemId, Offer.Count, EBSItemWhy::Other);
-	}
-	for (const FBSP2POfferSlot& Offer : Session.A.Offers)
-	{
-		BagB->AddItem(Offer.ItemId, Offer.Count, EBSItemWhy::Other);
-	}
-
-	if (UBSNetRealm* Realm = UBSNetRealm::Get(this))
-	{
-		Realm->RequestSave(PCA, TEXT("p2p trade completed"));
-		Realm->RequestSave(PCB, TEXT("p2p trade completed"));
+		// A previous save is unsettled, or one of the records could not be gathered.
+		SwapBags();
+		CancelSession(SessionIndex, TEXT("save_busy"));
+		return;
 	}
 
-	Sessions.RemoveAtSwap(SessionIndex);
-	const FBSNetArgs DoneArgs = FBSNetArgs().AddInt(Session.Id);
-	FBSNetRequests::Notify(PCA, NoticeDone, DoneArgs);
-	FBSNetRequests::Notify(PCB, NoticeDone, DoneArgs);
-	UE_LOG(LogBrokenSky, Display, TEXT("P2PTrade: trade %d committed between %s (%d items, %d silver) and %s (%d items, %d silver)"),
-		Session.Id, *HeroNameOf(PCA), Session.A.Offers.Num(), Session.A.Silver,
-		*HeroNameOf(PCB), Session.B.Offers.Num(), Session.B.Silver);
+	auto Publish = [](UBSInventoryComponent* Bag, int32 Before, const FSide& Own, const FSide& Other, const TArray<int32>& Dest)
+	{
+		if (Bag->Money != Before) Bag->OnMoneyChanged.Broadcast(Bag->Money, Bag->Money - Before);
+		for (const auto& Offer : Own.Offers) Bag->OnItemRemoved.Broadcast(Offer.ItemId, Offer.Count);
+		for (int32 I = 0; I < Other.Offers.Num(); ++I)
+		{
+			const auto& Offer = Other.Offers[I];
+			Bag->OnItemAdded.Broadcast(Offer.ItemId, Offer.Count, Dest[I], EBSItemWhy::Other);
+		}
+		Bag->DeliverWaiting();
+		Bag->Changed(TEXT("p2p transfer"));
+	};
+	Publish(BagA, MoneyA, Session.A, Session.B, DestA);
+	Publish(BagB, MoneyB, Session.B, Session.A, DestB);
+	if (!Realm) FinishTrade(Session.Id, true); // Dedicated server without persistent accounts.
+}
+
+void UBSP2PTradeSubsystem::FinishTrade(int32 Id, bool bSaved)
+{
+	const int32 Index = Sessions.IndexOfByPredicate([Id](const FSession& S) { return S.Id == Id && S.bCommitting; });
+	if (Index == INDEX_NONE) return;
+	if (!bSaved)
+	{
+		CancelSession(Index, TEXT("save_refused"));
+		return;
+	}
+	const FSession Session = Sessions[Index];
+	Sessions.RemoveAtSwap(Index);
+	if (Session.Purchase.Id)
+	{
+		MarketReply(Session.A.Controller.Get(), TEXT("sold"), &Session.Purchase);
+		MarketReply(Session.B.Controller.Get(), TEXT("bought"), &Session.Purchase);
+		return;
+	}
+	const FBSNetArgs DoneArgs = FBSNetArgs().AddInt(Id);
+	if (Session.A.Controller.IsValid()) FBSNetRequests::Notify(Session.A.Controller.Get(), NoticeDone, DoneArgs);
+	if (Session.B.Controller.IsValid()) FBSNetRequests::Notify(Session.B.Controller.Get(), NoticeDone, DoneArgs);
+	UE_LOG(LogBrokenSky, Display, TEXT("P2PTrade: trade %d committed"), Id);
 }
 
 void UBSP2PTradeSubsystem::HandleInvite(APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
 {
+	if (From && !ABSGameState::Rule(this, TEXT("trade"), 1)) return NotifyRefused(From, TEXT("trade_disabled"));
 	if (!From || !Hero || !FBSNet::IsDedicatedServer(GetWorld()))
 	{
 		return;
@@ -682,7 +769,8 @@ void UBSP2PTradeSubsystem::HandleInvite(APlayerController* From, APawn* Hero, co
 	}
 	for (const FInvite& Existing : Invites)
 	{
-		if (Existing.From.Get() == From || Existing.To.Get() == Target)
+		if (Existing.From.Get() == From || Existing.To.Get() == Target ||
+			Existing.From.Get() == Target || Existing.To.Get() == From)
 		{
 			NotifyRefused(From, TEXT("invite_pending"));
 			return;
@@ -698,6 +786,7 @@ void UBSP2PTradeSubsystem::HandleInvite(APlayerController* From, APawn* Hero, co
 
 void UBSP2PTradeSubsystem::HandleAccept(APlayerController* From, APawn* Hero)
 {
+	if (From && !ABSGameState::Rule(this, TEXT("trade"), 1)) return NotifyRefused(From, TEXT("trade_disabled"));
 	if (!From || !Hero || !FBSNet::IsDedicatedServer(GetWorld()))
 	{
 		return;
@@ -725,6 +814,7 @@ void UBSP2PTradeSubsystem::HandleAccept(APlayerController* From, APawn* Hero)
 	}
 
 	FSession& Session = Sessions.AddDefaulted_GetRef();
+	Session.AcceptedTax = ABSGameState::Rule(this, TEXT("trade_tax"), 0);
 	Session.Id = NextTradeId++;
 	Session.Revision = 1;
 	Session.LastActivityAt = GetWorld()->GetTimeSeconds();
@@ -761,6 +851,7 @@ void UBSP2PTradeSubsystem::HandleOffer(APlayerController* From, APawn* Hero, con
 		return;
 	}
 	FSession* Session = FindSession(From);
+	if (Session && Session->bCommitting) return;
 	if (!Session)
 	{
 		NotifyRefused(From, TEXT("no_trade"));
@@ -834,6 +925,7 @@ void UBSP2PTradeSubsystem::HandleSilver(APlayerController* From, APawn* Hero, co
 		return;
 	}
 	FSession* Session = FindSession(From);
+	if (Session && Session->bCommitting) return;
 	if (!Session)
 	{
 		NotifyRefused(From, TEXT("no_trade"));
@@ -864,6 +956,7 @@ void UBSP2PTradeSubsystem::HandleLock(APlayerController* From, APawn* Hero)
 		return;
 	}
 	FSession* Session = FindSession(From);
+	if (Session && Session->bCommitting) return;
 	if (!Session)
 	{
 		NotifyRefused(From, TEXT("no_trade"));
@@ -898,6 +991,13 @@ void UBSP2PTradeSubsystem::HandleConfirm(APlayerController* From, APawn* Hero, c
 		return;
 	}
 	FSession& Session = Sessions[Index];
+	if (Session.bCommitting) return;
+	if (!ABSGameState::Rule(this, TEXT("trade"), 1) || Session.AcceptedTax != ABSGameState::Rule(this, TEXT("trade_tax"), 0)
+		|| Session.AcceptedTax != Args.Int(1, 0))
+	{
+		CancelSession(Index, TEXT("trade_terms_changed"));
+		return;
+	}
 	const int32 ClientRev = Args.Int(0, -1);
 	if (ClientRev != Session.Revision)
 	{
@@ -943,7 +1043,7 @@ void UBSP2PTradeSubsystem::HandleCancel(APlayerController* From, APawn* Hero)
 		}
 	}
 	const int32 Index = Sessions.IndexOfByPredicate([From](const FSession& S) { return S.A.Controller.Get() == From || S.B.Controller.Get() == From; });
-	if (Index != INDEX_NONE)
+	if (Index != INDEX_NONE && !Sessions[Index].bCommitting)
 	{
 		CancelSession(Index, TEXT("cancelled"));
 	}
@@ -983,7 +1083,7 @@ void UBSP2PTradeSubsystem::SendLock()
 
 void UBSP2PTradeSubsystem::SendConfirm()
 {
-	FBSNetRequests::Send(GetWorld(), KindConfirm, FBSNetArgs().AddInt(ClientView.Revision));
+	FBSNetRequests::Send(GetWorld(), KindConfirm, FBSNetArgs().AddInt(ClientView.Revision).AddInt(ABSGameState::Rule(this, TEXT("trade_tax"), 0)));
 }
 
 void UBSP2PTradeSubsystem::SendCancel()
@@ -1088,6 +1188,7 @@ void UBSP2PTradeSubsystem::OnClientRefused(const FBSNetArgs& Args)
 
 void UBSP2PTradeSubsystem::OnClientDone(const FBSNetArgs& Args)
 {
+	if (!ClientView.bActive || ClientView.TradeId != Args.Int(0)) return;
 	ClientView.bHasInvite = false;
 	ClientView.bActive = false;
 	ClientView.TradeId = 0;
@@ -1108,6 +1209,8 @@ void UBSP2PTradeSubsystem::OnClientDone(const FBSNetArgs& Args)
 
 void UBSP2PTradeSubsystem::OnClientCancelled(const FBSNetArgs& Args)
 {
+	// An invitation has no trade ID. It can never cancel an active session.
+	if (ClientView.bActive ? Args.Int(0) != ClientView.TradeId : Args.Int(0) != 0) return;
 	ClientView.bHasInvite = false;
 	ClientView.bActive = false;
 	ClientView.TradeId = 0;
@@ -1132,4 +1235,137 @@ FString UBSP2PTradeSubsystem::DescribeState() const
 		ClientView.bOwnLocked ? 1 : 0, ClientView.bOtherLocked ? 1 : 0,
 		ClientView.bOwnConfirmed ? 1 : 0, ClientView.bOtherConfirmed ? 1 : 0,
 		ClientView.CompletedCount, *ClientView.LastNotice, *ClientView.LastRefusal);
+}
+
+namespace
+{
+	// Validate before narrowing to the inventory's signed 32-bit silver balance.
+	constexpr bool ValidMarketTerms(int32 Count, int32 Unit, int32 Hours)
+	{
+		return Count > 0 && Unit > 0 && int64(Count) * Unit <= MAX_int32
+			&& (Hours == 2 || Hours == 8 || Hours == 24);
+	}
+
+	static_assert(ValidMarketTerms(3, 4, 2) && ValidMarketTerms(1, MAX_int32, 8) && ValidMarketTerms(1, 1, 24));
+	static_assert(!ValidMarketTerms(0, 4, 2) && !ValidMarketTerms(-1, -1, 8) && !ValidMarketTerms(1, 0, 24));
+	static_assert(!ValidMarketTerms(2, MAX_int32, 24) && !ValidMarketTerms(1, 1, 25));
+	static_assert(1 + 3 * 5 <= FBSNetArgs::MostInts && 3 <= FBSNetArgs::MostNames);
+}
+
+void UBSP2PTradeSubsystem::MarketRequest(EMarket Action, int32 Id, FName Item, int32 Count, int32 Unit, int32 Hours)
+{
+	if (!FBSNetRequests::CanSend(GetWorld()))
+	{
+		MarketStatus = TEXT("offline");
+		return;
+	}
+	MarketStatus = TEXT("waiting");
+	FBSNetRequests::Send(GetWorld(), TEXT("market.request"),
+		FBSNetArgs().AddInt(int32(Action)).AddInt(Id).AddName(Item).AddInt(Count).AddInt(Unit).AddInt(Hours)
+			.AddInt(ABSGameState::Rule(this, TEXT("listing_tax"), 0)).AddInt(ABSGameState::Rule(this, TEXT("auction_tax"), 0)));
+}
+
+void UBSP2PTradeSubsystem::PruneMarket()
+{
+	const double Now = FPlatformTime::Seconds();
+	Market.RemoveAll([Now](const FBSMarketLot& Lot)
+	{
+		if (Now >= Lot.End || !Lot.Seller.IsValid() || !Lot.Hero.IsValid() || Lot.Seller->GetPawn() != Lot.Hero.Get()) return true;
+		FSide Side;
+		Side.Offers.Add(Lot.Stack);
+		FString Why;
+		return !ValidateSideAssets(Lot.Seller.Get(), Side, Why);
+	});
+}
+
+void UBSP2PTradeSubsystem::MarketReply(APlayerController* To, const FString& Status, const FBSMarketLot* Receipt)
+{
+	if (!To) return;
+	PruneMarket();
+	// One header plus three lots of five integers fits the 16-int wire limit.
+	FBSNetArgs Page;
+	Page.AddInt(1).SetText(Status);
+	auto Append = [&](const FBSMarketLot& Lot, bool bReceipt)
+	{
+		if (Page.Names.Num() == 3)
+		{
+			FBSNetRequests::Notify(To, TEXT("market.page"), Page);
+			Page = FBSNetArgs();
+			Page.AddInt(0);
+		}
+		Page.AddName(Lot.Stack.ItemId).AddInt(bReceipt ? -Lot.Id : Lot.Id).AddInt(Lot.Stack.Count)
+			.AddInt(Lot.Unit).AddInt(FMath::CeilToInt32(Lot.End - FPlatformTime::Seconds())).AddInt(Lot.Seller.Get() == To);
+	};
+	if (Receipt) Append(*Receipt, true);
+	for (const auto& Lot : Market) Append(Lot, false);
+	FBSNetRequests::Notify(To, TEXT("market.page"), Page);
+}
+
+void UBSP2PTradeSubsystem::HandleMarket(APlayerController* From, APawn* Hero, const FBSNetArgs& Args)
+{
+	if (!From || !Hero || From->GetPawn() != Hero || !FBSNet::IsDedicatedServer(GetWorld())) return;
+	const EMarket Action = EMarket(Args.Int(0));
+	if (Action == EMarket::Browse) return MarketReply(From, TEXT("ready"));
+	PruneMarket();
+	if (!IsAliveHero(From) || FindSession(From)) return MarketReply(From, TEXT("busy"));
+	const int32 Id = Args.Int(1, INDEX_NONE);
+	if (Action == EMarket::Post)
+	{
+		const int32 Count = Args.Int(2), Unit = Args.Int(3), Hours = Args.Int(4);
+		if (!ValidMarketTerms(Count, Unit, Hours) || Market.Num() >= 48 || NextLot >= MAX_int32)
+			return MarketReply(From, TEXT("invalid"));
+		FSide Side;
+		Side.Offers.Add(FBSP2POfferSlot{Id, Args.Name(0), Count});
+		FString Why;
+		if (!ValidateSideAssets(From, Side, Why)) return MarketReply(From, Why);
+		int32 Owned = 0;
+		for (const auto& Existing : Market)
+		{
+			if (Existing.Seller.Get() != From) continue;
+			if (Existing.Stack.BagSlot == Id || ++Owned >= 8) return MarketReply(From, TEXT("limit"));
+		}
+		const int32 ListingRate = ABSGameState::Rule(this, TEXT("listing_tax"), 0);
+		const int32 SaleRate = ABSGameState::Rule(this, TEXT("auction_tax"), 0);
+		if (Args.Int(5, 0) != ListingRate || Args.Int(6, 0) != SaleRate) return MarketReply(From, TEXT("terms_changed"));
+		const int32 Fee = int32((int64(Count) * Unit * ListingRate + 99) / 100);
+		auto* SellerBag = InventoryOf(From);
+		if (Fee && (!SellerBag || !SellerBag->AddMoney(-Fee))) return MarketReply(From, TEXT("insufficient_funds"));
+		auto& NewLot = Market.AddDefaulted_GetRef();
+		NewLot.SaleTax = SaleRate;
+		NewLot.Id = NextLot++;
+		NewLot.Seller = From;
+		NewLot.Hero = Hero;
+		NewLot.Stack = Side.Offers[0];
+		NewLot.Unit = Unit;
+		NewLot.End = FPlatformTime::Seconds() + Hours * 3600;
+		return MarketReply(From, TEXT("posted"));
+	}
+	const int32 Index = Market.IndexOfByPredicate([Id](const FBSMarketLot& Lot){ return Lot.Id == Id; });
+	if (Index == INDEX_NONE) return MarketReply(From, TEXT("gone"));
+	const FBSMarketLot Lot = Market[Index];
+	APlayerController* Seller = Lot.Seller.Get();
+	if (Action == EMarket::Withdraw && Seller == From)
+	{
+		Market.RemoveAtSwap(Index);
+		return MarketReply(From, TEXT("withdrawn"));
+	}
+	if (Action != EMarket::Buy || Seller == From || !IsAliveHero(Seller) || FindSession(Seller)
+		|| Args.Name(0) != Lot.Stack.ItemId || Args.Int(2) != Lot.Stack.Count || Args.Int(3) != Lot.Unit)
+		return MarketReply(From, TEXT("gone"));
+
+	FSession Deal;
+	Deal.A.Controller = Seller;
+	Deal.A.Offers.Add(Lot.Stack);
+	Deal.B.Controller = From;
+	Deal.B.Silver = Lot.Stack.Count * Lot.Unit;
+	FString Why;
+	if (!ValidateSideAssets(From, Deal.B, Why)) return MarketReply(From, Why);
+	TArray<FBSBagSlot> Preview;
+	TArray<int32> Dest;
+	if (!PlanTransfer(Preview, Dest, *InventoryOf(From), Deal.A.Offers, Deal.B.Offers))
+		return MarketReply(From, TEXT("bag_full"));
+	Deal.Purchase = Lot;
+	Deal.Id = NextTradeId++;
+	Market.RemoveAtSwap(Index);
+	CommitSession(Sessions.Add(Deal));
 }

@@ -1,4 +1,5 @@
 #include "BSMountComponent.h"
+#include "BSGameState.h"
 #include "BSAnimCost.h"
 #include "BSCombatComponent.h"
 #include "BSGameSettings.h"
@@ -1085,7 +1086,8 @@ void UBSMountComponent::UpdateGallop()
 	// The panel's endless stamina, where this machine decides the charge, or where the server has said it keeps its own
 	// count full (on an online client the server's count ends a gallop, and a bar kept full here on its own would only
 	// offer a gallop the server refuses).
-	const bool bEndless = bGallopEndless && (DecidesGallopCharge() || bGallopEndlessFromServer);
+	const bool bEndless = (bGallopEndless && (DecidesGallopCharge() || bGallopEndlessFromServer))
+		|| ABSGameState::Rule(this, TEXT("unlimited_stamina"), 0) != 0;
 	if (bEndless)
 	{
 		GallopCharge = 1.f;

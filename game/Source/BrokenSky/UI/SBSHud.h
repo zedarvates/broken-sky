@@ -153,6 +153,16 @@ protected:
 	virtual void OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent) override;
 };
 
+/** Received mail, from the round button under the day's mark. There is no post yet: the plate says so. */
+class SBSMailWindow : public SBSHudPart
+{
+	BS_HUD_PART(SBSMailWindow)
+protected:
+	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
+	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
+	virtual void OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent) override;
+};
+
 /** The banner in the upper middle: the zone and the place the player came into. */
 class SBSBanner : public SBSHudPart
 {
@@ -245,20 +255,32 @@ protected:
 /**
  * The round micromenu at the bottom right (WoW's): character, skills, quests, map, bag, admin and settings. Which
  * buttons there are, in which order, comes from data: Content/BrokenSky/Data/ui_menu.json, replaced by the player's
- * own Saved/UI/ui_menu.json when he has one; see FMenuButton in SBSHudWindows.cpp. The buttons keep to the group's
- * right end so they sit against the corner however many there are.
+ * own Saved/UI/ui_menu.json when he has one; see FMenuButton in SBSHudWindows.cpp.
  */
 class SBSMenuBar : public SBSHudPart
 {
 	BS_HUD_PART(SBSMenuBar)
+	void ArrangeButtons(const FBSUIGroup& Group, FVector2f Design, TArrayView<FBox2f> Obstacles);
+	FBox2f Bounds = FBox2f(ForceInit);
+	float Pitch = 0.f;
+	virtual void Footprint(const FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, TArray<FBox2f>& Out) const override;
 protected:
 	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
 	virtual void OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent) override;
 private:
-	/** Count is how many buttons are shown now: they fill the group's slots from its right end. */
-	static FBox2f ButtonRect(const FBSUIGroup& Group, int32 Index, int32 Count);
-	static int32 ButtonAt(const FBSUIGroup& Group, const FVector2f& Local, int32 Count);
+	FBox2f ButtonRect(int32 Index) const;
+	int32 ButtonAt(const FVector2f& Local) const;
+	int32 ButtonCount = 0;
+};
+
+/** Immutable presentation for a server snapshot. The grid is a layout, not a capacity claim. */
+struct FBSBagReview
+{
+	TArray<FBSUIBagSlot> Slots;
+	TArray<FName> Worn;
+	FString Silver;
+	int32 Used = 0;
 };
 
 /** The bag: five by four slots and the purse. A slot's tooltip says what it holds; a drag moves or stacks. */
@@ -266,6 +288,9 @@ class SBSBagWindow : public SBSHudPart
 {
 	BS_HUD_PART(SBSBagWindow)
 public:
+	static void PaintContents(FBSUIPaint& Paint, const FBSUIGroup& Group, const FBSUIBag& Bag,
+		const FBSBagReview* Review, const UBSUISubsystem* Subsystem, const FBSUIModel* Model,
+		const FVector2f& Pointer, int32 HeldSlot);
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseButtonUp(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseMove(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
@@ -273,6 +298,8 @@ protected:
 	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
 private:
+	friend class SBSOdycerBag;
+	static FBox2f WornRect(const FBox2f& Money, int32 Count, int32 Index);
 	static FBox2f SlotRect(const FBSUIGroup& Group, int32 Index);
 	static FBox2f CloseRect(const FBSUIGroup& Group);
 	static int32 SlotAt(const FBSUIGroup& Group, const FVector2f& Local, int32 Count);
@@ -285,9 +312,8 @@ public:
 };
 
 /**
- * The skills window (key P; win.skills, placed in code where win.left is): every skill of the hero's class with its
- * icon, its name and "Learned" or the level and the trainer that teach it. A learned skill is dragged onto the bar
- * (SBSHudSkills.cpp).
+ * The skills window (P) shows passives, one tab per class branch and the full list of actions.
+ * Only learned actions can be dragged onto the bar.
  */
 class SBSSkillsWindow : public SBSHudPart
 {
@@ -301,16 +327,27 @@ protected:
 	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
 private:
-	static FBox2f RowRect(int32 Row);
-	static FBox2f IconRect(int32 Row);
-	/** How many of Count rows the window shows (those that end above its last line): painting and the mouse both ask
-	 *  this, so a row that is not drawn cannot be pointed at or dragged. */
-	static int32 ShownRows(const FBSUIGroup& Group, int32 Count);
-	int32 RowAt(const FBSUIGroup& Group, const FVector2f& Local) const;
-	/** The row the left button went down on (-1 none), where, and whether it became a drag. */
+	int32 BookTab = 0;
+	int32 BookPage = 0;
+	/** Index in the original skill list, independent of the visible cell. */
+	FName PressedSkill;
 	int32 PressedRow = INDEX_NONE;
 	FVector2f PressedLocal = FVector2f::ZeroVector;
 	bool bDragging = false;
+};
+
+struct FBSVendorOffer;
+
+/** Display values only. The caller owns prices, selection and transactions. */
+struct FBSVendorSheet
+{
+	FString Name, Trade, Purse, Note;
+	FName Selected;
+	int32 Count = 1;
+	bool bSingleUnit = false;
+	bool bPending = false;
+	bool bCanSell = false;
+	FString Sale;
 };
 
 /** A vendor's window (win.left): the stock with its prices, the ware chosen and how many, the purse. A right click on a ware buys one. */
@@ -318,6 +355,12 @@ class SBSVendorWindow : public SBSHudPart
 {
 	BS_HUD_PART(SBSVendorWindow)
 public:
+	static void PaintStock(FBSUIPaint& Paint, const FBSUIGroup& Group, const FVector2f& Pointer,
+		const FBSUIBag& Bag, const TArray<FBSVendorOffer>& Offers, const FBSVendorSheet& Sheet,
+		const UBSUISubsystem* Subsystem, int32 FirstRow, TArray<FName>* OutPainted);
+	static FBox2f StockRow(const FBSUIGroup& Group, int32 Index);
+	static FBox2f BuyButton(const FBSUIGroup& Group);
+	static FBox2f SellButton(const FBSUIGroup& Group);
 	virtual FReply OnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 	virtual FReply OnMouseWheel(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 protected:
@@ -491,6 +534,37 @@ private:
 	double AbandonAskedAt = -1000.0;
 };
 
+/**
+ * The atlas, opened from the adventure guide. The quest log's place: a list of pages at the left (chronicle,
+ * record, standing, trades, talents, the road) and the page on the sheet at the right.
+ */
+class SBSAtlasWindow : public SBSHudPart
+{
+	BS_HUD_PART(SBSAtlasWindow)
+	virtual bool SupportsKeyboardFocus() const override { return true; }
+	virtual FReply OnKeyChar(const FGeometry&, const FCharacterEvent& Event) override;
+	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Event) override;
+	virtual void OnFocusLost(const FFocusEvent& Event) override;
+protected:
+	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
+	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
+	virtual void OnClicked(const FBSUIGroup& Group, const FVector2f& Local, const FPointerEvent& MouseEvent) override;
+private:
+	mutable TArray<FBox2f> PageBoxes;
+	void PaintAchievements(FBSUIPaint& Paint, const FBSUIModel& Model, const FBox2f& List, const FBox2f& Sheet, const FVector2f& Pointer) const;
+	enum class ERecordAction : uint8 { Tab, Filter, Search, Clear, Previous, Next, Atlas };
+	struct FRecordHit { FBox2f Rect; ERecordAction Action; int32 Index; };
+	mutable TArray<FRecordHit> RecordHits;
+	mutable double RecordOpened = -1.;
+	mutable int32 RecordTab = 0;
+	mutable int32 RecordFilter = 0;
+	mutable int32 RecordOffset = 0;
+	mutable FString RecordSearch;
+	bool bSearching = false;
+	mutable TArray<TPair<FName, FBox2f>> RoadRows;
+	mutable FName RoadQuest;
+};
+
 /** The choice of a mount at the paddock gate (win.left): the design's six; the ones in the stable can be taken. */
 class SBSMountWindow : public SBSHudPart
 {
@@ -626,11 +700,15 @@ public:
 protected:
 	virtual void PaintPart(FBSUIPaint& Paint, const FBSUIModel& Model, const FBSUIGroup& Group, const FVector2f& Pointer) const override;
 	virtual bool IsSolidAt(const FBSUIGroup& Group, const FVector2f& Local) const override;
+public:
+	static void PaintSheet(FBSUIPaint& Paint, const FBSUIGroup& Group, const FVector2f& Pointer,
+		const FBSUICharacterSheet& Sheet, const FBSUIUnitState& Player, const FBSUIBag& Bag,
+		const FString& Money, const UBSUISubsystem* Subsystem, int32 HeldIndex);
+	/** Two columns in inventory order. */
+	static FBox2f WornRect(const FBSUIGroup& Group, int32 Index, int32 SideCount = 0);
+	static int32 WornAt(const FBSUIGroup& Group, const FVector2f& Local, int32 SideCount = 0);
 private:
-	/** The nine worn places: two columns, the inventory's order going down. */
-	static FBox2f WornRect(const FBSUIGroup& Group, int32 Index);
-	static int32 WornAt(const FBSUIGroup& Group, const FVector2f& Local);
-	/** The worn place a piece is being dragged from (0 to 8), -1 for none. */
+	/** Index of the dragged piece, or INDEX_NONE. */
 	int32 DragFrom = INDEX_NONE;
 };
 
@@ -1084,6 +1162,8 @@ public:
 		FName Group;
 		/** In pixels of the game's picture, from the layout sheet. */
 		FBox2f Sheet;
+		/** Pitch of the fitted menu buttons in picture pixels, for scripted pointer events. */
+		float MenuPitch = 0.f;
 		/** In pixels of the game's picture, where the widget really is; invalid while it is hidden. */
 		FBox2f Widget;
 		bool bVisible = false;
@@ -1116,6 +1196,7 @@ private:
 
 	TWeakObjectPtr<UBSUISubsystem> Owner;
 	TSharedPtr<SConstraintCanvas> Canvas;
+	TSharedPtr<SBSMenuBar> MenuBar;
 	TSharedPtr<SBSChatWindow> ChatWindow;
 	TSharedPtr<SBSWorldLayer> WorldLayer;
 	TArray<TTuple<FName, FName, TSharedPtr<SWidget>>> Parts;

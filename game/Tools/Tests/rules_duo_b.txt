@@ -1,0 +1,9 @@
+# server: -BSRulesProbe
+# clients: -BSRulesProbe
+2.0 EnableCheats
+4.0 BSNetStartTogether 2
+15.0 BSNetSee rules_b who=Vaenor level=1
+16.0 BSDevExpect rules 0 0 1 137
+17.0 BSDevExpect total 1
+18.0 BSNetStartTogether 2
+21.0 quit

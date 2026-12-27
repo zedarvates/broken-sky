@@ -1,0 +1,28 @@
+0.5 BSUIScale 1.0
+0.8 BSLanguage fr
+1.2 BSTeleport -2500 -2500 100 180
+1.4 BSLook 215 -24
+1.6 BSCombatClass cl_knight
+1.8 BSCombatLevel 10
+2.1 BSCombatTeach sk_ringing_blow
+2.3 BSCombatTeach sk_stand_fast
+2.5 BSCombatTeach tl_unbroken
+3.2 BSUIKey P
+3.8 BSUIBarExpect skills open
+4.0 BSUIHover off
+4.8 shot default_elf
+5.2 BSCombatRace light_elf
+5.9 shot trait_light_elf
+6.2 BSCombatRace dark_elf
+6.9 shot trait_dark_elf
+7.2 BSCombatRace human
+7.9 shot trait_human
+8.2 BSCombatRace orc
+8.9 shot trait_orc
+9.2 BSCombatRace draconid
+9.9 shot trait_draconid
+10.2 BSCombatRace warpig
+10.9 shot trait_warpig
+11.2 BSCombatRace none
+11.9 shot trait_none
+13.0 quit

@@ -197,7 +197,7 @@ XP or promote a hero.
 
 ### Two-client HUD check
 
-Two automated Unreal 5.9 clients rendered West Field offscreen at 1280×720
+Two automated Unreal 5.9 clients rendered West Field offscreen at 1280Ãƒâ€”720
 using D3D12. Both started at 0/100 XP. The Mage hit a Driftstone for 18,
 16 and 16 damage, picked up the drops and reached Maera with 76 HP and
 17 XP. At the market the Mage had 100 HP, 72 XP and three silver.
@@ -254,7 +254,7 @@ In Dawnglade, use matching grid v2 builds of the client, gateway and Zig
 server. Both characters should see Hegga Roadmender near the starting
 point and Maera at the destination, even with different journal phases.
 The server places Hegga one metre along positive Z from the spawn at
-an elevation of −0.03 m. Maera stands at (152.5, 2.77, −43.75) metres.
+an elevation of Ã¢Ë†â€™0.03 m. Maera stands at (152.5, 2.77, Ã¢Ë†â€™43.75) metres.
 The client uses the latest server instance for **E**. If a contact
 disappears, wait for a fresh snapshot before interacting again.
 
@@ -262,15 +262,25 @@ disappears, wait for a fresh snapshot before interacting again.
 
 Launch with `--zone` and a private build supporting the
 [native bag request](ODYCER_AUTHORITY.md#reading-the-bag). Press **I** to
-open or close the inventory. Each line shows the stack quantity and name.
-An asterisk marks equipped gear. Use **Page Up** and **Page Down** when
-there are more than twelve stacks. With a private server supporting
-[equipment intents](ODYCER_AUTHORITY.md#equipment-intents), select a row
-with **Up** or **Down**. Press **Enter** for the action shown in the
-footer. Gear offers **Equip** or **Unequip**. Consumables in West Field
-offer **Use**. Zig checks the selected instance against your current bag.
-The highlight follows the selected instance. The asterisk changes only
-after a fresh server snapshot arrives. This changes equipped slots in
+open or close the inventory. The manual client uses the original Slate bag. The grid holds
+unequipped stacks, with worn items in a separate row. The count at the
+bottom left excludes worn gear. The 48 cells describe the window layout.
+Zig decides how many items the character can hold.
+
+* Hover an icon to read its name and action. Click to select. **Up** and
+  **Down** cycle through the response rows, including worn gear. Right-click
+  or press **Enter** to equip, unequip or use the item. **X** sells a single
+  selected item while the stall is open. Right-click never sells.
+* Drag an unequipped item onto another cell to swap their display positions.
+  The arrangement follows surviving instance IDs across bag refreshes and
+  reopening in this session. It does not merge stacks or move items on the server.
+* **I** or the close button closes both windows. Unknown or ambiguous catalog
+  names and oversized bags fall back to the full paginated text view with
+  **Page Up**, **Page Down** and the same keyboard actions.
+
+The private gateway carries [equipment intents](ODYCER_AUTHORITY.md#equipment-intents).
+A click targets the selected instance ID. The client refreshes worn items,
+stacks and silver from Zig after a reply. This changes equipped slots in
 the inventory. Character meshes still use the development appearance.
 
 Open the bag on both clients. With `--welcome`, leave it open on the
@@ -307,8 +317,7 @@ east and 19 m south of Maera. The shop panel shows the distance after
 the quest. Approach the open side of the stall from the south. The
 counter can block a trade even when the characters are close.
 
-* Within four metres press **B** to open the stall and your bag.
-  Move within three metres for transactions.
+* Within three metres press **B** to open the stall and your bag.
 * Use **2**, **3** or **4** to buy one loaf, cider or biscuit respectively.
   Use the numbers above the letters on the keyboard.
 * Select a stack with **Up** or **Down** and press **X** to sell one.
@@ -509,3 +518,343 @@ After restart, fresh gateway sessions verified both inventories, primary
 skills and positions. Replaying the quest turn-in left 70 XP and three
 silver. This build awards base kill XP. Level and gear modifiers remain
 to be integrated.
+
+## West Field market regression
+
+See the [profile matrix](ODYCER_MATRIX.md) before choosing a binary. Use an isolated
+development LoginServer, GameServer, PostgreSQL, sidecar and loopback accounts service.
+This test spends silver and must only run on disposable heroes. Run Python with assertions
+enabled. No in-game balance is written by the test.
+
+1. Admit two fresh knights, then repeat with four. Verify distinct actors. Record all bags.
+   Keep the witnesses near Hegga with stationary input while the first hero completes the
+   welcome quest. Reject a second turn-in and compare silver, XP and quantities to the catalog.
+2. Follow the market leg from Maera with real movement acknowledgements (see
+   [zone guide](ODYCER_ZONE.md)). Never set position directly. Keep each session alive.
+3. Call the helper below from the fixture. The request adapter accepts a route suffix and
+   keyword fields, POSTs JSON to /uo/<suffix> with a new ask, checks HTTP 200, ok and
+   matching ask, then returns the decoded fields. Supply the buyer first. Each link must
+   have a fresh shop sequence. Keep handles and operation IDs in memory.
+4. Sign out and reauthenticate the same heroes, preserving order. Repeat the return check
+   with new sessions after a clean private GameServer restart using the same database and
+   sidecar. Wait for the durable shutdown barrier. Do not retry an uncertain transaction
+   with a new operation ID.
+
+~~~python
+from server.odycer.market_probe import exercise, verify_return
+
+expected, operation = exercise(request, sessions)
+# After fresh logins and /uo/enter for the same characters
+verify_return(request, reconnected, expected, operation)
+# After shutdown, restart, fresh logins and /uo/enter
+verify_return(request, restarted, expected, operation)
+~~~
+
+The probe checks out-of-range witnesses, purchase, sale, replay, conflicting operation,
+a second purchase, silver, stack IDs and complete item rows. The second offer must create
+a new single-unit stack. This is a controlled catalog test, not a simultaneous race,
+a crash test or a player-to-player transfer.
+
+For a separate UE check, use the [resume procedure](#reopen-both-heroes-in-unreal-after-a-restart).
+Add `-BSOdycerMarketReview` on the buyer near Alder, keeping the regular shop flag off.
+The probe reads the menu without spending anything. Require the log line
+`SkyClient market review offers=3`, an admitted peer and the resumed frame.
+Run with `-BSLanguage=fr` and `-BSLanguage=en`, reversing the roles between launches.
+Inspect both players and the original logs. A rendered offer list does not test the keyboard.
+
+### Testing Slate bag input in an isolated fixture
+
+Use disposable characters and a loopback gateway only. Never run this
+test on an existing player's bag. It spends one silver. Prepare a Knight
+with the six starting pieces equipped, the badge in the bag, two loaves,
+one biscuit, full health, three silver and the completed quest beside Alder.
+Bring a witness in through the read-only resume procedure. Add
+`-BSOdycerOriginalBag` to the witness to capture the Slate bag.
+
+On the test buyer use the same local setup with `-BSOdycerWelcome`,
+`-BSOdycerWestField`, `-BSOdycerShop`, `-unattended`, `-RenderOffscreen` and
+`-BSOdycerBagInputProbe`. Omit `-BSOdycerResumeProbe` on this buyer.
+Require the log line `SkyClient bag input complete` and inspect
+`Dawnglade-input.png`. The probe sends pointer events directly to Slate
+handlers, checks a local drag across reopening, equips and removes the
+same badge, checks the full-health refusal and clicks the vendor buttons
+to buy and sell one cider. The legacy list uses the keyboard action handlers. It does not test physical
+mouse capture or OS keyboard focus. Reconnect independently to check all
+original item rows and two silver on the buyer, and unchanged witnesses.
+
+### Trade with Alder in the original vendor window
+
+In a private Development Editor session, use `--zone --west-field --welcome --shop`
+as shown above. The original vendor window is the default with `-BSOdycerShop`.
+Approach Alder from the customer side and press **B**. His window on the left
+and the bag on the lower right share the same confirmed silver balance.
+Unreal falls back to the list when an icon is ambiguous. For comparison,
+add `-BSOdycerLegacyShop` to Unreal's command line to force the list.
+
+* Select a shop row, then **Buy**, or right-click a shop row to buy one unit.
+  **2**, **3** and **4** remain available.
+* Select an unequipped item in the bag. Check its name in the vendor window
+  before clicking **Sell selected** or pressing **X**. The quantity in the
+  bag is the stack size. Each sale transfers one unit. Right-clicking in
+  the bag still uses or equips the item.
+* Close the stall with its cross to keep the bag open. **I** closes both.
+  Walking out of reach closes the stall.
+
+The West Field wire carries three offers, prices and a 64-bit purse.
+It accepts one operation per unit and does not advertise remaining slots,
+bulk orders or buyback. The server decides capacity and line of sight.
+A pending action disables transactions. A sale button only acts on the
+instance displayed in the last frame. A stale selection needs a new frame.
+
+Run the isolated input fixture above with the default shop, then repeat
+on fresh accounts with `-BSOdycerQuickBuy` for the right-click route.
+Look for `SkyClient vendor click buy quick=0` or `quick=1`, then
+`SkyClient vendor click sell after repaint`, two successful shop receipts,
+nine original stacks and two silver after an independent login. Compare
+`Dawnglade-input.png` against the same fixture with `-BSOdycerLegacyShop`.
+The single-player quantity controls still use the original inventory rules.
+
+Follow-up prompt for an isolated server extension
+
+~~~text
+Inspect the active Sky handler for messages 50 and 51 and its merchant receipts.
+Check whether an atomic quantity, a sell quote and a capacity hint are negotiated.
+If absent, document the missing contract and request a server profile decision.
+Keep the single-unit controls until that decision. Verify refusal, full bags,
+replay and reconnect on disposable characters before exposing any new action.
+~~~
+
+### Use the 3D character sheet and equipment
+
+In a private Development Editor West Field session, press **C** to open the original character sheet
+beside your bag. **C** again or the sheet cross keeps the bag open. **I**
+closes both. The merchant and the sheet share the left side.
+
+The sheet places the equipped human model between two columns.
+A private capture uses the modular HumanMan body, the class weapons and
+the original worn armour components. The West Field pilot has no avatar
+appearance payload. The helmet portrait remains a fallback. The badge
+has no worn mesh. Its original icon is drawn over the chest by Slate. The capture is local
+to the sheet and does not change the world model or peer replication.
+
+Right-click a wearable item in the bag to equip it. Right-click a worn row
+on the sheet to remove that instance. Wait for the next inventory response.
+The sheet uses the selected entry of `/uo/heroes` for name and class.
+Health, level, experience, silver and worn items use confirmed world and
+inventory data. The local class and item catalogs provide labels and art.
+
+The private Zig profile in broken_sky_kits.zig permits a main hand, chest,
+hands, legs, feet, the knight's off hand and the welcome badge at the neck.
+Unknown or repeated worn slots suppress the sheet. Use the bag to inspect
+the inventory. No local combat bonuses are added.
+
+For the disposable bag input fixture, select the buyer's class at creation.
+The knight has seven slots. The archer, mage, mender and skirmisher have
+six each. Both skirmisher blades come from a single main-hand item.
+Compare Dawnglade-before.png with Dawnglade-sheet.png while wearing
+the badge. The probe right-clicks the badge, then the knight's shield or
+the other classes' main weapon. Compare Dawnglade-unarmed.png with
+Dawnglade-restored.png. The fourth gear response must restore that exact
+instance. Reconnect and verify all item rows, including the loose badge.
+
+Add `-BSOdycerEquipmentOnly` to `-BSOdycerBagInputProbe` to stop before
+the food and merchant checks. Use the same stocked fixture. This probe
+calls the sheet toggle and Slate handlers directly. Check physical C
+separately. Identity comes from the roster before world entry. Movement
+and resume probes skip the sheet.
+
+#### Check the four armour slots and compare weapon poses
+
+Use two fresh West Field characters of the same class in a disposable
+local session with the bag input probe flags. Add `-BSOdycerArmourProbe`
+to each unattended, offscreen instance. Leave out the resume probe.
+The armour probe starts when the other player appears and requires no
+quest reward. Use French on one client and English on the other.
+
+The default sheet uses the approved weapon poses. C opens all four tabs.
+Use -BSOdycerTwoTabs only to reproduce the earlier layout.
+
+The probe removes and replaces hands (8), chest (3), legs (5) and feet
+(6) through Slate. Compare Armour-N-off.png and Armour-N-on.png for
+each wire slot N. Expect eight successful gear receipts per client.
+Match the sheet read frame to the next armour update in the log.
+Reconnect and compare all item instances, equipped flags and balances.
+Armour updates reuse the preview body and request a new capture on
+the first widget tick after the inventory response.
+
+#### Default character sheet
+
+Press C in West Field for the Character and Reputations tabs.
+The model is larger, with chest and legs on the left, gloves and boots
+on the right. Neck and weapon slots sit below it. Only the knight has a
+separate shield. Right-click the icons to remove gear. The list on the
+right identifies each item and shows server-confirmed health, experience
+and silver. No item level or secondary attributes are inferred.
+
+For diagnostics, `-BSOdycerNarrowSheet` retains the compact sheet.
+The older `-BSOdycerSheetReview` flag is no longer needed.
+
+#### Reputations in the wide sheet
+
+In the default layout, click Reputations below the sheet. Toggle
+Current faction to collapse or expand the score. Click Character to
+resume equipment inspection. G keeps its separate compact faction view.
+The tab reads the same session through /uo/faction every three seconds.
+The gateway returns its latest standing_sync (240) for the selected
+character. The current Zig profile sends this push on selection.
+Refreshing the tab cannot force Zig to emit an updated score.
+
+The packet name is membership (Neutral or Member). Rank is derived from
+the signed standing with Zig game/faction_system.zig getReputationRank.
+A neutral score of 0 is halfway between -300 and 300. Only closed
+intervals have a bar. No floor for Hated or ceiling for Exalted is
+assumed. Missing data has no selected rank. The current payload carries
+one faction. Other factions, reputation history, renown and membership
+operations require separate server support.
+
+For the two-client armour scenario add `-BSOdycerReputationProbe`. Compare Armour-after.png, Reputation-open.png
+and Reputation-collapsed.png. Verify the return to Character and the
+eight equipment responses. Run the same checks in French and English.
+
+#### Currencies and Titles
+
+Press C. Choose Currencies,
+then select Silver or Gems. Refresh requests the selected character's
+inventory again. No buy, spend or conversion action is sent.
+
+The gateway includes decimal strings in /uo/inventory. Silver is
+the uint64 from inventory view 5, opcode 51. The optional gems field
+comes from the most recent selected shop snapshot (114) on that TLS
+connection. Refresh cannot force a new premium push. A missing or
+malformed snapshot leaves the balance unavailable. A real zero is shown
+as zero. Pending actions are checked for framing and never forwarded.
+
+The local server extension is distributed as server/odycer/titles.patch
+against the isolated Zig 0.15.2 Broken Sky profile. Check with git apply
+--check before applying from the Zig tree root. Apply titles.sql once to
+the isolated PostgreSQL game database and rebuild the game server.
+Only trusted reward code may insert earned rows. The migration grants
+nothing. Removing a title clears its equipped flag and keeps ownership.
+#### Earned titles in Dawnglade
+
+Apply server/odycer/honors.sql after titles.sql and deploy the Zig patch
+before starting the private shard. Set UO_BROKEN_SKY_HONORS=1 only on
+this game process to record successful dungeon completions. Omit the
+variable on other templates. The SQL rules are installed per game DB.
+
+The starter catalog gives one permanent title for each event.
+
+| Event | Authoritative evidence | Default |
+| --- | --- | --- |
+| Welcome | Completed bs_q_the_reeves_welcome quest | Messager de l’aube |
+| Achievement | Level reaches 2 | Étoile montante |
+| Reputation | Any saved faction reaches 300 | Ami des peuples |
+| Dungeon | Zig accepts completeInstance and the participant is present and alive | Briseur de sceaux |
+| Feat | Both parties to a committed player trade | Négociateur |
+
+Title IDs 710001 through 710005 are reserved for these rules in this
+starter. Change labels before initial installation. The SQL reconciles
+stored evidence on reapplication. It preserves the equipped flag and
+never takes back an earned title after a later reputation loss.
+This profile uses level and trade milestones. The separate in-memory
+achievement and vanity engines do not publish their catalogs here.
+A dungeon checkpoint failure is logged and requires reconciliation.
+The migration cannot infer clears before tracking was installed.
+
+On West Field admission the client requests its E4 collection. Opening
+Titles refreshes it. The gateway copies only the confirmed active label
+into existing visible peers on the same gateway. It never adds actors or
+publishes the collection. A second gateway would require a shared stream.
+World labels follow the model origin, are hidden beyond 31 metres
+and are hidden by visibility blockers. Title names are server data.
+
+For an isolated visibility run use four clients, one selected title each.
+Enable -BSOdycerHonorProbe=0 through 3 with unattended West Field test
+sessions. The first player must own and wear title 710001. Roles 0 and
+1 capture Honor-0, Honor-2 and Honor-4. Verify all four logs and login
+again after the run. Never use these probes on public characters.
+
+POST /uo/titles takes ask, session, increasing sequence, action (list,
+equip, clear) and integer title (zero except for equip). Inventory 50
+extension E4 uses big endian u8 tag, u8 action (0/1/2), u32 admission
+nonce, u32 sequence, u32 title ID. Reply 51 echoes all 14 bytes, then
+u8 result (0 ok, 1 denied, 2 unavailable), u8 count and ascending rows
+of u32 ID, u8 equipped, u8 byte length, UTF-8 name (1–96 bytes).
+Up to 32 rows, four per page. Overflow fails closed. Labels are supplied
+by the server. No local title cache survives a session.
+
+Test two isolated players with distinct grants. Add -BSOdycerWalletProbe
+and -BSOdycerTitleProbe to the armour scenario on fresh characters with
+one earned, unequipped title each. Compare Wallet-titles, Title-equipped
+and Title-cleared. The probe equips again before disconnecting. Verify
+the active ID on a new login and after a server restart.
+
+Follow-up prompt for a local Zig profile
+
+~~~text
+Test dungeon completion and faction advancement through the game on a private shard.
+Check duplicate awards, interrupted saves and more than 32 titles.
+Never grant titles from client input. Use only a disposable database.
+~~~
+
+Follow-up prompt for an isolated faction profile
+
+~~~text
+Check whether the Zig profile exposes a full list of standings with a
+stable character scope and update events. Confirm two different scores
+on isolated accounts before adding filters. Preserve the single-push
+fallback and compare the tabs in both languages.
+~~~
+
+Follow-up prompt for an isolated profile
+
+~~~text
+Inspect the Zig roster and inventory handlers for negotiated portrait and
+aggregate defence values. Verify their meaning on a private character.
+Expose only confirmed values, preserve the original sheet and compare both
+languages before enabling any new field.
+~~~
+
+## Achievements and feats review
+
+Apply feats.sql after titles.sql and honors.sql, and rebuild Zig with the
+cumulative titles.patch. Launch the private client with -BSOdycerFeatsReview.
+J opens the separate review window. C keeps the four approved tabs. E5
+returns five rows for the selected character on open and manual refresh.
+The server projects the welcome quest, level, highest faction standing,
+boss clear and player trade from the starter rules. Earned goals stay
+complete. Titles are granted on the server and equipped separately via E4.
+No claim action or automatic equip. Native 501 events remain unused.
+
+### Four-player acceptance scenario
+
+Use an isolated database and test accounts only. Copy dawn_crypt.json into
+templates/dungeons. In templates/monsters add dawn_watch and dawn_keeper
+JSON files with id and name matching their stems, template_type monster,
+base_stats level 1, strength 1 and health 40 and 100 respectively. Use the
+arpg profile, private_dungeons true, dungeon_player_limit 4, group kill
+credit, disabled player damage and zero spawn protection. Set UO_SKY_CRYPT
+only on the test process (presence enables the gate, even a value of 0).
+Leave it unset elsewhere. This is a one-room test, with no traversal.
+
+1. Connect four distinct TLS world sessions. Check E5 item 710004 is locked
+   for each. Invite and accept, then require a roster of four on every link.
+2. Send 284 with character and registered source IDs (two big-endian u64).
+   Require 285 status 1 and the same new copy ID for all four.
+3. Use the instance spawn log to identify the watch and keeper in this
+   isolated run. Each player sends 40 (u64 target, u32 skill 0) about once
+   per second, guards first, then boss. Require 288 on every connection
+   with the copy ID, 5 gold, 20 XP and zero items. Leave via 286 with
+   character ID and require 287 success.
+4. Verify E5 earned, equip 710004 via E4 for each player, restart Zig and
+   reconnect all four. Confirm the equipped title. In development use
+   -BSOdycerHonorProbe=N -BSOdycerFeatProbe with the review flag on roles
+   0 to 3. Render roles 0 and 1 in FR and EN, check all five selections.
+   Roles 2 and 3 can use NullRHI. The combat driver uses live protocol
+   sessions. Unreal checks the return state, not the dungeon fight.
+
+Integration prompt
+
+> Connect Unreal party entry and return to 284–288 on an isolated instance.
+> Use replicated targets instead of test spawn logs. Exercise failure, wipe,
+> duplicate reward protection and recovery. Keep the menu and C tabs intact.

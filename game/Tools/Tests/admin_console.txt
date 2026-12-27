@@ -1,0 +1,18 @@
+# Keep the console commands for comparison with builds where tabs fell below the window.
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+4.5 BSDevExpect panel 1
+4.6 BSDevExpect page Progression
+5.0 shot admin_start
+5.5 BSDev page Dashboard
+6.0 BSDevExpect page Dashboard
+6.5 shot admin_dashboard
+7.0 BSDevClick Addons
+7.5 BSDevExpect page Addons
+8.0 shot admin_addons
+8.5 BSDev page Support
+9.0 BSDevExpect page Support
+9.5 shot admin_support
+10.0 BSDevClick Close
+10.5 BSDevExpect panel 0
+11.0 quit

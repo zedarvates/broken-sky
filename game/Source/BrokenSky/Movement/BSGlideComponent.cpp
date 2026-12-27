@@ -1,4 +1,5 @@
 #include "BSGlideComponent.h"
+#include "BSGameState.h"
 #include "BSGlideWind.h"
 #include "BSAudioSubsystem.h"
 #include "BSCombatComponent.h"
@@ -663,6 +664,12 @@ void UBSGlideComponent::TickFlight(float DeltaTime)
 		? FMath::Clamp((LandingFlareHeight - HeightOverGround) / FMath::Max(0.5f * LandingFlareHeight, 1.f), 0.f, 1.f) : 0.f;
 	float WantedForward = Pitch >= 0.f ? FMath::Lerp(CruiseSpeed, DiveSpeed, Pitch) : FMath::Lerp(CruiseSpeed, FlareSpeed, -Pitch);
 	float WantedSink = Pitch >= 0.f ? FMath::Lerp(CruiseSink, DiveSink, Pitch) : FMath::Lerp(CruiseSink, FlareSink, -Pitch);
+	if (SteerPoints.IsEmpty() && ABSGameState::Rule(this, TEXT("flight"), 0))
+	{
+		// Neutral holds altitude, forward dives, pulling back climbs under the open wing.
+		const float Climb = FMath::Clamp(float(StartLocation.Z + 4000.0 - Now.Z), 0.f, 180.f);
+		WantedSink = Pitch < 0.f ? Climb * Pitch : DiveSink * Pitch;
+	}
 	WantedForward = FMath::Lerp(WantedForward, LandingSpeed, Landing);
 	WantedSink = FMath::Lerp(WantedSink, LandingSink, Landing);
 	// The last of it: a hard flare to a walk's pace, so the boots that touch need two short steps and no more.
