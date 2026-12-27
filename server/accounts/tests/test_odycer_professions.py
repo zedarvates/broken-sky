@@ -51,22 +51,26 @@ class WorkshopTransport(unittest.TestCase):
         self.assertIn("/uo/professions", PLAYER_PATHS)
         self.assertIn("/uo/professions", self.gateway.paths)
         self.assertEqual(self.call(4, 0)["result"], "missing")
-        self.assertEqual(self.call(1, 0)["result"], "locked")
-        for rev, item in enumerate([0,4,8,12]):
-            r = self.call(item, rev)
+        # The isolated ledger handles completed harvests. The live server owns
+        # the timer and site reservation, which this process cannot simulate.
+        with self.assertRaises(ValueError):
+            self.call(1, 0)
+        self.assertEqual(self.call(1, 0, phase="finish")["result"], "locked")
+        for rev, item in enumerate([0, 4, 8, 12]):
+            r = self.call(item, rev, phase="finish") if item in (0, 8) else self.call(item, rev)
             self.assertEqual((r["revision"], r["result"]), (rev+1, "ok"))
         self.assertEqual(r["rank"], [2]*4)
         self.assertEqual(r["stock"][::4], [1]*4)
         self.assertEqual(self.call(12, 3)["result"], "stale")
-        self.assertEqual(self.call(0, 4)["result"], "cooling")
+        self.assertEqual(self.call(0, 4, phase="finish")["result"], "cooling")
         self.assertEqual(self.call(255, 0, "B")["stock"], [0]*16)
         self.assertEqual(self.call(255, 0)["stock"], r["stock"])
         self.gateway.links["A"*43].world.now += 5
-        self.assertEqual(self.call(1, 4)["stock"][1], 2)
+        self.assertEqual(self.call(1, 4, phase="finish")["stock"][1], 2)
 
     def test_untrusted_fields(self):
         with self.assertRaises(KeyError):
             self.call(0, 0, "X")
         for fields in (dict(character=2), dict(amount=99), dict(rank=75)):
             with self.assertRaises(ValueError):
-                self.call(0, 0, **fields)
+                self.call(0, 0, phase="finish", **fields)
