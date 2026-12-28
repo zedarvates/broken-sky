@@ -4,7 +4,9 @@
 
 Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Valley Gate et échangez vos trouvailles avec d’autres joueurs. Cette version du jeu de Stefan Vaskevich réunit le mode solo, les royaumes multijoueurs Unreal et une intégration expérimentale d’Ultimate Odycer.
 
-![Écran titre en français](docs/media/odycer/ui/fr/title.webp)
+[**▶ Voir la démo · 5:30 · @ProUltimateServeur**](https://youtu.be/GE9-__WU5bk) · Voix anglaise · Sous-titres FR/EN
+
+[![Voir les quatre héros face au Gardien de l’aube dans Broken Sky sur YouTube](docs/media/odycer/demo/dawn-keeper.webp)](https://youtu.be/GE9-__WU5bk)
 
 ## Choisir une partie
 
@@ -20,21 +22,33 @@ Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Val
 - **Économie** — Découvrez les [métiers](docs/PROFESSIONS.md), le [marché des royaumes](docs/AUCTIONS.md) et le [fonctionnement des enchères dans West Field](docs/HDV_ODYCER.md).
 - **Administration** — En développement, ouvrez **F1** pour explorer les [203 réglages](docs/F1_RULES_CATALOG.md) ou gérer les [extensions](docs/F1_ADDONS.md). Le [catalogue GitHub](https://github.com/zedarvates/broken-sky-addons) distribue des configurations. Les droits et les fonctions disponibles dépendent du serveur.
 
-## Crypte de l’aube · quatre joueurs
+## La démo en images
 
-![Quatre aventuriers face au Gardien de l’aube](docs/media/odycer/crypt/fr/boss.webp)
+Dans les deux essais, Vaenor appuie deux fois sur la touche de saut. Lorsque l’administrateur désactive le double saut dans le panneau **F1**, la hauteur maximale passe de **2,02 m à 1,02 m**.
+
+| [1:00 · Deux clients Unreal](https://youtu.be/GE9-__WU5bk?t=60) | [1:25 · Réglages de déplacement dans F1](https://youtu.be/GE9-__WU5bk?t=85) |
+|---|---|
+| ![Saelis et Vaenor sur la même place du marché, vus depuis les deux clients](docs/media/odycer/demo/two-clients.webp) | ![Comparaison au ralenti avec et sans double saut](docs/media/odycer/demo/double-jump.webp) |
+
+| [2:55 · Échange entre joueurs](https://youtu.be/GE9-__WU5bk?t=175) | [3:35 · Extension Compact Tracker](https://youtu.be/GE9-__WU5bk?t=215) |
+|---|---|
+| ![Saelis et Vaenor confirment chacun l’échange de biscuits et de pièces d’argent](docs/media/odycer/demo/trade.webp) | ![Deux quêtes affichées sur les trois du journal](docs/media/odycer/demo/tracker.webp) |
+
+## Crypte de l’aube · quatre joueurs
 
 Dans [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. À quatre, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.
 
-Cet aperçu privé couvre une salle. Sur un même PC, quatre clients Unreal ont rejoint la même instance Zig. Deux clients affichaient le jeu en français et en anglais, les deux autres tournaient sans rendu. La victoire a rapporté **5 pièces d’or et 20 XP** à chaque héros, en plus des éventuels bonus de combat. Les quatre ont conservé leur titre équipé après le redémarrage du serveur de test.
+Pour [la partie filmée](https://youtu.be/GE9-__WU5bk?t=255), quatre clients Unreal automatisés sur un même PC ont rejoint le même serveur Zig privé. Chacun affichait le combat. Les quatre héros ont des classes et des armes différentes. Leurs apparences et certaines animations de combat sont propres au tournage.
 
-| Groupe | Sentinelles |
+| [4:25 · Les quatre classes](https://youtu.be/GE9-__WU5bk?t=265) | [4:32 · Corps à corps](https://youtu.be/GE9-__WU5bk?t=272) |
 |---|---|
-| ![Groupe de quatre dans la vallée](docs/media/odycer/crypt/fr/party.webp) | ![Combat contre les sentinelles](docs/media/odycer/crypt/fr/watch.webp) |
+| ![Le groupe encercle une sentinelle dans la crypte](docs/media/odycer/demo/watchman.webp) | ![Le chevalier et le tirailleur affrontent une sentinelle au corps à corps](docs/media/odycer/demo/melee.webp) |
 
-| Victoire | Retour dans la vallée |
+Chaque héros a gagné **5 pièces d’or et 20 XP** pour avoir terminé la salle. Les quatre avaient toujours leur titre équipé après le redémarrage du serveur de test.
+
+| [4:43 · Victoire](https://youtu.be/GE9-__WU5bk?t=283) | [4:48 · Titre équipé](https://youtu.be/GE9-__WU5bk?t=288) |
 |---|---|
-| ![Récompense affichée après la victoire](docs/media/odycer/crypt/fr/victory.webp) | ![Retour des héros dans West Field](docs/media/odycer/crypt/fr/return.webp) |
+| ![Le groupe reçoit de l’or et de l’expérience après le combat](docs/media/odycer/demo/rewards.webp) | ![Retour dans la vallée avec le nouveau titre équipé](docs/media/odycer/demo/title.webp) |
 
 ## Compiler sur Windows
 
@@ -57,6 +71,8 @@ Ouvrez `game/BrokenSky.uproject` et chargez `Content/BrokenSky/Maps/L_Zone` pour
 ## Les menus en jeu · du lancement à la partie
 
 ### Jouer en solo
+
+![Écran titre en français](docs/media/odycer/ui/fr/title.webp)
 
 L’écran d’accueil permet de lancer une partie solo ou de choisir un royaume lorsque le service de comptes est configuré. Les commandes indisponibles sont grisées.
 

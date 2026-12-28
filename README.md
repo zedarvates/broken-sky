@@ -4,7 +4,9 @@
 
 Explore the valley on foot or horseback, pick up your first quest at Valley Gate and trade what you find with other players. This fork of Stefan Vaskevich’s game brings together solo play, Unreal multiplayer realms and an experimental Ultimate Odycer integration.
 
-![Title screen in English](docs/media/odycer/ui/en/title.webp)
+[**▶ Watch the demo · 5:30 · @ProUltimateServeur**](https://youtu.be/GE9-__WU5bk) · English audio · EN/FR subtitles
+
+[![Watch four heroes face the Dawn Keeper in Broken Sky on YouTube](docs/media/odycer/demo/dawn-keeper.webp)](https://youtu.be/GE9-__WU5bk)
 
 ## Choose how to play
 
@@ -20,21 +22,33 @@ Explore the valley on foot or horseback, pick up your first quest at Valley Gate
 - **Economy** — Explore [professions](docs/PROFESSIONS.md), the [realm auction house](docs/AUCTIONS.md) and [West Field trading](docs/HDV_ODYCER.md).
 - **Administration** — In development builds, press **F1** to explore [203 rule settings](docs/F1_RULES_CATALOG.md) or manage [add-ons](docs/F1_ADDONS.md). The [GitHub feed](https://github.com/zedarvates/broken-sky-addons) distributes configuration packages. Available actions depend on the server and your permissions.
 
-## Dawn Crypt · four players
+## Inside the demo
 
-![Four adventurers facing the Dawn Keeper](docs/media/odycer/crypt/en/boss.webp)
+Vaenor presses jump twice in both runs. When the admin disables double jump in the **F1** panel, his peak height drops from **2.02 m to 1.02 m**.
+
+| [1:00 · Two Unreal clients](https://youtu.be/GE9-__WU5bk?t=60) | [1:25 · Movement settings in F1](https://youtu.be/GE9-__WU5bk?t=85) |
+|---|---|
+| ![Saelis and Vaenor in the same market square, seen from both clients](docs/media/odycer/demo/two-clients.webp) | ![Side-by-side replay with double jump enabled and disabled](docs/media/odycer/demo/double-jump.webp) |
+
+| [2:55 · Player trade](https://youtu.be/GE9-__WU5bk?t=175) | [3:35 · Compact Tracker add-on](https://youtu.be/GE9-__WU5bk?t=215) |
+|---|---|
+| ![Saelis and Vaenor each confirm the exchange of biscuits and silver](docs/media/odycer/demo/trade.webp) | ![Two quests on screen out of three in the journal](docs/media/odycer/demo/tracker.webp) |
+
+## Dawn Crypt · four players
 
 In [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes have joined, each player presses **K** in the party panel. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.
 
-This private preview covers one room. Four Unreal clients on one PC joined the same Zig instance. Two rendered the game in English and French and two ran headless. The clear awarded **5 gold and 20 XP** per hero, in addition to any combat bonuses. All four retained their equipped titles after a test server restart.
+For the [recorded run](https://youtu.be/GE9-__WU5bk?t=255), four automated Unreal clients on one PC joined the same private Zig server. All four rendered the fight. The demo uses four classes with distinct weapons. The character skins and some combat animations are specific to the recording.
 
-| Party | Watchmen |
+| [4:25 · The four classes](https://youtu.be/GE9-__WU5bk?t=265) | [4:32 · Close combat](https://youtu.be/GE9-__WU5bk?t=272) |
 |---|---|
-| ![Party of four in the valley](docs/media/odycer/crypt/en/party.webp) | ![Fighting the watchmen](docs/media/odycer/crypt/en/watch.webp) |
+| ![The party surrounds a watchman inside the crypt](docs/media/odycer/demo/watchman.webp) | ![The knight and skirmisher face a watchman at close range](docs/media/odycer/demo/melee.webp) |
 
-| Victory | Back in the valley |
+Each hero earned **5 gold and 20 XP** for clearing the room. All four still had their titles equipped after the test server restarted.
+
+| [4:43 · Victory](https://youtu.be/GE9-__WU5bk?t=283) | [4:48 · Title equipped](https://youtu.be/GE9-__WU5bk?t=288) |
 |---|---|
-| ![Reward displayed after the clear](docs/media/odycer/crypt/en/victory.webp) | ![Heroes back in West Field](docs/media/odycer/crypt/en/return.webp) |
+| ![The party receives gold and experience after the fight](docs/media/odycer/demo/rewards.webp) | ![Back in the valley with the new title equipped](docs/media/odycer/demo/title.webp) |
 
 ## Build on Windows
 
@@ -57,6 +71,8 @@ Open `game/BrokenSky.uproject` and load `Content/BrokenSky/Maps/L_Zone` to explo
 ## In-game menus · from launch to play
 
 ### A shorter route to solo play
+
+![Title screen in English](docs/media/odycer/ui/en/title.webp)
 
 The title screen offers solo play and a realm picker when an accounts service is configured. Unavailable actions appear dimmed.
 
