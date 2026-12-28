@@ -201,6 +201,15 @@ void UBSP2PTradeSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	RegisterOnce();
 }
 
+void UBSP2PTradeSubsystem::SetRealmTrade(bool bEnabled, int32 Meters, int32 Seconds)
+{
+	check(GetWorld()->GetNetMode() == NM_DedicatedServer && CanChangeRealmTrade());
+	EffectiveReachCm = bEnabled ? Meters * 100.f : TradeReachCm;
+	EffectiveBreakCm = bEnabled ? EffectiveReachCm + 200.f : TradeBreakCm;
+	EffectiveTimeoutSeconds = bEnabled ? Seconds : TradeTimeoutSeconds;
+	bAddonConfigured = bEnabled;
+}
+
 void UBSP2PTradeSubsystem::Deinitialize()
 {
 	Invites.Reset();

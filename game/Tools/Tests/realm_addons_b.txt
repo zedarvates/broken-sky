@@ -1,0 +1,50 @@
+# Disposable player. Promoted to administrator in the middle of this test.
+2 EnableCheats
+3 BSUIDebug 1
+10 BSNetStartTogether 2
+11 BSNetGive level 8
+13 BSNetPlace -140000 52740 ground 90
+16 BSLook 90 -10
+17 BSUITarget none
+18 BSQuestUse
+21 BSBoardExpectShown bd_dawnglade 0
+22 BSNetStartTogether 2
+23 BSBoardTakeAll 3
+26 BSBoardWaitTaken bd_dawnglade 3
+27 BSBoardExpectShown bd_dawnglade 3
+28 BSUIKey Escape
+30 BSNetStartTogether 2
+32 BSBoardExpectTracker 3 3 0
+33 shot player_before
+34 BSUIKey F1
+36 BSDevExpect panel 0
+37 BSDev addonprobe 0 1 0 1 2
+40 BSBoardExpectTracker 3 3 0
+46 BSBoardExpectTracker 2 2 1
+47 shot player_live
+56 BSUIKey F10
+58 shot viewer_trade
+59 BSUIKey F10
+73 BSDev addonprobe 0 3 0 1 2
+74 BSDev addonprobe 1 3 3 0 0
+75 BSDev addonprobe 1 3 0 9 90
+82 BSNetStartTogether 2
+84 BSUIKey F1
+86 BSDevExpect panel 1
+87 BSDevClick Addons
+89 BSDevClick Edit tracker
+91 BSDevClick Quests -1
+93 shot administrator
+94 BSDevClick Apply tracker
+96 BSUIKey F1
+100 BSBoardExpectTracker 1 1 2
+101 BSUIKey F1
+102 BSDev page Addons
+103 BSDevClick Edit tracker
+104 BSDevClick Restore previous
+105.5 BSUIKey F1
+107 BSBoardExpectTracker 2 2 1
+108 BSNetStartTogether 2
+117 BSDev addonprobe 0 8 0 1 3
+119 BSBoardExpectTracker 2 2 1
+121 quit

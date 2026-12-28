@@ -94,6 +94,13 @@ void ABSGameState::BeginPlay()
 	}
 }
 
+void ABSGameState::SetRealmTracker(bool bEnabled, int32 Limit, int32 Gap)
+{
+	check(HasAuthority() && Limit >= 1 && Limit <= 5 && Gap >= 0 && Gap < GapCount);
+	TrackerLayout = bEnabled ? static_cast<uint8>(1 + (Limit - 1) * GapCount + Gap) : 0;
+	ForceNetUpdate();
+}
+
 void ABSGameState::OnRep_TrackerLayout()
 {
 	UE_LOG(LogBrokenSky, Display, TEXT("Tracker plugin client: max_quests=%d gap=%.0f"), TrackerQuestLimit(), TrackerGap());

@@ -1,0 +1,14 @@
+# Restart dedicated host with the same realm profile, then reconnect as owner.
+2 EnableCheats
+3 BSUIDebug 1
+11 BSBoardExpectTracker 2 2 1
+12 BSUIKey F1
+14 BSDevExpect panel 1
+15 BSDevClick Addons
+17 shot restarted
+18 BSDevClick Edit tracker
+20 BSDevClick Disable tracker
+22 BSUIKey F1
+24 BSBoardExpectTracker 3 3 0
+25 shot disabled
+26 quit

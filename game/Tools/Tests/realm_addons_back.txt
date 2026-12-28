@@ -1,0 +1,24 @@
+# Same administrator, new process and new connection, owner remains in world.
+2 EnableCheats
+3 BSUIDebug 1
+10 BSNetStartTogether 2 from 6
+12 BSBoardExpectTracker 2 2 1
+13 shot reconnected
+14 BSUIKey F1
+16 BSDevExpect panel 1
+17 BSDevClick Addons
+19 shot reconnected_permissions
+20 BSDev addonprobe 0 8 0 1 3
+22 BSDevClick Edit trade
+23 BSDevClick Timeout +10
+24 BSDevClick Apply trade
+26 BSUIKey F1
+27 BSBoardExpectTracker 2 2 1
+28 BSNetPlace -140000 52740 ground 90
+32 BSNetStartTogether 2
+36 BSP2PTradeExpect invite 0
+41.5 BSP2PTradeExpect invite 1
+43 BSP2PTrade accept
+46 BSP2PTradeExpect active 1
+51 BSP2PTradeExpect active 0
+53 quit

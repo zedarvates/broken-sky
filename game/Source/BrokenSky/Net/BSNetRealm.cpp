@@ -1,4 +1,5 @@
 #include "BSNetRealm.h"
+#include "DevTools/BSDevSubsystem.h"
 #include "BSGameState.h"
 #include "Net/BSOdycerIsolation.h"
 #include "BrokenSky.h"
@@ -347,6 +348,7 @@ void UBSNetRealm::SayHello()
 		{
 			This->LastVisit = FMath::Max(This->LastVisit, Answer.Int(TEXT("visits")));
 			This->bReady = true;
+			if (UBSDevSubsystem* Dev = UBSDevSubsystem::Get(This)) Dev->StartRealmAddons(This->Realm);
 			This->AnsweredAt = Now();
 			This->NextBeat = Now() + BeatSeconds;
 			const TArray<TSharedPtr<FJsonValue>>* Clash = nullptr;

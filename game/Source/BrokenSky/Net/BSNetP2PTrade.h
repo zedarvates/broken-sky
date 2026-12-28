@@ -114,6 +114,8 @@ public:
 #endif
 	bool CanOfferBagSlot(int32 BagSlot) const;
 	FString DescribeState() const;
+	bool CanChangeRealmTrade() const { return Invites.IsEmpty() && Sessions.IsEmpty(); }
+	void SetRealmTrade(bool bEnabled, int32 Meters, int32 Seconds);
 	bool IsAddonConfigured() const { return bAddonConfigured; }
 	int32 GetEffectiveReachMeters() const { return FMath::RoundToInt(EffectiveReachCm / 100.f); }
 	int32 GetEffectiveTimeoutSeconds() const { return FMath::RoundToInt(EffectiveTimeoutSeconds); }

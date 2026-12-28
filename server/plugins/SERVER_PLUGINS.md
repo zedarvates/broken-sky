@@ -1,6 +1,6 @@
 # Server plugins from the in-game admin window
 
-Design proposal for the Ultimate Odycer fork. No runtime support is implied. The current [manager](README.md) accepts only quest-tracker data. Its desktop window remains an offline maintenance tool. The proposed in-game window manages reviewed releases already present on a host. Never upload or execute code from a game client.
+The [dedicated Unreal realm](ADMIN.md) supports live Compact Tracker and P2P Trade settings, per-slot delegation to administrators, rollback and persistence. The [offline manager](README.md) remains separate. The wider release-management workflow below is a design proposal. Only the authority that owns a rule can change it.
 
 ## Which server decides?
 

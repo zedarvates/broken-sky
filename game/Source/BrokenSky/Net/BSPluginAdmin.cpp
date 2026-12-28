@@ -1,4 +1,5 @@
 #include "BSPluginAdmin.h"
+#include "BSNetP2PTrade.h"
 #include "BSWindowDrag.h"
 #include "DevTools/BSDevSubsystem.h"
 #include "BSGameState.h"
@@ -28,7 +29,7 @@ namespace
 	}
 
 	// Sanitized read-only summary of active host addons. Never exposes paths, secrets or raw env strings.
-	FString BuildActiveAddonsSummary()
+	FString BuildActiveAddonsSummary(const UWorld* World)
 	{
 		TArray<FString> Lines;
 
@@ -47,20 +48,10 @@ namespace
 			}
 		}
 
-		const FString TradeRaw = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_P2P_TRADE_ADDON")).TrimStartAndEnd();
-		if (!TradeRaw.IsEmpty())
+		const auto* Trade = UBSP2PTradeSubsystem::Get(World);
+		if (Trade && Trade->IsAddonConfigured())
 		{
-			TArray<FString> Parts;
-			TradeRaw.ParseIntoArray(Parts, TEXT(":"), false);
-			if (Parts.Num() == 3 && Parts[0] == TEXT("1") && Parts[1].IsNumeric() && Parts[2].IsNumeric())
-			{
-				const int32 DistM = FCString::Atoi(*Parts[1]);
-				const int32 TimeoutSec = FCString::Atoi(*Parts[2]);
-				if (DistM >= 2 && DistM <= 20 && TimeoutSec >= 10 && TimeoutSec <= 300)
-				{
-					Lines.Add(FString::Printf(TEXT("P2P trade: %d m / %d s"), DistM, TimeoutSec));
-				}
-			}
+			Lines.Add(FString::Printf(TEXT("P2P trade: %d m / %d s"), Trade->GetEffectiveReachMeters(), Trade->GetEffectiveTimeoutSeconds()));
 		}
 
 		const FString RespawnRaw = FPlatformMisc::GetEnvironmentVariable(TEXT("BS_UO_RESPAWN_OVERRIDE")).TrimStartAndEnd();
@@ -128,7 +119,7 @@ void UBSPluginAdmin::OnWorldBeginPlay(UWorld& InWorld)
 		int32 Limit, Gap;
 		ReadTracker(*State, Limit, Gap);
 		FBSNetArgs Reply = FBSNetArgs().AddInt(Limit).AddInt(Gap);
-		const FString Summary = BuildActiveAddonsSummary();
+		const FString Summary = BuildActiveAddonsSummary(World);
 		if (!Summary.IsEmpty())
 		{
 			Reply.SetText(Summary.Left(512));
@@ -185,7 +176,7 @@ void UBSPluginAdmin::Toggle(bool bRunningScript)
 		{
 			int32 Limit, Gap;
 			ReadTracker(*State, Limit, Gap);
-			Show(Limit, Gap, true, BuildActiveAddonsSummary());
+			Show(Limit, Gap, true, BuildActiveAddonsSummary(GetWorld()));
 		}
 	}
 #endif

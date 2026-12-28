@@ -1,0 +1,74 @@
+# Fresh authenticated realm. Owner hero 1. Pair with realm_addons_b, then realm_addons_back.
+2 EnableCheats
+3 BSUIDebug 1
+10 BSNetStartTogether 2
+11 BSNetGive level 5
+13 BSNetPlace -139855 52740 ground 90
+16 BSLook 90 -10
+17 BSUITarget none
+18 BSQuestUse
+21 BSBoardExpectShown bd_dawnglade 0
+22 BSNetStartTogether 2
+23 BSBoardTakeAll 3
+26 BSBoardWaitTaken bd_dawnglade 3
+27 BSBoardExpectShown bd_dawnglade 3
+28 BSUIKey Escape
+30 BSNetStartTogether 2
+32 BSBoardExpectTracker 3 3 0
+33 shot owner_before
+34 BSUIKey F1
+36 BSDevExpect panel 1
+37 BSDevClick Addons
+38 BSDevClick Edit tracker
+39 BSDevClick Quests -1
+40 BSDevClick Gap +1
+41 shot preview
+42 BSDevClick Apply tracker
+44 BSUIKey F1
+46 BSBoardExpectTracker 2 2 1
+47 shot owner_live
+48 BSUIKey F1
+50 BSDev page Addons
+51 BSDevClick Edit trade
+52 BSDevClick Distance +1
+53 BSDevClick Timeout +10
+54 BSDevClick Apply trade
+56 BSDev addonprobe 0 1 0 1 2
+57 BSDev addonprobe 0 3 0 6 2
+58 BSDev page Dashboard
+60 BSDevClick Accounts
+# Only one non-staff account in the disposable realm.
+62 shot directory
+63 BSDevClick #
+65 BSDevClick Staff & Access
+67 BSDevClick Administrator
+69 BSDevClick Confirm grade
+72 BSDev page Addons
+76 BSDevClick Delegate tracker
+78 shot delegation
+80 BSUIKey F1
+82 BSNetStartTogether 2
+100 BSBoardExpectTracker 1 1 2
+107 BSBoardExpectTracker 2 2 1
+108 BSNetStartTogether 2
+109 BSUIKey F1
+111 BSDev page Addons
+112 BSDevClick Revoke tracker
+114 BSDevClick Delegate trade
+115 BSUIKey F1
+121 BSBoardExpectTracker 2 2 1
+124 BSNetStartTogether 2
+126 BSBoardExpectTracker 2 2 1
+# Both have rejoined. The administrator changes the timeout. Check the actual 7 m limit.
+128 BSNetPlace -139150 52740 ground 90
+146 BSNetStartTogether 2
+148 BSP2PTrade invite Vaenor
+150 BSP2PTradeExpect refusal too_far
+151 BSNetPlace -139855 52740 ground 90
+154 BSP2PTrade invite Vaenor
+156 BSDev addonprobe 1 9 0 8 90
+160 BSP2PTradeExpect active 1
+161 BSDev addonprobe 1 9 0 8 90
+163 BSP2PTrade cancel
+165 BSP2PTradeExpect active 0
+167 quit

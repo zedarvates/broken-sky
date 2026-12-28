@@ -55,6 +55,7 @@ public:
 	bool ScheduleRestart(int32 Seconds);
 	bool SaveOnlineHeroes();
 	FString ServerStatus() const;
+	int32 HostRealmId() const { return Realm; }
 	int32 StaffGrade(const APlayerController* Player, const TSet<FString>& Grants) const;
 	void UpdateGrade(int64 Account, int32 Grade);
 	void AccountRequest(APlayerController* Player, const TSet<FString>& Grants, const FString& Command, int32 Target, const FString& Words, TFunction<void(const FBSNetAnswer&)> Done);

@@ -42,6 +42,24 @@ Dans le client autonome de développement, **F1 → Extensions** permet de limit
 
 [![Deux quêtes affichées sur les trois du journal](docs/media/odycer/demo/tracker.webp)](https://youtu.be/GE9-__WU5bk?t=245)
 
+## Gérer les extensions du royaume en direct
+
+Sur un serveur dédié Unreal en version de développement, ouvrez **F1 → Addons**. Le propriétaire (grade 6) peut déléguer séparément le suivi des quêtes et les échanges entre joueurs à **tous les administrateurs du royaume** (grade 5). Par défaut, les deux réglages lui sont réservés. **F10** permet de les consulter sans les modifier.
+
+| Saelis délègue le suivi des quêtes | Vaenor prépare son réglage |
+|---|---|
+| [![Le propriétaire peut retirer la délégation du suivi ou déléguer les échanges](docs/media/odycer/realm-addons/owner.webp)](docs/media/odycer/realm-addons/owner.webp) | [![L’administrateur prépare l’affichage d’une seule quête et peut restaurer le réglage précédent](docs/media/odycer/realm-addons/admin.webp)](docs/media/odycer/realm-addons/admin.webp) |
+
+Lors de notre essai avec deux clients Unreal 5.9, les deux joueurs ont vu le nombre de quêtes affichées passer de **3 à 2, puis à 1 et de nouveau à 2**. Chacun a conservé ses trois quêtes dans son journal.
+
+| Après reconnexion de Vaenor | Après redémarrage du serveur |
+|---|---|
+| [![Seuls les échanges sont modifiables par l’administrateur après la révocation du droit sur les quêtes](docs/media/odycer/realm-addons/reconnect.webp)](docs/media/odycer/realm-addons/reconnect.webp) | [![Le propriétaire retrouve la révision 9, deux quêtes affichées et les échanges réglés à 7 m et 80 s](docs/media/odycer/realm-addons/restart.webp)](docs/media/odycer/realm-addons/restart.webp) |
+
+Saelis a ensuite retiré le droit de modifier le suivi et délégué les échanges. Après reconnexion, Vaenor a pu porter le délai de **70 à 80 s**. Le serveur a conservé ces droits et réglages au redémarrage.
+
+[Configurer les droits et reproduire le test](server/plugins/ADMIN.md) · [Discussion sur les extensions](https://github.com/witnesstodark/broken-sky/issues/1)
+
 ## Crypte de l’aube · quatre joueurs
 
 Dans [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. À quatre, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.

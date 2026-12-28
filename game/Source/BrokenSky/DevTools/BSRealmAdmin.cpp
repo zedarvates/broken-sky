@@ -40,20 +40,21 @@ namespace BSRealmPanel
 	// Wire order is fixed. Structured account requests and drafts are validated by the host and the service.
 	enum EAction : int32
 	{
-		Open, Refresh, Level, GiveGear, Mount, Visit, Light, Spawn, Clear, Enable, Disable, Ticket, Kick, FreezePlayer, MutePlayer, UnfreezePlayer, UnmutePlayer, GoToPlayer, BringPlayer, HealPlayer, RevivePlayer, HideSelf, RevealSelf, GuardSelf, UnguardSelf, RestorePower, Slay, ReturnPlayer, JailPlayer, ReleasePlayer, Journal, RealmBroadcast, SaveAllHeroes, ToggleDoor, ScheduleReboot, CancelReboot, EditGameRule, AccountList, AccountInfo, BanAccount, BanHero, LiftBan, AccountNote, AccountWarn, AccountDrop, IpList, IpPreview, IpBlock, IpRemove, SetGrade, Count
+		Open, Refresh, Level, GiveGear, Mount, Visit, Light, Spawn, Clear, Enable, Disable, Ticket, Kick, FreezePlayer, MutePlayer, UnfreezePlayer, UnmutePlayer, GoToPlayer, BringPlayer, HealPlayer, RevivePlayer, HideSelf, RevealSelf, GuardSelf, UnguardSelf, RestorePower, Slay, ReturnPlayer, JailPlayer, ReleasePlayer, Journal, RealmBroadcast, SaveAllHeroes, ToggleDoor, ScheduleReboot, CancelReboot, EditGameRule, AccountList, AccountInfo, BanAccount, BanHero, LiftBan, AccountNote, AccountWarn, AccountDrop, IpList, IpPreview, IpBlock, IpRemove, SetGrade, ChangeAddon, Count
 	};
 	const TCHAR* const Actions[] = {
 		TEXT("open"), TEXT("refresh"), TEXT("level"), TEXT("gear"), TEXT("mount"), TEXT("visit"),
 		TEXT("light"), TEXT("spawn"), TEXT("clear"), TEXT("enable"), TEXT("disable"), TEXT("ticket"), TEXT("kick"), TEXT("freeze"), TEXT("mute"), TEXT("unfreeze"), TEXT("unmute"),
 		TEXT("goto"), TEXT("bring"), TEXT("heal"), TEXT("resurrect"), TEXT("hide"), TEXT("unhide"), TEXT("guard"), TEXT("unguard"), TEXT("restore"), TEXT("slay"), TEXT("returnplayer"), TEXT("jail"), TEXT("release"), TEXT("journal"),
 		TEXT("announce"), TEXT("saveall"), TEXT("maintenance"), TEXT("restart"), TEXT("cancelrestart"), TEXT("gamerule"), TEXT("directory"), TEXT("accountinfo"), TEXT("banaccount"), TEXT("banhero"), TEXT("unban"), TEXT("note"), TEXT("warn"), TEXT("disconnect"),
-		TEXT("iplist"), TEXT("ippreview"), TEXT("ipblock"), TEXT("ipremove"), TEXT("setgrade")
+		TEXT("iplist"), TEXT("ippreview"), TEXT("ipblock"), TEXT("ipremove"), TEXT("setgrade"), TEXT("addon")
 	};
 	const TCHAR* const Grades[] = { TEXT("Player"), TEXT("Counselor"), TEXT("Game Master"), TEXT("Seer"), TEXT("Developer"), TEXT("Administrator"), TEXT("Owner") };
 	bool Allowed(int32 Rank, int32 Op)
 	{
 		if (Rank < 1 || Rank > 6) return false;
-		if (Op == SetGrade) return Rank == 6;
+		if (Op == SetGrade || Op == Enable || Op == Disable) return Rank == 6;
+		if (Op == ChangeAddon) return Rank >= 5;
 		if (Rank >= 5) return true;
 		if (Op == Open || Op == Refresh || Op == Ticket || Op == GoToPlayer || Op == Journal) return true;
 		if (Rank == 1) return false;
@@ -83,12 +84,25 @@ namespace BSRealmPanel
 		{TEXT("One Rimcutter"), TEXT("cr_rimcutter_chiseler"), 1}
 	};
 	const FName CampTag(TEXT("realm_admin"));
-	enum EField : int32 { Serial, Action, Value, Success, HeroLevel, Players, Creatures, Items, Uptime, FPS, Addons, Rider, MemoryMb, FieldCount };
+	enum EField : int32 { Serial, Action, Value, Success, HeroLevel, Players, Creatures, Items, Uptime, FPS, Addons, Rider, MemoryMb, AddonRevision, TrackerSettings, TradeSettings, FieldCount };
 
 	FBSNetArgs Request(int32 Sequence, int32 Op, int32 Parameter)
 	{
 		return FBSNetArgs().AddInt(Sequence).AddInt(Op).AddInt(Parameter);
 	}
+}
+
+void UBSDevSubsystem::StartRealmAddons(int32 RealmId)
+{
+	if (IsPanelAllowed()) RealmAddons.Start(GetWorld(), RealmId);
+}
+
+void UBSDevSubsystem::SendRealmAddon(int32 Slot, int32 Revision, int32 Change, int32 First, int32 Second)
+{
+	using namespace BSRealmPanel;
+	FBSNetArgs Payload = Request(++RealmSequence, ChangeAddon, Slot);
+	Payload.AddInt(Revision).AddInt(Change).AddInt(First).AddInt(Second);
+	FBSNetRequests::Send(GetWorld(), Kind, Payload);
 }
 
 void UBSDevSubsystem::RegisterRealmAdmin()
@@ -198,6 +212,33 @@ void UBSDevSubsystem::PressRealmButton(const FBSDevButton& Button)
 {
 	using namespace BSRealmPanel;
 	EndPlayerSearch();
+	if (Button.Line.StartsWith(TEXT("addon.")))
+	{
+		using A = FBSRealmAddons;
+		const int32 Slot = Button.RealmValue;
+		if (!A::ValidSlot(Slot) || RealmStats.Num() != FieldCount) return;
+		const int32 Code = RealmStats[TrackerSettings + Slot];
+		const int32 Rev = RealmStats[AddonRevision];
+		if (Button.Line == TEXT("addon.edit"))
+			AddonDraft = FAddonDraft{Slot, Rev, Code & 1023, (Code >> 10) & 1023};
+		else if (Button.Line == TEXT("addon.cancel")) AddonDraft.Reset();
+		else if (Button.Line == TEXT("addon.grant") || Button.Line == TEXT("addon.revoke"))
+			SendRealmAddon(Slot, Rev, Button.Line == TEXT("addon.grant") ? A::Delegate : A::Revoke, 0, 0);
+		else if (AddonDraft && AddonDraft->Slot == Slot)
+		{
+			auto& Draft = AddonDraft.GetValue();
+			const bool bTracker = Slot == A::Tracker;
+			if (Button.Line == TEXT("addon.minus")) Draft.First = FMath::Max(bTracker ? 1 : 2, Draft.First - 1);
+			if (Button.Line == TEXT("addon.plus")) Draft.First = FMath::Min(bTracker ? 5 : 20, Draft.First + 1);
+			if (Button.Line == TEXT("addon.less")) Draft.Second = FMath::Max(bTracker ? 0 : 10, Draft.Second - (bTracker ? 1 : 10));
+			if (Button.Line == TEXT("addon.more")) Draft.Second = FMath::Min(bTracker ? 12 : 300, Draft.Second + (bTracker ? 1 : 10));
+			if (Button.Line == TEXT("addon.apply")) SendRealmAddon(Slot, Draft.Revision, A::TurnOn, Draft.First, Draft.Second);
+			if (Button.Line == TEXT("addon.off")) SendRealmAddon(Slot, Draft.Revision, A::TurnOff, 0, 0);
+			if (Button.Line == TEXT("addon.undo")) SendRealmAddon(Slot, Draft.Revision, A::Restore, 0, 0);
+		}
+		if (Panel.IsValid()) Panel->OnPageChanged();
+		return;
+	}
 	if (Button.Line == TEXT("banoptions"))
 	{
 		const int32 Account = Button.RealmValue;
@@ -336,7 +377,7 @@ void UBSDevSubsystem::PressRealmButton(const FBSDevButton& Button)
 		if (Button.Line == Actions[Op])
 		{
 			FBSNetArgs Payload = Request(++RealmSequence, Op, Button.RealmValue);
-			if (Op >= AccountList)
+			if (Op >= AccountList && Op <= SetGrade)
 			{
 				AccountSerial = RealmSequence;
 				if (Op == BanAccount || Op == BanHero)
@@ -367,8 +408,8 @@ void UBSDevSubsystem::ServeRealmAction(APlayerController* From, APawn* Pawn, con
 	const UBSNetRealm* Authority = UBSNetRealm::Get(this);
 	const int32 Rank = Authority ? Authority->StaffGrade(From, RealmAdmins) : 0;
 	if (!Allowed(Rank, Op) || !IsRealmAdmin(From) || !Character || Character->GetController() != From
-		|| Args.Ints.Num() != 3 || !Args.Floats.IsEmpty() || !Args.Actors.IsEmpty() || !Args.Names.IsEmpty()
-		|| (Op == RealmBroadcast || Op >= AccountList ? Args.Text.Len() > 120 : Op == EditGameRule ? Args.Text.Len() > 2048 : !Args.Text.IsEmpty()) || Args.Int(Serial) <= 0 || Op < Open || Op >= Count)
+		|| Args.Ints.Num() != (Op == ChangeAddon ? 7 : 3) || !Args.Floats.IsEmpty() || !Args.Actors.IsEmpty() || !Args.Names.IsEmpty()
+		|| (Op == RealmBroadcast || (Op >= AccountList && Op <= SetGrade) ? Args.Text.Len() > 120 : Op == EditGameRule ? Args.Text.Len() > 2048 : !Args.Text.IsEmpty()) || Args.Int(Serial) <= 0 || Op < Open || Op >= Count)
 	{
 		AuditIntervention(From, Op, 0, TEXT("denied"));
 		FBSNetRequests::Refuse(From, Kind, TEXT("realm admin denied"), true);
@@ -396,7 +437,7 @@ void UBSDevSubsystem::ServeRealmAction(APlayerController* From, APawn* Pawn, con
 	UBSCreatureSubsystem* Camps = UBSCreatureSubsystem::Get(this);
 	const auto& Mounts = UBSGameSettings::Get()->Mounts;
 	UBSNetRealm* Realm = UBSNetRealm::Get(this);
-	if (Op >= AccountList)
+	if (Op >= AccountList && Op <= SetGrade)
 	{
 		const TWeakObjectPtr<UBSDevSubsystem> Weak(this);
 		const TWeakObjectPtr<APlayerController> Caller(From);
@@ -580,6 +621,12 @@ void UBSDevSubsystem::ServeRealmAction(APlayerController* From, APawn* Pawn, con
 			bOK = true;
 		}
 		break;
+	case ChangeAddon:
+		bOK = RealmAddons.Realm == Realm->HostRealmId()
+			&& RealmAddons.Commit(GetWorld(), Rank, Arg, Args.Int(3), Args.Int(4), Args.Int(5), Args.Int(6));
+		UE_LOG(LogBrokenSky, Display, TEXT("RealmAddon actor=%lld grade=%d slot=%d change=%d expected=%d current=%d applied=%d"),
+			Realm->LoadedHeroId(From), Rank, Arg, Args.Int(4), Args.Int(3), RealmAddons.Revision, bOK);
+		break;
 	case Enable:
 	case Disable:
 		bOK = SetRealmAddon(Arg, Op == Enable);
@@ -729,10 +776,14 @@ void UBSDevSubsystem::ServeRealmAction(APlayerController* From, APawn* Pawn, con
 	Reply.AddInt(Living).AddInt(Catalogue ? Catalogue->GetItemCount() : 0);
 	Reply.AddInt(FMath::FloorToInt(GetWorld()->GetRealTimeSeconds()));
 	Reply.AddInt(FMath::RoundToInt(1.0 / FMath::Max(FApp::GetDeltaTime(), 0.0001)));
-	Reply.AddInt(RealmAddonState());
+	Reply.AddInt(Rank >= 5 ? RealmAddonState() : 0);
 	Reply.AddInt(Riding && Riding->HasMount() ? Mounts.IndexOfByPredicate([Riding](const FBSMountSpec& M) { return M.Id == Riding->GetSpec().Id; }) : -1);
 	const int64 ProcessMb = static_cast<int64>(FPlatformMemory::GetStats().UsedPhysical) / (1024 * 1024);
 	Reply.AddInt(static_cast<int32>(FMath::Min<int64>(ProcessMb, MAX_int32)));
+	static_assert(FieldCount <= FBSNetArgs::MostInts);
+	Reply.AddInt(Rank >= 5 ? RealmAddons.Revision : 0);
+	Reply.AddInt(Rank >= 5 ? RealmAddons.Describe(FBSRealmAddons::Tracker) : 0);
+	Reply.AddInt(Rank >= 5 ? RealmAddons.Describe(FBSRealmAddons::Trade) : 0);
 	// Bound both lists independently to stay below MostTextBytes even with UTF-8 names.
 	RefreshTickets();
 	auto Append = [&Reply](const FString& S)
@@ -822,7 +873,7 @@ void UBSDevSubsystem::ReceiveRealmPanel(const FBSNetArgs& Args)
 		Say(TEXT("Realm administrator access denied."), true);
 		return;
 	}
-	if (Op >= AccountList && Op < Count && Args.Ints.Num() == 4)
+	if (Op >= AccountList && Op <= SetGrade && Args.Ints.Num() == 4)
 	{
 		if (!bPanelOpen || !bAccountView || !HasRealmPanelAccess() || AccountSerial != Args.Int(Serial)) return;
 		PendingSanction.Reset();
@@ -879,6 +930,7 @@ void UBSDevSubsystem::ReceiveRealmPanel(const FBSNetArgs& Args)
 		bShowJournal = true;
 		return;
 	}
+	if (Op == Open || Op == ChangeAddon) AddonDraft.Reset();
 	RealmStats = Args.Ints;
 	Args.Text.ParseIntoArrayLines(RealmDetails, true);
 	if (Op == Open)
@@ -887,7 +939,8 @@ void UBSDevSubsystem::ReceiveRealmPanel(const FBSNetArgs& Args)
 		SetPanelOpen(true, TEXT("verified realm administrator"));
 	}
 	if (Op == EditGameRule && Args.Int(Success)) RuleDraft.Reset();
-	if (!Args.Int(Success)) Say(Op == EditGameRule ? TEXT("Rules rejected. Cancel and refresh before retrying.") : TEXT("The server refused this action."), true);
+	if (Op == ChangeAddon) Say(Args.Int(Success) ? TEXT("Realm add-on saved.") : TEXT("No change. Check access, revision, or active trades."), !Args.Int(Success));
+	else if (!Args.Int(Success)) Say(Op == EditGameRule ? TEXT("Rules rejected. Cancel and refresh before retrying.") : TEXT("The server refused this action."), true);
 	else if (Op == RealmBroadcast) { NoticeDraft.Reset(); Say(TEXT("Announcement sent to the realm.")); }
 	else if (Op == SaveAllHeroes) Say(TEXT("Save requested. Check the confirmed count above."));
 	else if (Op == Light)
@@ -1167,17 +1220,64 @@ void UBSDevSubsystem::BuildRealmPage(int32 InPage, TArray<FBSDevSection>& Out) c
 		break;
 	case 8:
 	{
-		Section(TEXT("Server add-ons"), TEXT("Writes the host configuration. Environment overrides are locked. Some changes require a server restart."));
+		using A = FBSRealmAddons;
+		if (Rank < 5 || RealmStats[AddonRevision] == 0)
+		{
+			Section(TEXT("Server add-ons"), Rank < 5 ? TEXT("Owner or administrator required.") : TEXT("Realm profile unavailable."));
+			break;
+		}
+		Section(FString::Printf(TEXT("Server add-ons  /  revision %d"), RealmStats[AddonRevision]),
+			TEXT("Close all trades and invitations before changing trade rules."), 2);
 		Add(TEXT("Refresh"), TEXT("refresh"));
 		Add(TEXT("Inspect (F10)"), TEXT("inspect"));
-		const TCHAR* Names[] = { TEXT("Caldeira Dungeon"), TEXT("P2P Trade"), TEXT("UO Respawn Override"), TEXT("LLM Bots") };
-		for (int32 I = 0; I < UE_ARRAY_COUNT(Names); ++I)
+		for (int32 I = 0; I < A::Slots; ++I)
 		{
-			const bool bOn = (RealmStats[Addons] & (1 << I)) != 0;
-			const bool bLocked = (RealmStats[Addons] & (1 << (I + 8))) != 0;
-			Section(Names[I], bLocked ? TEXT("Locked by host") : TEXT(""), 2);
-			Add(TEXT("Enable"), TEXT("enable"), I, bOn).bEnabled = !bLocked;
-			Add(TEXT("Disable"), TEXT("disable"), I, !bOn).bEnabled = !bLocked;
+			const int32 Code = RealmStats[TrackerSettings + I];
+			const bool bTracker = I == A::Tracker;
+			const bool bOn = (Code & (1 << 20)) != 0;
+			const bool bLocked = (Code & (1 << 21)) != 0;
+			const bool bDelegated = (Code & (1 << 23)) != 0;
+			const bool bCanEdit = !bLocked && (Rank == 6 || bDelegated);
+			const auto Describe = [bTracker](int32 AValue, int32 BValue)
+			{
+				return bTracker ? FString::Printf(TEXT("%d quests  /  gap %d"), AValue, BValue)
+					: FString::Printf(TEXT("%d m  /  %d s"), AValue, BValue);
+			};
+			const FString Settings = Describe(Code & 1023, (Code >> 10) & 1023);
+			const FString Status = bLocked ? TEXT("Host override (F10)") : (bOn ? TEXT("Active  /  ") : TEXT("Off  /  preset  ")) + Settings;
+			Section(bTracker ? TEXT("Compact Tracker") : TEXT("P2P Trade"), Status, 2);
+			Add(bTracker ? TEXT("Edit tracker") : TEXT("Edit trade"), TEXT("addon.edit"), I).bEnabled = bCanEdit;
+			if (Rank == 6)
+				Add(bTracker ? (bDelegated ? TEXT("Revoke tracker") : TEXT("Delegate tracker")) :
+					(bDelegated ? TEXT("Revoke trade") : TEXT("Delegate trade")), bDelegated ? TEXT("addon.revoke") : TEXT("addon.grant"), I, bDelegated).bEnabled = !bLocked || bDelegated;
+			else Add(bDelegated ? TEXT("Delegated") : TEXT("Owner only"), TEXT(""), I).bEnabled = false;
+			if (AddonDraft && AddonDraft->Slot == I)
+			{
+				const auto& Draft = AddonDraft.GetValue();
+				const bool bFresh = bCanEdit && Draft.Revision == RealmStats[AddonRevision];
+				Section(bFresh ? TEXT("Preview  /  enable on apply") : TEXT("Changed on server. Reopen to edit."),
+					Describe(Draft.First, Draft.Second), 2);
+				Add(bTracker ? TEXT("Quests -1") : TEXT("Distance -1"), TEXT("addon.minus"), I).bEnabled = bFresh;
+				Add(bTracker ? TEXT("Quests +1") : TEXT("Distance +1"), TEXT("addon.plus"), I).bEnabled = bFresh;
+				Add(bTracker ? TEXT("Gap -1") : TEXT("Timeout -10"), TEXT("addon.less"), I).bEnabled = bFresh;
+				Add(bTracker ? TEXT("Gap +1") : TEXT("Timeout +10"), TEXT("addon.more"), I).bEnabled = bFresh;
+				Add(bTracker ? TEXT("Apply tracker") : TEXT("Apply trade"), TEXT("addon.apply"), I).bEnabled = bFresh;
+				Add(bTracker ? TEXT("Disable tracker") : TEXT("Disable trade"), TEXT("addon.off"), I).bEnabled = bFresh && bOn;
+				Add(TEXT("Restore previous"), TEXT("addon.undo"), I).bEnabled = bFresh && (Code & (1 << 22));
+				Add(TEXT("Cancel edit"), TEXT("addon.cancel"), I);
+			}
+		}
+		if (Rank == 6)
+		{
+			const TCHAR* Names[] = { TEXT("Caldeira Dungeon"), TEXT(""), TEXT("UO Respawn Override"), TEXT("LLM Bots") };
+			for (int32 I : {0, 2, 3})
+			{
+				const bool bOn = (RealmStats[Addons] & (1 << I)) != 0;
+				const bool bLocked = (RealmStats[Addons] & (1 << (I + 8))) != 0;
+				Section(Names[I], bLocked ? TEXT("Locked by host") : TEXT("Host preset only. Configure the external service separately."), 2);
+				Add(TEXT("Enable"), TEXT("enable"), I, bOn).bEnabled = !bLocked;
+				Add(TEXT("Disable"), TEXT("disable"), I, !bOn).bEnabled = !bLocked;
+			}
 		}
 		break;
 	}

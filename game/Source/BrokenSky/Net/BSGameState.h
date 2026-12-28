@@ -114,6 +114,7 @@ public:
 	virtual void BeginPlay() override;
 
 	/** Zero keeps the original number of blocks and the original spacing. */
+	void SetRealmTracker(bool bEnabled, int32 Limit, int32 Gap);
 	int32 TrackerQuestLimit() const { return TrackerLayout ? 1 + (TrackerLayout - 1) / GapCount : MAX_int32; }
 	float TrackerGap() const { return TrackerLayout ? static_cast<float>((TrackerLayout - 1) % GapCount) : 10.f; }
 

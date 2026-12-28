@@ -42,6 +42,24 @@ In the standalone development client, we use **F1 → Addons** to limit the trac
 
 [![Two quests on screen out of three in the journal](docs/media/odycer/demo/tracker.webp)](https://youtu.be/GE9-__WU5bk?t=245)
 
+## Manage realm add-ons live
+
+On a dedicated Unreal development server, open **F1 → Addons**. The owner (grade 6) can delegate quest tracking and player trading separately to **all administrators in the realm** (grade 5). Both start as owner-only settings. **F10** shows a read-only snapshot.
+
+| Saelis delegates quest tracking | Vaenor previews a change |
+|---|---|
+| [![The owner can revoke tracker access or delegate trade settings](docs/media/odycer/realm-addons/owner.webp)](docs/media/odycer/realm-addons/owner.webp) | [![The administrator previews a one-quest limit and can restore the previous layout](docs/media/odycer/realm-addons/admin.webp)](docs/media/odycer/realm-addons/admin.webp) |
+
+In our two-client Unreal 5.9 test, both players saw the tracker change from **3 quests to 2, then 1 and back to 2**. Each player kept all three quests in their log.
+
+| After Vaenor reconnects | After the server restarts |
+|---|---|
+| [![The administrator can edit trade settings while the tracker is owner-only again](docs/media/odycer/realm-addons/reconnect.webp)](docs/media/odycer/realm-addons/reconnect.webp) | [![The owner sees revision 9 with two quests and trade settings of 7 m and 80 s](docs/media/odycer/realm-addons/restart.webp)](docs/media/odycer/realm-addons/restart.webp) |
+
+Saelis then revoked tracker access and delegated trading. After reconnecting, Vaenor could change the timeout from **70 to 80 seconds**. The server retained both the permissions and the settings across a restart.
+
+[Set up permissions and reproduce the test](server/plugins/ADMIN.md) · [Join the add-on discussion](https://github.com/witnesstodark/broken-sky/issues/1)
+
 ## Dawn Crypt · four players
 
 In [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes have joined, each player presses **K** in the party panel. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.

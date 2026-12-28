@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Engine/EngineTypes.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "BSRealmAddons.h"
 #include "BSDevSubsystem.generated.h"
 
 class ACharacter;
@@ -153,6 +154,7 @@ class BROKENSKY_API UBSDevSubsystem : public UTickableWorldSubsystem
 
 public:
 	static UBSDevSubsystem* Get(const UObject* WorldContext);
+	void StartRealmAddons(int32 RealmId);
 	bool IsRealmAdmin(const APlayerController* Player) const;
 	bool HasRealmPanelAccess() const;
 	bool IsServerToolsOpen() const { return bServerTools; }
@@ -247,6 +249,13 @@ private:
 	void BuildRealmPage(int32 InPage, TArray<FBSDevSection>& Out) const;
 	void ServeRealmAction(APlayerController* From, APawn* Pawn, const struct FBSNetArgs& Args);
 	void ReceiveRealmPanel(const struct FBSNetArgs& Args);
+	FBSRealmAddons RealmAddons;
+	struct FAddonDraft
+	{
+		int32 Slot, Revision, First, Second;
+	};
+	TOptional<FAddonDraft> AddonDraft;
+	void SendRealmAddon(int32 Slot, int32 Revision, int32 Change, int32 First, int32 Second);
 	bool SetRealmAddon(int32 Index, bool bEnabled);
 	int32 RealmAddonState() const;
 	TSet<FString> RealmAdmins;

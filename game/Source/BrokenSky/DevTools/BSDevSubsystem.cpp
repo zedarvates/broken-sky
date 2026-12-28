@@ -651,6 +651,7 @@ void UBSDevSubsystem::EnsureWidget()
 
 void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 {
+	if (!bOpen) AddonDraft.Reset();
 	if (bOpen)
 	{
 		const UBSUISubsystem* UI = UBSUISubsystem::Get(this);
@@ -724,6 +725,7 @@ void UBSDevSubsystem::SetPanelOpen(bool bOpen, const FString& Why)
 
 void UBSDevSubsystem::SetPage(int32 InPage)
 {
+	if (InPage != Page) AddonDraft.Reset();
 	EndPlayerSearch();
 	if (bFirewallView) PlayerQuery.Reset();
 	GradeDraft.Reset();
@@ -1233,6 +1235,12 @@ bool UBSDevSubsystem::Run(const FString& Line)
 	{
 		// Exercise the real permission boundary even when the panel is not visible.
 		// Scripted negative tests use the same integer presets as clicks, without opening F1.
+		if (FApp::IsUnattended() && Verb == TEXT("addonprobe") && W.Num() == 6)
+		{
+			SendRealmAddon(FCString::Atoi(*Arg(1)), FCString::Atoi(*Arg(2)), FCString::Atoi(*Arg(3)),
+				FCString::Atoi(*Arg(4)), FCString::Atoi(*Arg(5)));
+			return true;
+		}
 		const bool bWorldProbe = FApp::IsUnattended() && (Verb == TEXT("mount") || Verb == TEXT("visit")
 			|| Verb == TEXT("spawn") || Verb == TEXT("clear") || Verb == TEXT("kick") || Verb == TEXT("freeze") || Verb == TEXT("mute")
 			|| Verb == TEXT("heal") || Verb == TEXT("bring") || Verb == TEXT("goto") || Verb == TEXT("resurrect")
@@ -3231,7 +3239,7 @@ int32 UBSDevSubsystem::RealmAddonState() const
 bool UBSDevSubsystem::SetRealmAddon(int32 Index, bool bEnabled)
 {
 	const auto Definitions = BSAddonDefs();
-	if (!Definitions.IsValidIndex(Index) || !FPlatformMisc::GetEnvironmentVariable(*Definitions[Index].Env).IsEmpty()) return false;
+	if (Index == 1 || !Definitions.IsValidIndex(Index) || !FPlatformMisc::GetEnvironmentVariable(*Definitions[Index].Env).IsEmpty()) return false;
 	TSharedPtr<FJsonObject> Config = LoadAddonsConfig();
 	Config->SetBoolField(Definitions[Index].Id, bEnabled);
 	return SaveAddonsConfig(Config);
