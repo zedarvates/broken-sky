@@ -1,26 +1,26 @@
-# Topo — Broken Sky ↔ Ultimate Odycer en mode full authoritative
+# Broken Sky et Ultimate Odycer · décisions du serveur et essais privés
 
-> Guide de reprise. Il décrit **ce qui existe aujourd'hui**, comment les pièces se relient, et comment reproduire l'intégration avec un autre projet. Ce n'est pas une promesse : le mode est authoritative sur une **tranche étroite** du jeu, pas sur le jeu entier.
+> [Sommaire](README.md) · [Lancer deux clients](ODYCER_CLIENT.md#select-the-west-field-grid) · [Choisir une version du serveur](ODYCER_MATRIX.md)
 
 ---
 
 ## 1. Le périmètre réel
 
-Le jeu Broken Sky (UE 5.9, C++) garde ses deux chemins historiques : solo et realm. Le chemin Odycer est **expérimental** : une connexion TLS par joueur vers un serveur Zig dédié, via une passerelle HTTP locale (`server/odycer/`). Le dépôt public **ne contient pas le serveur Zig** ; un build compatible est fourni séparément ([ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md#L1-L6)).
+Le mode solo et les royaumes Unreal restent disponibles. Un royaume peut utiliser [Ultimate Odycer pour la connexion](../server/odycer/README.md) tout en laissant Unreal simuler le monde. Dans **West Field**, le serveur Zig décide des déplacements, des combats et de la progression sur une partie de la vallée. Ce mode expérimental nécessite un [serveur compatible fourni séparément](ODYCER_AUTHORITY.md#private-protocol-test).
 
-Le profil `broken_sky_west` du serveur Zig est l'adaptateur de protocole : `src/networking/handlers/broken_sky.zig`. Il verrouille un monde unique (`vates_carte` → `/Game/BrokenSky/Maps/L_Zone`), `private_instance == 0`, TLS obligatoire et grille de collision SHA-256.
+Le profil `broken_sky_west` relie le monde `vates_carte` à la carte Unreal `/Game/BrokenSky/Maps/L_Zone`. La passerelle ouvre une connexion TLS par joueur au GameServer. Le serveur vérifie l’empreinte SHA-256 de la grille avant l’admission.
 
 ## 2. Cartographie
 
 ```text
-Unreal 5.9 (C++, Source/BrokenSky)
-        │  opcodes TLS (1,13,20,22,31,40,50,70,580,587…)
+Client Unreal 5.9 (C++, game/Source/BrokenSky)
+        │  HTTP local, POST /uo/* (JSON, session opaque, ask entier)
         ▼
-accounts gateway  server/odycer/bridge.py + world.py
-        │  routes /uo/* (JSON, session opaque, ask entier)
+Service de comptes et passerelle (server/accounts et server/odycer)
+        ├── TLS → Zig LoginServer (authentification)
+        │  TLS, protocole binaire (13, 20, 22, 31, 40, 50, 70, 580, 587…)
         ▼
-Zig LoginServer  →  auth, JWT        (port dédié)
-Zig GameServer   →  monde, persistance (TLS,DB_SQLITE_FALLBACK_PATH)
+Zig GameServer (monde et persistance)
         │
         ├── broken_sky.zig      contrat réseau, garde-fous
         ├── broken_sky_zone.zig grille 533×443, pas 50 cm, empreinte
@@ -28,11 +28,11 @@ Zig GameServer   →  monde, persistance (TLS,DB_SQLITE_FALLBACK_PATH)
         └── mount_prefetch.zig  lecture durable hors boucle tick
 ```
 
-Le client n'envoie que des **intentions** : direction `dx/dz` (-1..1), action, numéro de séquence. Il n'envoie jamais de position absolue, de vitesse, de temps écoulé, de hauteur de sol ni de drapeau de collision ([ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md#L59-L68), [ODYCER_ZONE.md](ODYCER_ZONE.md#L3-L6)).
+Pour se déplacer, le client envoie une direction `dx/dz` entre −1 et 1 et un numéro de séquence. Le serveur calcule la position et vérifie le relief et les collisions. Voir le [protocole de déplacement](ODYCER_AUTHORITY.md#private-protocol-test) et le [format de la grille](ODYCER_ZONE.md#grid-contract).
 
-## 3. Frontière d'autorité — l'état réel
+## 3. Décisions du serveur et limites
 
-| Domaine | Décidé par Zig aujourd'hui | Pas encore authoritative |
+| Domaine | Décisions du serveur sur le profil compatible | Reste à vérifier ou à intégrer |
 | --- | --- | --- |
 | Identité | LoginServer + manifest + personnage possédé | races, apparence, tenues alternatives |
 | Monde | `vates_carte`, grille Dawnglade, passage de chaque arête | obstacles dynamiques, étages, carte entière |
@@ -40,26 +40,29 @@ Le client n'envoie que des **intentions** : direction `dx/dz` (-1..1), action, n
 | Présence | roster filtré, positions, départ | interpolation L_Zone validée, apparence/équipement pilotés serveur |
 | PNJ | 2 contacts statiques (Hegga, Maera), dialogue vérifié | roster étendu, navigation, IA |
 | Créatures | 3 Driftstones, poursuite/retour/soin/remplacement | errance, contournement, autres camps |
-| Combat | 5 compétences, dégâts, mort, retour | autres compétences, animations, capacités ennemies |
-| Loot/économie | butin, équipement, nourriture, boutique Alder | autres tables, marchands, commerce joueur |
+| Combat | Cinq compétences, dégâts, mort et retour | Autres compétences, animations et capacités ennemies |
+| Inventaire | Butin, équipement, nourriture et boutique d’Alder | Autres tables de butin et marchands |
+| [Hôtel des ventes](HDV_ODYCER.md) | Accès, dépôt du lot, achat immédiat et livraison par courrier | Achats simultanés et récupération avec un sac plein |
+| [Métiers](PROFESSIONS.md) | Récolte chronométrée, fabrication, stocks et rangs de West Field | Refaire le parcours à deux avec saisie manuelle |
+| [Groupe et crypte](ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) | Composition du groupe, combat dans une instance privée et récompenses | Défaite du groupe, retour interrompu et demande répétée de récompense |
 | Quêtes | quête d'accueil, 2 points d'interaction, niveaux | autres objectifs, reprises et checkpoints interrompus |
 | Sauvegarde | personnages et journaux UO, écritures versionnées | vérification complète des migrations après crash |
 
-Source : table « What owns each decision? » dans [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md#L8-L21). **Conclusion : dire « full authoritative » aujourd'hui serait faux.** Le serveur est authoritative sur la tranche testée, pas sur le jeu.
+Le [tableau des responsabilités](ODYCER_AUTHORITY.md#what-owns-each-decision) détaille les fonctions du profil. Les essais de la crypte utilisent quatre héros et une salle prédéfinie côté Unreal. Ils ne couvrent pas les autres donjons.
 
 ## 4. Conditions de démarrage
 
 1. Build Zig compatible, avec `UO_BROKEN_SKY=1` **dans le seul processus GameServer**.
 2. PostgreSQL isolé, `fsync=on`, `synchronous_commit=on`, base jetable.
-3. TLS privé : certificat, clé, `manifest_hash` 32 octets acceptable par le client.
-4. Grille exportée d'UE 5.9 : `broken_sky_zone.json` (version 1, map `/Game/BrokenSky/Maps/L_Zone`, pas 50 cm, 533×443, 236 119 cases). Sa empreinte de fichier est fournie par `UO_BROKEN_SKY_ZONE_SHA256` ; c'est elle que le client doit renvoyer.
+3. Configurer TLS avec le certificat et la clé du serveur de test et vérifier les 32 octets de `manifest_hash`.
+4. Exporter la [grille de West Field](ODYCER_ZONE.md#include-west-field) depuis UE 5.9. Le fichier `broken_sky_zone.json` de référence contient 533 × 443 points espacés de 50 cm. Renseigner `UO_BROKEN_SKY_ZONE_SHA256` avec l’empreinte du fichier. Le client et le serveur doivent utiliser la même grille.
 5. Passerelle : `BS_ODYCER_GAME_HOST`, `BS_ODYCER_GAME_PORT`, `BS_ODYCER_WORLD_MANIFEST` (64 hex). Sans manifest, les routes `/uo/*` sont désactivées.
 6. Profil de données : `UO_GAME_TEMPLATE=broken_sky_west`, addon `sky_west.json`, kits/creatures/boutique exportés du jeu.
 7. Sidecar stable hors dépôt (`DB_SQLITE_FALLBACK_PATH`) ; jamais de modification PostgreSQL directe pendant qu'un sidecar détient une tête `(generation, revision)` antérieure — sinon `CharacterExternalHeadConflict` (statut `3`).
 
-La procédure d'export et de vérification est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#L8-L102).
+Suivre la [procédure d’export](ODYCER_ZONE.md#generate-and-verify) puis [activer la grille sur le serveur de test](ODYCER_ZONE.md#enable-the-grid-on-an-isolated-zig-gameserver).
 
-## 5. Contrat de fil (résumé)
+## 5. Protocole entre la passerelle et le serveur Zig
 
 | Opcode | Rôle | Détail important |
 | ---: | --- | --- |
@@ -71,13 +74,13 @@ La procédure d'export et de vérification est dans [ODYCER_ZONE.md](ODYCER_ZONE
 | `23` | character_list | personnages possédés |
 | `31` | movement_request | layout `5` = PV + `level/xp/xp_to_next/max_level` |
 | `40`/`44` | attack / combat_result | Hew, loot, Quick Shot, Dawn Spark, Twin Cut, Rune Bolt |
-| `50`/`51` | inventory / inventory_update | `00 05` sac, `0xe1` équipement, `0xe2` nourriture, `0xe3` boutique |
+| `50`/`51` | inventory / inventory_update | `00 05` sac, `0xe1` équipement, `0xe2` nourriture, `0xe3` boutique, marché et courrier, `0xe6` état de la crypte |
 | `70` | interact_request | Hegga / Maera |
 | `248` | server_status_request | sonde population/version |
 | `580` | world_spawn_select | allowlist `vates_carte`, liée au nonce |
 | `587` | player_roster | présence bornée + accusé |
 
-Refus `character_select` sur 9 octets : `1` générique, `2` révision/rattrapage, `3` tête externe/quarantaine, `4` handoff expiré, `5` grille incompatible. Le statut `5` est renvoyé **avant** tout bail de persistance ([WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md#L25-L42)).
+Le [guide des refus de sélection](ODYCER_AUTHORITY.md#character-selection-refusal-statuses-and-mount-prefetch) détaille les cinq statuts de `character_select`. Le statut `5` signale un profil ou une empreinte de grille incompatible avant toute réservation du personnage.
 
 ## 6. Déroulé d'une session
 
@@ -85,11 +88,11 @@ Refus `character_select` sur 9 octets : `1` générique, `2` révision/rattrapag
 2. `/uo/heroes`, `/uo/create` si besoin.
 3. `/uo/enter` avec `zone` = empreinte de la grille. Zig compare avec son propre hash, accuse l'opcode `22`, puis seulement applique propriété, bail et reprise.
 4. `/uo/input` avec une séquence croissante. Zig renvoie snapshot + `blocked`. Le client recale son affichage sur la position confirmée, même quand le mouvement est refusé.
-5. `/uo/quest`, `/uo/inventory`, `/uo/equipment`, `/uo/consume`, `/uo/shop` avec des séquences séparées.
+5. Après l’entrée, les [routes du monde](../server/odycer/gateway.py) couvrent notamment les quêtes, le sac, le groupe et la crypte. L’[extension du service de comptes](../server/accounts/accounts/odycer_market.py) ajoute `/uo/market`, `/uo/professions` et `/uo/rules`. Le marché et la boutique partagent le même compteur de séquence.
 6. Deux clients, comptes jetables, héros différents : tester la présence croisée et l'isolation des journaux.
 7. `/uo/logout`, arrêt propre du GameServer, redémarrage, re-vérification des états persistés.
 
-Le guide de lancement des deux clients est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#L123-L160).
+Pour lancer deux clients, choisir la [grille d’accueil](ODYCER_ZONE.md#launch-two-l_zone-clients) ou la [grille étendue de West Field](ODYCER_CLIENT.md#select-the-west-field-grid).
 
 ## 7. Portes de vérification
 
@@ -98,9 +101,8 @@ Le guide de lancement des deux clients est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#
 - Banc 265 XP : `PASS`, preuve dans [bench_xp_conv_proof.json](evidence/bench_xp_conv_proof.json) (265 XP → niveau 3, 15 XP, 140/140 PV, reconnexion, 0 conflit).
 - Banc prefetch 43 octets : `PASS`, preuve dans [prefetch_43b_proof.json](evidence/prefetch_43b_proof.json) (`claim_ref_ns` 4 928 200 ns → 9 000 ns, 1 `MOUNT_PREFETCH`, 0 conflit).
 - Groupes (party) : banc de fil deux comptes TLS `PASS`, preuve dans [party_e2e_proof.json](evidence/party_e2e_proof.json) (invitation, acceptation, snapshot partagé, départ, auto-invitation refusée, 0 conflit).
-- Banc de grille : route de 387 traversées, arrêt devant l'obstacle ouest, récompense unique, second dépôt refusé, positions conservées après redémarrage ([ODYCER_ZONE.md](ODYCER_ZONE.md#L202-L245)).
-- Localisation : `lang_check.py` → `clean`, `loc.py check` → tous les textes traduits, 6 `.locres` régénérés.
-- Visuel : revue avant/après milestone selon `docs/visual-review/GUIDE.md`. Non faite pour la dernière milestone.
+- Banc de grille : route de 387 traversées, arrêt devant l'obstacle ouest, récompense unique, second dépôt refusé, positions conservées après redémarrage ([ODYCER_ZONE.md](ODYCER_ZONE.md#observations-on-16-december-2026)).
+- Localisation et rendu du client actuel à contrôler selon le [guide de contribution](../CONTRIBUTING.md) et la [procédure de revue visuelle](visual-review/GUIDE.md). Les essais datés ci-dessous concernent leurs versions respectives.
 
 ## 8. Reproduire avec un autre projet — recette générique
 
@@ -110,21 +112,20 @@ Le guide de lancement des deux clients est dans [ODYCER_ZONE.md](ODYCER_ZONE.md#
 4. **Lier la session à l'empreinte.** Le client envoie le hash à l'admission ; le serveur compare avant tout montage de personnage. Refus fail-closed.
 5. **N'envoyer que des intentions.** Pas de coordonnées, pas de vitesse, pas de temps. Séquence croissante par canal (mouvement, interaction, objet).
 6. **Persistance versionnée.** Écritures avec `(generation, revision)` ; conflits explicites, jamais de contournement ; sidecar hors ligne cohérent.
-7. **Roster borné et filtré.** Le client ne voit que les pairs Authorisés dans le même monde.
+7. **Roster borné et filtré.** Le client ne voit que les joueurs autorisés dans le même monde.
 8. **Tester avec deux clients jetables.** Vérifier la ligne finale, les erreurs, chaque image, puis redémarrer et revérifier la base.
 9. **Documenter les écarts.** Chaque capacité serveur non utilisée doit être listée, avec une invite d'intégration copiable (`docs/visual-review/PROMPTS.md`).
 
-Pièges observés ici : noms de monde hérités du lore ([roadmap de renommage](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md)), hash de fichier vs hash interne du JSON, `broken_sky.zig` non suivi sur une branche, bancs couplés à un harness Python au lieu du client réel.
+Points de vigilance pour le portage — conserver les identifiants de monde attendus par le serveur, comparer les empreintes des fichiers exportés, vérifier les sources de la version serveur et distinguer les essais de protocole des essais en jeu.
 
-## 9. État du fil à ce jour
+## 9. Résultats des essais privés
 
-- Banc 265 XP : terminé et prouvé.
-- Documentation opcodes / statuts / prefetch : synchronisée.
+- **Récolte et fabrication, 27 décembre 2026.** [Deux clients Unreal automatisés](PROFESSIONS.md#validation-de-la-récolte-chronométrée-sur-west-field) ont réussi 13 récoltes sur 15 et effectué 13 fabrications. Les sacs, positions, stocks et rangs ont été retrouvés après redémarrage.
+- **Crypte de l’aube, 27 décembre 2026.** [Quatre clients Unreal](ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) ont rejoint la même instance privée. L’option Unreal `-BSOdycerCrypt` est nécessaire. Le [lanceur standard](../server/odycer/client.py) ne l’ajoute pas.
 - Extension `MountPrefetch` aux paquets 43 octets : compilée, testée et mesurée (4,93 ms → 0,009 ms) ; gain **à l'échelle multi-clients pas mesuré** (deux sessions simultanées sur le même compte refusées par ce build).
-- Localisation : 11 cultures, `.locres` rebuildés (domaine d'un autre agent, non touché ici).
-- Règles agent : client C++ uniquement, max 2 worktrees, pas de toucher aux fichiers d'un autre agent.
+
 - **Groupes (party)** : implémenté de bout en bout. Serveur `7c29e85c1`, passerelle `7d2bcb1`, client `2a56905`, spec `SPEC_ODYCER_PARTY.md`. Banc de fil deux comptes TLS `PASS` (`f29d6e4`, preuve `evidence/party_e2e_proof.json`). Revue visuelle à deux clients UE faite le 20 décembre (voir §11).
-- **Réputation de factions** : serveur, passerelle et client (lecture seule) implémentés et validés. Serveur consolidé dans F: : moteur + catalogue Dawnglade `dawnglade_settlers`/`driftstone_cult` (`8941627ee`), `factionId`/`custom_faction` + `standing_sync` réel (`a021d9bc2`, `ea9dbefa3`), couche persistance/gardes (`9807abf72`), `/faction list/info/join` + dispatch chat (`0498e64cc`), reste du worktree serveur (`011210c2c`). Passerelle `/uo/faction` (`25cde26`) avec correctif de capture pendant `enter` (`46d60c2`), panneau client `F` (`c00d4df`). Revue visuelle à deux clients UE faite le 20 décembre (§11). Reste : route de join côté passerelle si souhaitée.
+- **Réputation de factions.** La passerelle expose la lecture via `/uo/faction`. La revue du 20 décembre (§11) a vérifié l’affichage de deux réputations différentes. L’adhésion à une faction reste à intégrer dans la passerelle.
 
 ---
 
@@ -140,7 +141,6 @@ Purpose: verify that the rebuilt localization and the Zig contract work did not 
 - Gap: smoke covers movement only. The 16 translated strings belong to the Odycer account/login screen, for which no timed shot scenario exists and no baseline was captured. The visible delta of this milestone is therefore **not demonstrated**.
 - Separate check: `lang_switch.txt` started in English and resolved the first language checks correctly (en → ru → es-ES), confirming the rebuilt `.locres` works. It then failed at its final step: after two `BSLanguage next` calls the test expects English but the six-culture cycle yields es-ES (`BSLanguageExpect: NO` and `BSTextLookup: NO` in the log). This looks like a stale test expectation, not a regression from this work; the file belongs to the localization domain and was left untouched.
 
-
 ---
 
 ## 11. Visual review — party and faction panels, two UE clients — 20 December 2026
@@ -154,4 +154,4 @@ Purpose: verify the Slate party panel (`P`) and faction panel (`F`), and the gat
 - Observed: the party panel shows `No party yet`, then `178 (leader) online alive 100/100 HP` and `179 online alive 100/100 HP` on both clients after invite/accept, then only the leader after leaving. The faction panel shows `faction_outlaw (Member) standing -1500` on client A and `neutral (Neutral) standing 0` on client B. The server log shows the `PARTY:` invite/create/join/accept/leave sequence with no errors. A gateway timeline bug was fixed during this work: `standing_sync` (240) is pushed before `world.runtime` is assigned and is now captured during `enter` (`46d60c2`).
 - Limits: the probe sets the panel state directly and requests the frames, so physical key presses were not exercised; rendering is offscreen; the new panels have no before/after baseline pair; panel strings remain raw `TEXT()`.
 
-Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [SPEC_ODYCER_PARTY.md](SPEC_ODYCER_PARTY.md), [SPEC_ODYCER_FACTION.md](SPEC_ODYCER_FACTION.md), [WEST_FIELD.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/WEST_FIELD.md), [GAME_TERRAIN_PROFILES.md](/F:/w/bench-xp-conv-20261217/Development/Backend/Servers/zig-server-v2/docs/GAME_TERRAIN_PROFILES.md), [ROADMAP_WORLD_IDENTIFIERS.md](/F:/_Serv%20ULtimate%20Od/Development/Backend/Servers/zig-server-v2/docs/ROADMAP_WORLD_IDENTIFIERS.md).
+Références : [ODYCER_AUTHORITY.md](ODYCER_AUTHORITY.md), [ODYCER_ZONE.md](ODYCER_ZONE.md), [ODYCER_CLIENT.md](ODYCER_CLIENT.md), [SPEC_ODYCER_PARTY.md](SPEC_ODYCER_PARTY.md), [SPEC_ODYCER_FACTION.md](SPEC_ODYCER_FACTION.md).

@@ -5,6 +5,12 @@ The experimental `/uo/` routes instead attach one TLS connection per player
 to a dedicated Ultimate Odycer Zig GameServer. They require a compatible
 server build supplied separately. The public fork alone cannot run that server.
 
+The [development client](ODYCER_CLIENT.md#select-the-west-field-grid) sends JSON
+requests to the accounts gateway over loopback HTTP. The gateway handles TLS
+to the Zig servers. Check the [profile matrix](ODYCER_MATRIX.md) before choosing
+a server build. A client control can be present even when the server lacks the
+matching feature.
+
 ## What owns each decision?
 
 | Area | Zig profile today | Remaining work before switching the game |
@@ -16,7 +22,10 @@ server build supplied separately. The public fork alone cannot run that server.
 | NPCs | Zig spawns two stationary Dawnglade contacts from the UO catalogue and validates dialogue against live entities | Extend the roster, navigation and AI. |
 | Creatures | Three shared Driftstones with pursuit, return, healing and timed replacement | Add roaming, obstacle detours and more camps. |
 | Combat | Knight Hew, Archer Quick Shot, Mender Dawn Spark, Skirmisher Twin Cut and Mage Rune Bolt, server damage, death and return to Dawnglade | Add remaining skills, attack animations and more enemy abilities. |
-| Loot, inventory and economy | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and Alder trades. | Add other loot tables, medicines, merchants and player trading. |
+| Inventory and vendors | Zig rolls Driftstone drops, equips kits and the badge, and commits food consumption and [Alder trades](#trading-with-alder). | Add other loot tables, medicines and merchants. |
+| [Player auctions and mail](HDV_ODYCER.md) | On a compatible profile, Zig checks market access and ownership, settles buyouts and delivers items or proceeds by mail. | Verify recovery with a full bag and simultaneous purchases on the chosen build. |
+| [Professions](PROFESSIONS.md) | The West Field server checks timed harvests and crafting. The practice workshop uses local state. | Repeat the private two-client restart test with manual input. |
+| [Parties](SPEC_ODYCER_PARTY.md) and [Dawn Crypt](ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) | The server tracks membership, the private encounter and rewards. The client renders a fixed room. | Test a wipe, interrupted return and duplicate reward requests. |
 | Quests and progression | Optional [welcome quest](ODYCER_QUEST.md) with two server-side interaction points and [server level progression](#level-progression) | Convert remaining objectives and effects. Verify retries and interrupted checkpoints. |
 | Saves | UO owns its characters. No Broken Sky hero or ticket is created by these routes. | Verify every migrated item, quest, XP and currency mutation across disconnects and crashes. |
 
@@ -56,7 +65,13 @@ on every call after login. Keep all identifiers as decimal strings.
 | `/uo/equipment` | Separate `sequence`, `action`, `item` | Decision and refreshed bag |
 | `/uo/logout` | none | Handle invalidated |
 
-For example, after entering, send one request at a time and increase the sequence.
+The table covers admission and basic interactions. The [world gateway](../server/odycer/gateway.py)
+also exposes party, faction, title, achievement and crypt routes. The
+[accounts extension](../server/accounts/accounts/odycer_market.py) adds
+`/uo/market`, `/uo/professions` and `/uo/rules`. The market shares its
+sequence counter with `/uo/shop`.
+
+For example, after entering, send one `/uo/input` request at a time and increase the sequence.
 
 ```json
 {"ask":5,"session":"<opaque handle>","sequence":1,"dx":1,"dz":0}
@@ -559,7 +574,7 @@ Opcode `22` (`character_select`) uses either an 8-byte payload (`!Q`, flat/legac
 | `23` | `character_list` | Owned character summaries |
 | `31` | `movement_request` | Authoritative directional step + private snapshot (layout `1`/`2`/`4`/`5`) |
 | `40` / `44` | `attack_request` / `combat_result` | Combat & loot (`1` Hew, `2` loot, `3` Quick Shot, `4` Dawn Spark, `5`/`0x85` Twin Cut, `6`/`0x86` Rune Bolt) |
-| `50` / `51` | `inventory_request` / `inventory_update` | `00 05` full bag (`ff 49 48 02`), `0xe1` equipment, `0xe2` food, `0xe3` Alder shop |
+| `50` / `51` | `inventory_request` / `inventory_update` | `00 05` full bag (`ff 49 48 02`), `0xe1` equipment, `0xe2` food, `0xe3` shop, auctions and mail, `0xe6` crypt snapshot |
 | `70` | `interact_request` | Dawnglade quest dialogue (Hegga, Maera) |
 | `248` | `server_status_request` | Read-only GameServer population and version probe |
 | `580` | `world_spawn_select` | Nonce-bound `vates_carte` world allowlist check |

@@ -1,6 +1,6 @@
 # The Broken Sky · Ultimate Odycer
 
-**English** · [Français](README.fr.md) · [Build guide](docs/BUILDING.md) · [Menu guide](docs/MENU_INVENTORY.md) · [Original game](https://github.com/witnesstodark/broken-sky)
+**English** · [Français](README.fr.md) · [Documentation](docs/README.md) · [Build guide](docs/BUILDING.md) · [Menu guide](docs/MENU_INVENTORY.md) · [Original game](https://github.com/witnesstodark/broken-sky)
 
 [Explore our changes on the `ultimate-odycer` branch](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer)
 
@@ -16,7 +16,19 @@ Explore the valley on foot or horseback, pick up your first quest at Valley Gate
 |---|---|---|
 | Solo | Choose **Play solo**. At Valley Gate, press **F** to talk to Hegga and **Y** to accept her quest. | A local build and the valley assets. |
 | Unreal realm | Pick a server to join a party, form a guild or trade with another player. | A [realm and accounts service](server/README.md). |
-| West Field | Try the [character sheet](docs/ODYCER_GEAR.md), inventory and server-confirmed titles. | A [local gateway](server/odycer/README.md) and a separately supplied Zig Server V2 build. This private test covers part of the valley. |
+| West Field | Try the [character sheet](docs/ODYCER_GEAR.md), inventory and server-confirmed titles. | A [private world gateway](docs/ODYCER_AUTHORITY.md#private-protocol-test), the [West Field grid](docs/ODYCER_ZONE.md#include-west-field) and a compatible Zig Server V2 build supplied separately. |
+
+### First steps in West Field
+
+Follow the [development client guide](docs/ODYCER_CLIENT.md#select-the-west-field-grid). The launcher needs `--zone --west-field` to load this part of the valley. Add `--welcome` for the opening quest.
+
+| What you want to do | Controls |
+|---|---|
+| Gather and craft | **Shift + J** selects a nearby resource. **K** opens [professions](docs/PROFESSIONS.md) with the party panel closed. Check your bag with **I**. |
+| Trade with another player | Press **H** near Alder to open the [auction house](docs/HDV_ODYCER.md). **M** opens mail to collect items or payment. On an Unreal realm, use [`/auction` or `/hdv`](docs/AUCTIONS.md). |
+| Check progress | **J** opens achievements. **C** opens the character sheet, including equipment and titles. |
+
+In the [27 December gathering test](docs/PROFESSIONS.md#validation-de-la-récolte-chronométrée-sur-west-field), two automated Unreal clients completed 15 attempts, including 13 successful harvests, and crafted 13 times. After a private GameServer restart, both heroes recovered their bags, positions, stocks and ranks. The test used simulated input.
 
 ## What’s new
 
@@ -62,7 +74,9 @@ Saelis then revoked tracker access and delegated trading. After reconnecting, Va
 
 ## Dawn Crypt · four players
 
-In [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes have joined, each player presses **K** in the party panel. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.
+The [private crypt test](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) requires four distinct heroes and the Unreal flag `-BSOdycerCrypt` on each client. The standard [West Field launcher](server/odycer/client.py) does not set this flag.
+
+Open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes appear, each player presses **K** with the panel open. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.
 
 For the [recorded run](https://youtu.be/GE9-__WU5bk?t=255), four automated Unreal clients on one PC joined the same private Zig server. All four rendered the fight. The demo uses four classes with distinct weapons. The character skins and some combat animations are specific to the recording.
 

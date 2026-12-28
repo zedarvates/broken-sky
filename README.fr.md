@@ -1,6 +1,6 @@
 # The Broken Sky · Ultimate Odycer
 
-[English](README.md) · **Français** · [Installation](docs/BUILDING.md) · [Guide des menus](docs/MENU_INVENTORY.md) · [Jeu d’origine](https://github.com/witnesstodark/broken-sky)
+[English](README.md) · **Français** · [Documentation](docs/README.md) · [Installation](docs/BUILDING.md) · [Guide des menus](docs/MENU_INVENTORY.md) · [Jeu d’origine](https://github.com/witnesstodark/broken-sky)
 
 [Parcourir nos modifications sur la branche `ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer)
 
@@ -16,7 +16,19 @@ Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Val
 |---|---|---|
 | Solo | Choisissez **Jouer en solo**. À Valley Gate, parlez à Hegga avec **F** puis acceptez sa quête avec **Y**. | Le jeu compilé et les ressources de la vallée. |
 | Royaume Unreal | Sélectionnez un serveur pour jouer en groupe, rejoindre une guilde ou échanger des objets. | Un [royaume et son service de comptes](server/README.md). |
-| West Field | Essayez la [fiche de personnage](docs/ODYCER_GEAR.md), le sac et les titres confirmés par le serveur. | Une [passerelle locale](server/odycer/README.md) et un serveur Zig V2 compatible, fourni séparément. Ce parcours privé couvre une partie de la vallée. |
+| West Field | Essayez la [fiche de personnage](docs/ODYCER_GEAR.md), le sac et les titres confirmés par le serveur. | Une [passerelle vers le monde privé](docs/ODYCER_AUTHORITY.md#private-protocol-test), la [grille de West Field](docs/ODYCER_ZONE.md#include-west-field) et un serveur Zig V2 compatible, fourni séparément. |
+
+### Premiers pas dans West Field
+
+Suivez le [guide du client de développement](docs/ODYCER_CLIENT.md#select-the-west-field-grid). Le lanceur attend `--zone --west-field` pour charger cette partie de la vallée. Ajoutez `--welcome` pour la quête d’accueil.
+
+| Objectif | Commandes |
+|---|---|
+| Récolter et fabriquer | **Maj + J** sélectionne une ressource à proximité. Fermez la fenêtre de groupe et appuyez sur **K** pour ouvrir les [métiers](docs/PROFESSIONS.md). Vérifiez le contenu du sac avec **I**. |
+| Vendre ou acheter | Près d’Alder, **H** ouvre l’[hôtel des ventes](docs/HDV_ODYCER.md). Avec **M**, récupérez vos objets ou votre paiement par courrier. Sur un royaume Unreal, utilisez [`/auction` ou `/hdv`](docs/AUCTIONS.md). |
+| Suivre sa progression | **J** affiche les hauts faits. **C** ouvre la fiche du personnage, son équipement et ses titres. |
+
+Lors de l’[essai de récolte du 27 décembre](docs/PROFESSIONS.md#validation-de-la-récolte-chronométrée-sur-west-field), deux clients Unreal automatisés ont réussi 13 récoltes sur 15 et effectué 13 fabrications. Après le redémarrage du serveur privé, les deux héros ont retrouvé leurs sacs, positions, stocks et rangs. Les commandes étaient simulées.
 
 ## Nouveautés de cette version
 
@@ -62,7 +74,9 @@ Saelis a ensuite retiré le droit de modifier le suivi et délégué les échang
 
 ## Crypte de l’aube · quatre joueurs
 
-Dans [West Field](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal), ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. À quatre, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.
+L’[essai privé de la crypte](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) nécessite quatre héros distincts et l’option Unreal `-BSOdycerCrypt` sur chaque client. Le [lanceur standard de West Field](server/odycer/client.py) ne transmet pas cette option.
+
+Ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. Une fois les quatre héros affichés, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.
 
 Pour [la partie filmée](https://youtu.be/GE9-__WU5bk?t=255), quatre clients Unreal automatisés sur un même PC ont rejoint le même serveur Zig privé. Chacun affichait le combat. Les quatre héros ont des classes et des armes différentes. Leurs apparences et certaines animations de combat sont propres au tournage.
 
