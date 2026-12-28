@@ -420,6 +420,21 @@ positive client to run the bread refusal and three badge actions. Expect
 `ok`. Check the final screenshot and compare the badge ID and neck slot
 against the inventory after restarting the private server.
 
+Before launching Zig against a staged West Field runtime, run
+`python -B -m server.odycer.catalog --check-loot RUNTIME` from the repository
+root. Replace `RUNTIME` with the directory containing `templates`. A partial
+copy of the monster and starting kit files can omit the Driftstone Core and
+Drift Pebble. To restore missing definitions on a stopped test fixture, run
+`python -B -m server.odycer.catalog --install-loot RUNTIME` and check again.
+The installer refuses conflicting definitions and preserves drop chances.
+
+On two clients, request safe logout during pickup on one and after reopening
+the bag on the other. Check the pickup reply before the first safe request,
+then both server close confirmations and both durable receipts. An empty
+drop is valid. For a successful drop, verify the item in the owner's bag.
+If Zig reports `LootTemplateNotFound`, check the staged directory before
+investigating the subsequent transport timeout.
+
 For a combat run, use the extended route generated with `--west-field`
 and pass `-BSOdycerWestField` to both clients. Add `-BSOdycerHewProbe` to
 the positive client. The flag retains its original name for compatibility.

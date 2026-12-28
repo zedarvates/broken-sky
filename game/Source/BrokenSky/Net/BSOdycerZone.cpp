@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "UnrealClient.h"
 #include "Misc/Paths.h"
+#include "Misc/App.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -53,7 +54,15 @@ bool FBSOdycerZone::Start(UWorld* World, int32 Direction, bool bWelcome)
 #endif
 	if (!bLoaded && Package != TEXT("/Engine/Maps/Entry")) return false;
 	UE_LOG(LogTemp, Display, TEXT("SkyClient isolated map=%s"), *Package);
-	if (!bLoaded || Direction != 1 || !bWelcome) return true;
+	bool bWalk = false;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	bWalk = FParse::Param(FCommandLine::Get(), TEXT("BSHewnwoodWalk"));
+	if (bWalk && (!bLoaded || Direction || bWelcome || !FApp::IsUnattended() ||
+		!FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen")) ||
+		!FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewnwood")) ||
+		FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))) return false;
+#endif
+	if (!bWalk && (!bLoaded || Direction != 1 || !bWelcome)) return true;
 
 	FString Path, Steps;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("-BSOdycerRoute="), Path) ||
@@ -66,7 +75,7 @@ bool FBSOdycerZone::Start(UWorld* World, int32 Direction, bool bWelcome)
 		switch (Step)
 		{
 		case '|':
-			if (QuestStop != INDEX_NONE || Route.IsEmpty()) return false;
+			if (bWalk || QuestStop != INDEX_NONE || Route.IsEmpty()) return false;
 			QuestStop = Route.Num();
 			continue;
 		case 'E': ++Cell.X; break;
@@ -178,6 +187,7 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 	{
 		if (!It.Key().IsEmpty() && !Peers.Contains(It.Key()))
 		{
+			It.Value().Seat.Clear();
 			if (It.Value().Model.IsValid()) It.Value().Model->Destroy();
 			It.RemoveCurrent();
 		}
@@ -253,6 +263,13 @@ bool FBSOdycerZone::UpdateView(UWorld* World, const FVector& Display, const TMap
 					return false;
 				}
 			}
+		}
+		if (Transit.InTransit(Id)) return Transit.Place(View.Seat, Id, *Model, Goal, Relative.Y, DeltaTime);
+		if (View.Seat.Current)
+		{
+			View.Seat.Clear();
+			Model->GetSkeletalMeshComponent()->PlayAnimation(Idle.Get(), true);
+			View.bWalking = false;
 		}
 		const FVector Old = Model->GetActorLocation();
 		const FVector NextLocation = Id.IsEmpty() || FVector::DistSquared(Old, Goal) > 40000.
@@ -411,7 +428,10 @@ void FBSOdycerZone::ClearView()
 		ContactIds[Index].Reset();
 	}
 	for (auto& Pair : Views)
+	{
+		Pair.Value.Seat.Clear();
 		if (Pair.Value.Model.IsValid()) Pair.Value.Model->Destroy();
+	}
 	Views.Reset();
 	Idle.Reset();
 	Walk.Reset();

@@ -11,16 +11,18 @@ from .catalog import DATA, read_catalog
 MAP = "/Game/BrokenSky/Maps/L_Zone"
 
 
-def validate(doc, anchors, digest, *, via=None):
+def validate(doc, anchors, digest, *, via=None, hewnwood=False):
     if (doc["map"] != MAP or doc["sha256"] != digest or doc["anchors"] != anchors
-            or type(doc["version"]) is not int or doc["version"] != 1
+            or type(doc["version"]) is not int or doc["version"] != (2 if hewnwood else 1)
             or type(doc["step"]) is not int or doc["step"] != 50):
         raise ValueError("Wrong map, catalog or grid version")
     w, h = doc["width"], doc["height"]
     left, top = doc["low"]
     if (any(type(n) is not int for n in (left, top, w, h))
-            or min(w, h) < 2 or w * h > 250000):
+            or min(w, h) < 2 or w * h > (3500000 if hewnwood else 250000)):
         raise ValueError("Invalid grid")
+    if hewnwood and max(-left, -top, left+w-1, top+h-1) > 1990:
+        raise ValueError("Hewnwood crosses the shard boundary")
     floors, edges = doc["floors"], doc["edges"]
     if len(floors) != w*h or len(edges) != w*h:
         raise ValueError("Grid length mismatch")

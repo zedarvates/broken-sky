@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Broken Sky Housing V1 (H01)",
+  "type": "object",
+  "required": [
+    "id",
+    "author",
+    "version",
+    "api",
+    "slot",
+    "target",
+    "authority",
+    "apply_mode",
+    "capabilities",
+    "settings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "const": "housing"
+    },
+    "author": {
+      "const": "Broken Sky / Ultimate Odycer"
+    },
+    "version": {
+      "const": "1.0.0"
+    },
+    "api": {
+      "const": ">=1.0.0 <2.0.0"
+    },
+    "slot": {
+      "const": "player-housing"
+    },
+    "target": {
+      "const": "combined"
+    },
+    "authority": {
+      "const": "uo"
+    },
+    "apply_mode": {
+      "const": "next-start"
+    },
+    "capabilities": {
+      "const": [
+        "housing.v1"
+      ]
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "houses_per_character",
+        "max_visitors",
+        "max_furniture",
+        "invitation_seconds",
+        "allow_direct_visit",
+        "allow_offline_visits",
+        "allow_extensions",
+        "extension_seconds",
+        "allow_helper_contributions",
+        "offline_construction",
+        "garden_enabled"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "houses_per_character": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1,
+          "default": 1
+        },
+        "max_visitors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "default": 8
+        },
+        "max_furniture": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 100
+        },
+        "invitation_seconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 600,
+          "default": 120
+        },
+        "allow_direct_visit": {
+          "type": "boolean",
+          "default": true
+        },
+        "allow_offline_visits": {
+          "type": "boolean",
+          "default": false
+        },
+        "allow_extensions": {
+          "type": "boolean",
+          "default": true
+        },
+        "extension_seconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 604800,
+          "default": 1800
+        },
+        "allow_helper_contributions": {
+          "type": "boolean",
+          "default": true
+        },
+        "offline_construction": {
+          "type": "boolean",
+          "default": true
+        },
+        "garden_enabled": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    }
+  }
+}

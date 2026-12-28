@@ -33,17 +33,13 @@ class PersistentGuildsTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(prefix="guilds-", dir=os.environ.get("BS_TEST_ROOT", pg.LOCAL))
         cls.addClassCleanup(folder.cleanup)
         cls.home = pg.Home(os.path.join(folder.name, "db"), DB_PORT)
-        # On Windows 3.13+ mkdir(0700) adds explicit system ACEs. Start with an empty
-        # inheriting directory so Home.secure can set and verify the owner-only ACL.
-        if os.name == "nt":
-            os.mkdir(cls.home.path)
         cls.addClassCleanup(cls.home.stop)
         cls.home.init(log=lambda *a: None)
-        if os.name == "nt":
-            os.mkdir(os.path.join(cls.home.path, "outbox"))
         cls.keys = cls.home.keys()
         cls.addClassCleanup(proc.stop_service, cls.home)
         proc.start_service(cls.home, PORT, test_logins=True)
+        if not (pg.private_folder(cls.home.path) and pg.private_folder(os.path.join(cls.home.path, "outbox"))):
+            raise AssertionError("The accounts service must create a private home and outbox")
         cls.realm_key = cls.keys["realm_keys"]["1"]
         cls.instance = f"{int(time.time() * 1000)}-guildtest01"
         cls.ask = 1

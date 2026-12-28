@@ -9,6 +9,7 @@ import re
 DATA = Path(__file__).resolve().parents[2] / "game/Content/BrokenSky/Data"
 WELCOME = "q_the_reeves_welcome"
 NETWORK_ID = 710001
+FIRST_VICTORY = "bs_q_first_driftstone"
 
 
 def read_catalog(root=DATA):
@@ -136,6 +137,43 @@ def alder(catalog):
     return docs
 
 
+def check_loot(root, catalog, *, install_missing=False):
+    """Check a staged West Field catalog before starting the game server."""
+    from .creatures import monster_templates
+    docs = monster_templates(catalog)
+    required = {}
+    for uid in docs["broken_sky_creatures.json"]["ids"]:
+        rel = f"templates/monsters/{uid}.json"
+        expected = docs[rel].get("loot_table")
+        if not expected:
+            continue
+        actual = json.loads((root / rel).read_text(encoding="utf-8-sig"))
+        if actual.get("id") != uid or actual.get("loot_table") != expected:
+            raise ValueError(f"Unexpected monster loot table: {uid}")
+        for drop in expected["common_drops"]:
+            key = drop["item"]
+            item = f"templates/item/{key}.json"
+            if item not in docs or docs[item].get("id") != key:
+                raise ValueError(f"Unknown loot item: {key}")
+            required[item] = docs[item]
+    missing = []
+    for rel, item in required.items():
+        path = root / rel
+        if not path.exists():
+            missing.append(rel)
+        elif json.loads(path.read_text(encoding="utf-8-sig")) != item:
+            raise ValueError(f"Conflicting loot template: {rel}")
+    if missing and not install_missing:
+        raise ValueError(f"Missing loot templates: {', '.join(missing)}")
+    for rel in missing:
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as file:
+            json.dump(required[rel], file, ensure_ascii=False, indent=2, allow_nan=False)
+            file.write("\n")
+    return sorted(required)
+
+
 def export(catalog, output, *, kits=False, creatures=False, shop=False, respawn_overrides=None):
     documents = welcome(catalog)
     if shop:
@@ -145,6 +183,17 @@ def export(catalog, output, *, kits=False, creatures=False, shop=False, respawn_
     if creatures:
         from .creatures import monster_templates
         documents.update(monster_templates(catalog, respawn_overrides=respawn_overrides))
+        # Odycer-only follow-up. The server admits each participant at death.
+        documents[f"templates/quests/{FIRST_VICTORY}.json"] = {
+            "template_type": "quest", "version": "1.0.0", "id": 710002,
+            "name": "First victory in the West Field",
+            "description": "Maera asks you to defeat a Driftstone. Anyone can help without joining a party.",
+            "prerequisite_quest_id": "bs_" + WELCOME,
+            "level_required": 1, "is_repeatable": False,
+            "objectives": [{"id": 1, "objective_type": "kill_monster", "target_id": "bs_cr_driftstone",
+                            "quantity_required": 1, "description": "Defeat a Driftstone in the West Field."}],
+            "rewards": {"experience": 0, "gold": 5, "items": []},
+        }
     if kits:
         from .kits import starting_kits
         gear = starting_kits(catalog)
@@ -160,12 +209,19 @@ def export(catalog, output, *, kits=False, creatures=False, shop=False, respawn_
             file.write("\n")
 
 
+    if creatures:
+        check_loot(output, catalog)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Fresh fixture directory outside the live server")
     parser.add_argument("--kits", action="store_true", help="Include the five starting loadouts")
     parser.add_argument("--creatures", action="store_true", help="Include monster templates and camp data")
     parser.add_argument("--shop", action="store_true", help="Include Alder's market stall with --creatures")
+    loot = parser.add_mutually_exclusive_group()
+    loot.add_argument("--install-loot", type=Path, help="Install only missing drops in a staged West Field runtime")
+    loot.add_argument("--check-loot", type=Path, help="Verify drops in a staged West Field runtime")
     args = parser.parse_args()
     if args.shop and not args.creatures:
         parser.error("--shop requires --creatures")
@@ -173,5 +229,9 @@ if __name__ == "__main__":
         parser.error("Template export requires --output")
     source = read_catalog()
     print(json.dumps(audit(source), indent=2))
+    if args.install_loot:
+        print(json.dumps(check_loot(args.install_loot, source, install_missing=True)))
+    if args.check_loot:
+        print(json.dumps(check_loot(args.check_loot, source)))
     if args.output:
         export(source, args.output, kits=args.kits, creatures=args.creatures, shop=args.shop)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "BSOdycerTransit.h"
 
 class UWorld;
 
@@ -8,6 +9,8 @@ class UWorld;
 // projects into the authored map. Test directions never supply a position.
 struct FBSOdycerZone
 {
+	TSharedPtr<class FBSOdycerHousing> Housing;
+	FBSOdycerTransit Transit;
 	bool Start(UWorld* World, int32 Direction, bool bWelcome);
 	FVector Project(FVector Relative) const;
 	bool Next(const FVector& Confirmed, int32& X, int32& Z, bool& bTalk);
@@ -41,6 +44,7 @@ private:
 	{
 		TWeakObjectPtr<class ASkeletalMeshActor> Model;
 		double LastMove = -1.;
+		FBSOdycerTransit::FSeat Seat;
 		bool bWalking = false;
 	};
 	TMap<FString, FView> Views;

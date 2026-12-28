@@ -102,9 +102,12 @@ def apply(db, command, package, plugin_id, *, expected=None, full=False):
             target_slots = list(slots.SLOTS) if full else sorted(installed_slots | {"quest-tracker"})
             for slot in target_slots:
                 spec = slots.get_slot(slot)
-                env[spec["env_var"]] = (
-                    spec["format_env"](active[slot]["settings"]) if slot in active else ""
-                )
+                # Bundled professions default to on. Clearing their switch would turn
+                # a deliberately disabled package back on at the next client launch.
+                value = "0" if slot in installed_slots and slot.startswith("profession-") else ""
+                if slot in active:
+                    value = spec["format_env"](active[slot]["settings"])
+                env[spec["env_var"]] = value
             return env
         return {"api": API, "active": active}
     if command == "slots":

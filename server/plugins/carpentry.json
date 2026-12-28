@@ -1,0 +1,11 @@
+{
+  "id": "profession-carpentry",
+  "author": "Broken Sky",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "profession-carpentry",
+  "settings": {
+    "first_recipe": 1,
+    "show_stock": 1
+  }
+}

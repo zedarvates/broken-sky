@@ -1,4 +1,5 @@
 """Typed extension-point (slot) registry for Broken Sky and Ultimate Odycer addons."""
+import json
 import re
 
 TARGETS = ("client", "server", "combined")
@@ -139,11 +140,41 @@ def _format_profession(settings):
     return f"1:{settings['first_recipe']}:{settings['show_stock']}"
 
 
+_HOUSING_LIMITS = {
+    "houses_per_character": (1, 1),
+    "max_visitors": (0, 8),
+    "max_furniture": (1, 100),
+    "invitation_seconds": (10, 600),
+    "extension_seconds": (0, 604800),
+}
+_HOUSING_FLAGS = {"enabled", "allow_direct_visit", "allow_offline_visits", "allow_extensions",
+                  "allow_helper_contributions", "offline_construction", "garden_enabled"}
+
+
+def _validate_housing(settings):
+    _require(isinstance(settings, dict) and set(settings) == _HOUSING_FLAGS | _HOUSING_LIMITS.keys(),
+             "expected exactly the Housing V1 settings")
+    for key in _HOUSING_FLAGS:
+        _bool(settings, key)
+    for key, bounds in _HOUSING_LIMITS.items():
+        _int_range(settings, key, *bounds)
+
+
 SLOTS = {
+    "player-housing": {
+        "target": "combined",
+        "authority": "uo",
+        "apply_mode": "next-start",
+        "capabilities": ["housing.v1"],
+        "env_var": "BS_HOUSING_ADDON",
+        "validate": _validate_housing,
+        "format_env": lambda settings: json.dumps(settings, separators=(",", ":"), sort_keys=True),
+    },
     **{"profession-" + name: dict(target="client", authority="unreal", apply_mode="next-start",
                                    capabilities=[], env_var="BS_" + name.upper(),
                                    validate=_validate_profession, format_env=_format_profession)
-       for name in ("mining", "smithing", "herbalism", "alchemy")},
+       for name in ("mining", "smithing", "herbalism", "alchemy",
+                    "woodcutting", "carpentry", "fishing", "cooking")},
     "quest-tracker": {
         "target": "client",
         "authority": "unreal",
@@ -214,6 +245,12 @@ def authority_allows(package_authority, target_authority):
 
 
 def validate_optional_metadata(data, spec):
+    if data["slot"] == "player-housing" or data["id"] == "housing":
+        _require(data["slot"] == "player-housing" and data["id"] == "housing"
+                 and data["version"] == "1.0.0" and data["api"] == ">=1.0.0 <2.0.0"
+                 and data["author"] == "Broken Sky / Ultimate Odycer"
+                 and all(data.get(k) == spec[k] for k in ("target", "authority", "apply_mode", "capabilities")),
+                 "invalid Housing V1 identity or metadata")
     if "target" in data:
         _require(data["target"] == spec["target"],
                  f"target must be {spec['target']} for slot {data['slot']}")

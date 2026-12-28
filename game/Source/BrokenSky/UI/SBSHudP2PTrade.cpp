@@ -164,13 +164,13 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 			: bLocked ? FString(BSLOC("Locked"))
 			: FString(BSLOC("Editing"));
 		const FName StatusColor = bConfirmed ? FName(TEXT("ok"))
-			: bLocked ? FName(TEXT("gold.300"))
+			: bLocked ? FName(TEXT("thread.300"))
 			: FName(TEXT("ivory.dim"));
 
-		Paint.Text(FBSText::Raw(Heading), BoldType,
+		Paint.Text(bOwn ? Heading : FBSText::Raw(Heading), BoldType,
 			FBox2f(FVector2f(ColLeft, Origin.Y + 64.f), FVector2f(ColRight - 96.f, Origin.Y + 88.f)),
 			Style.Color(bOwn ? TEXT("ivory") : TEXT("who.player")), EBSUIAlign::Left, false);
-		Paint.Text(FBSText::Raw(StatusText), SmallType,
+		Paint.Text(StatusText, SmallType,
 			FBox2f(FVector2f(ColRight - 94.f, Origin.Y + 67.f), FVector2f(ColRight, Origin.Y + 88.f)),
 			Style.Color(StatusColor), EBSUIAlign::Right, false);
 
@@ -323,7 +323,7 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 					: FString::FromInt(Held.Count);
 				Paint.Text(FBSText::Raw(Badge), SmallType,
 					FBox2f(FVector2f(Rect.Min.X + 2.f, Rect.Max.Y - 18.f), FVector2f(Rect.Max.X - 3.f, Rect.Max.Y - 1.f)),
-					Style.Color(Offered > 0 ? TEXT("gold.300") : TEXT("ivory")), EBSUIAlign::Right, false);
+					Style.Color(Offered > 0 ? TEXT("thread.300") : TEXT("ivory")), EBSUIAlign::Right, false);
 			}
 			Paint.Piece(bHover ? TEXT("slot_line_hover") : TEXT("slot_line"), Rect);
 			BagPickBoxes.Add({ Rect, SlotIdx, Held.ItemId, Held.Count, Offered });
@@ -368,7 +368,7 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 	else if (View.bOwnLocked && View.bOtherLocked)
 	{
 		StatusMsg = BSLOC("Both offers locked. Click Confirm to complete the trade.");
-		StatusMsgColor = TEXT("gold.300");
+		StatusMsgColor = TEXT("thread.300");
 	}
 	else if (View.bOwnLocked)
 	{
@@ -378,7 +378,8 @@ int32 SBSP2PTradeLayer::OnPaint(const FPaintArgs& Args, const FGeometry& Allotte
 	{
 		StatusMsg = BSLOC("Adjust your offer, then click Lock.");
 	}
-	Paint.Text(FBSText::Raw(StatusMsg), SmallType,
+	// Measure the translated instruction before centring it between the two frame edges.
+	Paint.Text(StatusMsg, SmallType,
 		FBox2f(FVector2f(Origin.X + 24.f, StatusY), FVector2f(Frame.Max.X - 24.f, StatusY + 22.f)),
 		Style.Color(StatusMsgColor), EBSUIAlign::Centre, false);
 

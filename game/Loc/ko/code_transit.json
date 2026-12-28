@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "그리핀",
+ "Horse||transit": "말",
+ "Travel routes||transit": "이동 경로",
+ "Arrived||transit": "도착",
+ "Not enough silver||transit": "은화가 부족합니다",
+ "Travel unavailable||transit": "이동할 수 없습니다",
+ "silver||transit": "은화",
+ "Visit each stop first||transit": "먼저 모든 정류장을 방문하세요",
+ "Balance||transit": "잔액",
+ "Pay and depart||transit": "결제 후 출발",
+ "Choose a destination||transit": "목적지 선택",
+ "Payment is collected on arrival.||transit": "도착 시 요금이 차감됩니다.",
+ "Cancel||transit": "취소"
+}

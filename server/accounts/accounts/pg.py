@@ -36,6 +36,10 @@ VENV_PYTHON = system.VENV_PYTHON
 tool, setup_postgres = system.tool, system.setup_postgres
 create_private = system.create_private
 only_this_user, private_folder = system.only_this_user, system.private_folder
+# On Windows, Python 3.13+ treats 0700 specially and adds explicit grants to
+# Administrators and SYSTEM. Inherit instead, then restrict and verify the
+# empty home before writing anything. Its outbox inherits that private ACL.
+PRIVATE_DIR_MODE = 0o755 if os.name == "nt" else 0o700
 rights_are_only_this_users, tree_is_private = system.rights_are_only_this_users, system.tree_is_private
 this_user = getattr(system, "this_user", system.this_sid)
 
@@ -177,7 +181,7 @@ class Home:
         if os.path.lexists(self.mark) and system.redirected(self.mark):
             raise SystemExit("refusing a redirected home mark")
         if not os.path.exists(self.path) or not os.listdir(self.path):
-            os.makedirs(self.path, mode=0o700, exist_ok=True)
+            os.makedirs(self.path, mode=PRIVATE_DIR_MODE, exist_ok=True)
             only_this_user(self.path, tree=True)
             write_private(self.mark, json.dumps(HOME_MARK_CONTENT))
         elif not self.is_home():

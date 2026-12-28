@@ -35,6 +35,18 @@ namespace BSLocalAddons
 			{TEXT("Checking..."), TEXT("Vérification…")},
 			{TEXT("< Add-ons"), TEXT("< Extensions")},
 			{TEXT("Professions >"), TEXT("Métiers >")},
+			{TEXT("Practice >"), TEXT("Entraînement >")},
+			{TEXT("Woodcutting"), TEXT("Bûcheronnage")},
+			{TEXT("Carpentry"), TEXT("Menuiserie")},
+			{TEXT("Fishing"), TEXT("Pêche")},
+			{TEXT("Cooking"), TEXT("Cuisine")},
+			{TEXT("Housing >"), TEXT("Logement >")},
+			{TEXT("Housing"), TEXT("Logement")},
+			{TEXT("Visitors"), TEXT("Visiteurs")},
+			{TEXT("Furniture"), TEXT("Mobilier")},
+			{TEXT("Invitation (s)"), TEXT("Invitation (s)")},
+			{TEXT("Direct visit"), TEXT("Visite directe")},
+			{TEXT("Offline visits"), TEXT("Hôte absent")},
 			{TEXT("Inspect (F10)"), TEXT("Inspecter (F10)")},
 			{TEXT("Server config"), TEXT("Réglages serveur")},
 			{TEXT("Dungeon test"), TEXT("Tester le donjon")},
@@ -125,6 +137,10 @@ namespace BSLocalAddons
 		FString Key, Label;
 		int32 Min, Max;
 		TArray<FString> Choices;
+		bool IsFlag() const
+		{
+			return Key == TEXT("staff_pairing") || Key == TEXT("allow_direct_visit") || Key == TEXT("allow_offline_visits");
+		}
 		FString Display(int32 Value) const
 		{
 			return Choices.IsValidIndex(Value) ? Choices[Value] : FString::FromInt(Value);
@@ -139,6 +155,10 @@ namespace BSLocalAddons
 	const TArray<FSpec>& Specs()
 	{
 		static const TArray<FString> Roster = Creatures();
+		static const TArray<FAddonField> ProfessionFields = {
+			{TEXT("first_recipe"), TEXT("First recipe"), 1, 4, {}},
+			{TEXT("show_stock"), TEXT("Show stock"), 0, 1, {}}
+		};
 		static const TArray<FSpec> All = {
 			{TEXT("caldeira"), TEXT("caldeira-dungeon"), TEXT("Caldeira Dungeon"), TEXT("dungeon-caldeira"), TEXT("BS_CALDEIRA_ADDON"), {
 				{TEXT("difficulty"), TEXT("Difficulty"), 0, 3, {TEXT("easy"), TEXT("normal"), TEXT("hard"), TEXT("nightmare")}},
@@ -158,18 +178,21 @@ namespace BSLocalAddons
 			{TEXT("compact_tracker"), TEXT("compact-tracker"), TEXT("Compact Tracker"), TEXT("quest-tracker"), TEXT("BS_TRACKER_LAYOUT"), {
 				{TEXT("max_quests"), TEXT("Quest limit"), 1, 5, {}},
 				{TEXT("gap"), TEXT("Spacing"), 0, 12, {}}}},
-			{TEXT("mining"), TEXT("profession-mining"), TEXT("Mining"), TEXT("profession-mining"), TEXT("BS_MINING"), {
-				{TEXT("first_recipe"), TEXT("First recipe"), 1, 4, {}},
-				{TEXT("show_stock"), TEXT("Show stock"), 0, 1, {}}}},
-			{TEXT("smithing"), TEXT("profession-smithing"), TEXT("Blacksmithing"), TEXT("profession-smithing"), TEXT("BS_SMITHING"), {
-				{TEXT("first_recipe"), TEXT("First recipe"), 1, 4, {}},
-				{TEXT("show_stock"), TEXT("Show stock"), 0, 1, {}}}},
-			{TEXT("herbalism"), TEXT("profession-herbalism"), TEXT("Herbalism"), TEXT("profession-herbalism"), TEXT("BS_HERBALISM"), {
-				{TEXT("first_recipe"), TEXT("First recipe"), 1, 4, {}},
-				{TEXT("show_stock"), TEXT("Show stock"), 0, 1, {}}}},
-			{TEXT("alchemy"), TEXT("profession-alchemy"), TEXT("Alchemy"), TEXT("profession-alchemy"), TEXT("BS_ALCHEMY"), {
-				{TEXT("first_recipe"), TEXT("First recipe"), 1, 4, {}},
-				{TEXT("show_stock"), TEXT("Show stock"), 0, 1, {}}}}
+			{TEXT("mining"), TEXT("profession-mining"), TEXT("Mining"), TEXT("profession-mining"), TEXT("BS_MINING"), ProfessionFields},
+			{TEXT("smithing"), TEXT("profession-smithing"), TEXT("Blacksmithing"), TEXT("profession-smithing"), TEXT("BS_SMITHING"), ProfessionFields},
+			{TEXT("herbalism"), TEXT("profession-herbalism"), TEXT("Herbalism"), TEXT("profession-herbalism"), TEXT("BS_HERBALISM"), ProfessionFields},
+			{TEXT("alchemy"), TEXT("profession-alchemy"), TEXT("Alchemy"), TEXT("profession-alchemy"), TEXT("BS_ALCHEMY"), ProfessionFields},
+			{TEXT("woodcutting"), TEXT("profession-woodcutting"), TEXT("Woodcutting"), TEXT("profession-woodcutting"), TEXT("BS_WOODCUTTING"), ProfessionFields},
+			{TEXT("carpentry"), TEXT("profession-carpentry"), TEXT("Carpentry"), TEXT("profession-carpentry"), TEXT("BS_CARPENTRY"), ProfessionFields},
+			{TEXT("fishing"), TEXT("profession-fishing"), TEXT("Fishing"), TEXT("profession-fishing"), TEXT("BS_FISHING"), ProfessionFields},
+			{TEXT("cooking"), TEXT("profession-cooking"), TEXT("Cooking"), TEXT("profession-cooking"), TEXT("BS_COOKING"), ProfessionFields},
+			{TEXT("housing"), TEXT("housing"), TEXT("Housing"), TEXT("player-housing"), TEXT("BS_HOUSING_ADDON"), {
+				{TEXT("max_visitors"), TEXT("Visitors"), 0, 8, {}},
+				{TEXT("max_furniture"), TEXT("Furniture"), 1, 100, {}},
+				{TEXT("invitation_seconds"), TEXT("Invitation (s)"), 10, 600, {}},
+				{TEXT("allow_direct_visit"), TEXT("Direct visit"), 0, 1, {TEXT("Off"), TEXT("On")}},
+				{TEXT("allow_offline_visits"), TEXT("Offline visits"), 0, 1, {TEXT("Off"), TEXT("On")}}
+			}, true}
 		};
 		return All;
 	}
@@ -230,11 +253,24 @@ namespace BSLocalAddons
 	bool GetValues(const FSpec& Spec, const FObject& Settings, TArray<int32>& Values)
 	{
 		if (!Settings) return false;
+		if (Spec.Slot == TEXT("player-housing"))
+		{
+			// The seven host-only values are part of the same versioned contract.
+			double Houses = 0, Duration = 0;
+			if (Settings->Values.Num() != 12 || !Settings->HasTypedField<EJson::Number>(TEXT("houses_per_character"))
+				|| !Settings->TryGetNumberField(TEXT("houses_per_character"), Houses) || Houses != 1
+				|| !Settings->HasTypedField<EJson::Number>(TEXT("extension_seconds"))
+				|| !Settings->TryGetNumberField(TEXT("extension_seconds"), Duration)
+				|| !FMath::IsWithinInclusive(Duration, 0.0, 604800.0) || Duration != FMath::FloorToDouble(Duration)) return false;
+			for (const TCHAR* Key : {TEXT("enabled"), TEXT("allow_extensions"), TEXT("allow_helper_contributions"),
+				TEXT("offline_construction"), TEXT("garden_enabled")})
+				if (!Settings->HasTypedField<EJson::Boolean>(Key)) return false;
+		}
 		Values.Reset();
 		for (const FAddonField& Field : Spec.Fields)
 		{
 			int32 Value = -1;
-			if (Field.Key == TEXT("staff_pairing"))
+			if (Field.IsFlag())
 			{
 				bool bOn = false;
 				if (!Settings->HasTypedField<EJson::Boolean>(Field.Key) || !Settings->TryGetBoolField(Field.Key, bOn)) return false;
@@ -259,6 +295,16 @@ namespace BSLocalAddons
 		if (!Package || Text.Len() > 16384 || String(Package, TEXT("id")) != Spec.Package ||
 			String(Package, TEXT("version")) != Version || String(Package, TEXT("slot")) != Spec.Slot ||
 			String(Package, TEXT("api")) != TEXT(">=1.0.0 <2.0.0")) return nullptr;
+		if (Spec.Slot == TEXT("player-housing"))
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Caps = nullptr;
+			if (Version != TEXT("1.0.0") || Package->Values.Num() != 10
+				|| String(Package, TEXT("authority")) != TEXT("uo") || String(Package, TEXT("target")) != TEXT("combined")
+				|| String(Package, TEXT("author")) != TEXT("Broken Sky / Ultimate Odycer")
+				|| String(Package, TEXT("apply_mode")) != TEXT("next-start")
+				|| !Package->TryGetArrayField(TEXT("capabilities"), Caps) || Caps->Num() != 1
+				|| (*Caps)[0]->Type != EJson::String || (*Caps)[0]->AsString() != TEXT("housing.v1")) return nullptr;
+		}
 		Text.ReplaceInline(TEXT("\r\n"), TEXT("\n"));
 		FTCHARToUTF8 Bytes(*Text);
 		TArray<uint8> Digest;
@@ -320,10 +366,11 @@ namespace BSLocalAddons
 		double Schema = 0;
 		const FObject Packages = Child(Feed, TEXT("packages"));
 		if (!Feed->TryGetNumberField(TEXT("schema"), Schema) || Schema != 1 || !Packages ||
-			(Packages->Values.Num() != 5 && Packages->Values.Num() != Specs().Num())) return nullptr;
-		for (const FSpec& Spec : Specs())
+			(Packages->Values.Num() != 5 && Packages->Values.Num() != 9 && Packages->Values.Num() != 13 && Packages->Values.Num() != Specs().Num())) return nullptr;
+		// Older feeds contain exactly the first five, nine or thirteen packages.
+		for (int32 I = 0; I < Packages->Values.Num(); ++I)
 		{
-			if (Packages->Values.Num() == 5 && Spec.Package.StartsWith(TEXT("profession-"))) continue;
+			const FSpec& Spec = Specs()[I];
 			const FObject Versions = Child(Packages, Spec.Package);
 			if (!Versions || !Versions->HasField(TEXT("1.0.0")) || Versions->Values.Num() > 64) return nullptr;
 			for (const auto& Pair : Versions->Values)
@@ -508,7 +555,7 @@ void FBSDevAddons::Commit(int32 Toggle)
 			{
 				if (Draft[J] == Defaults[J]) continue;
 				const FAddonField& Field = Spec.Fields[J];
-				if (Field.Key == TEXT("staff_pairing")) Overrides->SetBoolField(Field.Key, Draft[J] != 0);
+				if (Field.IsFlag()) Overrides->SetBoolField(Field.Key, Draft[J] != 0);
 				else if (!Field.Choices.IsEmpty()) Overrides->SetStringField(Field.Key, Field.Display(Draft[J]));
 				else Overrides->SetNumberField(Field.Key, Draft[J]);
 			}
@@ -584,14 +631,14 @@ const TArray<FBSDevAddons::FControl>& FBSDevAddons::Layout(const FBox2f& Area)
 	const int32 Count = Updates();
 	Add(W-404.f, 2.f, 206.f, bChecking ? TEXT("Checking...") : TEXT("Check updates"), EAction::Check);
 	Add(W-188.f, 2.f, 188.f, FString::Printf(TEXT("Update all (%d)"),Count), EAction::All, Count > 0);
-	Add(0, 2.f, 170.f, bProfessions ? TEXT("< Add-ons") : TEXT("Professions >"), EAction::Page);
-	const float Pitch = (H - 161.f) / (bProfessions ? 4 : 5);
-	for (int32 I = bProfessions ? 5 : 0; I < (bProfessions ? Entries.Num() : 5); ++I)
+	Add(0, 2.f, 170.f, Page == 0 ? TEXT("Professions >") : Page == 1 ? TEXT("Practice >") : Page == 2 ? TEXT("Housing >") : TEXT("< Add-ons"), EAction::Page);
+	const float Pitch = (H - 161.f) / Rows();
+	for (int32 I = FirstEntry(); I < FirstEntry() + Rows() && I < Entries.Num(); ++I)
 	{
 		const FEntry& E = Entries[I];
 		const FString& Name = Specs()[I].Name;
 		const bool bEditable = E.bValid && !E.bLocked;
-		const float Top = 51.f + Pitch * (I % 5 + .5f) - 17.f;
+		const float Top = 51.f + Pitch * (I - FirstEntry() + .5f) - 17.f;
 		if (!E.Latest.IsEmpty()) Add(W-347.f, Top, 164.f, TEXT("Update ") + E.Latest, EAction::Update, true, I, 0, Name);
 		else if (E.bCanRestore) Add(W-347.f, Top, 164.f, TEXT("Restore ") + E.Previous, EAction::Restore, true, I, 0, Name);
 		Add(W-169.f, Top, 42.f, TEXT("Settings"), EAction::Settings, bEditable, I, 0, Name);
@@ -670,7 +717,7 @@ void FBSDevAddons::Activate(int32 Index)
 	const int32 I = C.Entry;
 	switch (C.Action)
 	{
-	case EAction::Page: bProfessions = !bProfessions; break;
+	case EAction::Page: Page = (Page + 1) % 4; break;
 	case EAction::Review:
 		if (Plan.IsValidIndex(ReviewIndex + C.Delta)) ReviewIndex += C.Delta;
 		break;
@@ -722,12 +769,12 @@ void FBSDevAddons::Draw(FBSUIPaint& P, FVector2f Pointer) const
 	};
 	const float W = Box.GetSize().X, H = Box.GetSize().Y;
 
-	const float Pitch = (H-161.f) / (bProfessions ? 4 : 5);
-	for (int32 I = bProfessions ? 5 : 0; I < (bProfessions ? Entries.Num() : 5); ++I)
+	const float Pitch = (H-161.f) / Rows();
+	for (int32 I = FirstEntry(); I < FirstEntry() + Rows() && I < Entries.Num(); ++I)
 	{
 		const auto& E = Entries[I];
 		const auto& S = Specs()[I];
-		const float Y = 51.f + Pitch * (I % 5), Mid = Y + Pitch * .5f;
+		const float Y = 51.f + Pitch * (I - FirstEntry()), Mid = Y + Pitch * .5f;
 		P.Fill(Rect(0,Y,W,1),P.Style.Color(TEXT("thread.400"),.32f));
 		if (!E.Latest.IsEmpty()) P.Fill(Rect(0,Y+1,W,Pitch-1),P.Style.Color(TEXT("thread.400"),.06f));
 		const FVector2f Centre = Box.Min + FVector2f(21,Mid);
@@ -761,13 +808,19 @@ void FBSDevAddons::Draw(FBSUIPaint& P, FVector2f Pointer) const
 		else if (E.bValid)
 		{
 			const auto& V = E.Values;
-			switch (I)
+			if (S.Slot == TEXT("player-housing"))
+				Info = Fr ? FString::Printf(TEXT("Profil UO  /  %d visiteurs  /  %d meubles"), V[0], V[1])
+					: FString::Printf(TEXT("UO preset  /  %d visitors  /  %d furnishings"), V[0], V[1]);
+			else switch (I)
 			{
 			case 0: Info = Fr ? FString::Printf(TEXT("Donjon  /  %s  /  %d min"), *Localized(S.Fields[0].Display(V[0])), V[1]) : FString::Printf(TEXT("Dungeon  /  %s  /  %d min"), *Localized(S.Fields[0].Display(V[0])), V[1]); break;
 			case 1: Info = Fr ? FString::Printf(TEXT("Échange  /  %d m  /  %d s"), V[0], V[1]) : FString::Printf(TEXT("Trade  /  %d m  /  %d s"), V[0], V[1]); break;
 			case 2: Info = Fr ? FString::Printf(TEXT("Profil UO  /  Retour en %d s"), V[1]) : FString::Printf(TEXT("UO preset  /  Respawn %d s"), V[1]); break;
 			case 3: Info = Fr ? FString::Printf(TEXT("Serveur  /  %d bots max."), V[0]) : FString::Printf(TEXT("Server preset  /  %d bots max"), V[0]); break;
-			default: Info = Fr ? FString::Printf(TEXT("Recette %d  /  Stock %d"), V[0], V[1]) : FString::Printf(TEXT("Recipe %d  /  Stock %d"), V[0], V[1]); break;
+			default:
+				Info = Fr ? FString::Printf(TEXT("Recette %d  /  Stock %d"), V[0], V[1]) : FString::Printf(TEXT("Recipe %d  /  Stock %d"), V[0], V[1]);
+				if (Page == 2) Info += Fr ? TEXT("  /  Local") : TEXT("  /  Local only");
+				break;
 			case 4: Info = Fr ? FString::Printf(TEXT("Quêtes  /  Limite %d  /  Écart %d"), V[0],V[1]) : FString::Printf(TEXT("Quests  /  Limit %d  /  Gap %d"), V[0],V[1]); break;
 			}
 		}

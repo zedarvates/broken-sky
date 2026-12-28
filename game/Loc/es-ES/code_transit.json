@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "Grifo",
+ "Horse||transit": "Caballo",
+ "Travel routes||transit": "Rutas de viaje",
+ "Arrived||transit": "Has llegado",
+ "Not enough silver||transit": "No hay suficiente plata",
+ "Travel unavailable||transit": "Viaje no disponible",
+ "silver||transit": "de plata",
+ "Visit each stop first||transit": "Visita antes cada parada",
+ "Balance||transit": "Saldo",
+ "Pay and depart||transit": "Pagar y salir",
+ "Choose a destination||transit": "Elige un destino",
+ "Payment is collected on arrival.||transit": "El viaje se cobra al llegar.",
+ "Cancel||transit": "Cancelar"
+}

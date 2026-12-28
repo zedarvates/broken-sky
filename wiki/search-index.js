@@ -4071,147 +4071,192 @@ window.WIKI_SEARCH = [
 ],
 [
 "first-check",
-903,
+1077,
 "Can testing start?"
 ],
 [
 "DEV-01",
-922,
+1096,
 "DEV-01 Walk, ride and jump"
 ],
 [
 "FQA-01",
-1306,
+1480,
 "FQA-01 Enter the valley"
 ],
 [
 "HUD-01",
-1703,
-"HUD-01 Keep travel buttons clear at 720p"
+1877,
+"HUD-01 Keep travel buttons clear at 720p and 1080p"
 ],
 [
 "journey",
-2116,
+2358,
 "The first quest and the road home"
 ],
 [
 "FQA-02",
-2150,
+2392,
 "FQA-02 Claim the first reward once"
 ],
 [
 "SAVE-01",
-2576,
+2818,
 "SAVE-01 Return to the same hero"
 ],
 [
 "3C-01",
-2957,
+3199,
 "3C-01 Test the rider, controls and camera"
 ],
 [
 "UI-01",
-3365,
+3607,
 "UI-01 Recover from overlapping inputs"
 ],
 [
 "FQA-03",
-3745,
+3987,
 "FQA-03 Finish the journey"
 ],
 [
 "multiplayer",
-4114,
+4356,
 "Two players, one world"
 ],
 [
 "NET-01",
-4137,
+4379,
 "NET-01 Agree on a fight"
 ],
 [
 "NET-02",
-4522,
+4764,
 "NET-02 Keep quest progress private"
 ],
 [
 "NET-03",
-4933,
+5175,
 "NET-03 Balance both sides of a trade"
 ],
 [
 "presentation",
-5360,
+5602,
 "Language, access and performance"
 ],
 [
 "LQA-01",
-5393,
+5635,
 "LQA-01 Read the quest in context"
 ],
 [
 "LQA-02",
-5817,
+6059,
 "LQA-02 Fit the longest prompt"
 ],
 [
 "UX-01",
-6243,
+6485,
 "UX-01 Find the next action without sound"
 ],
 [
 "PERF-01",
-6616,
+6858,
 "PERF-01 Measure the busiest crossing"
 ],
 [
 "release",
-7043,
+7285,
 "Shipping and compliance"
 ],
 [
 "CQA-01",
-7067,
+7309,
 "CQA-01 Install the public package"
 ],
 [
 "CQA-02",
-7482,
+7724,
 "CQA-02 Recover from a failed save"
 ],
 [
 "CQA-03",
-7869,
+8111,
 "CQA-03 Check the distribution target"
 ],
 [
 "history",
-8268,
+8510,
 "Campaign history and regression"
 ],
 [
 "runners",
-9048,
+9290,
 "Development scripts"
 ],
 [
+"rendered-duo",
+10457,
+"Two screens on L_Zone"
+],
+[
+"qa-ui-001-trade",
+12516,
+"QA-UI-001 · Magenta text during trade"
+],
+[
+"realm-checks",
+13803,
+"Two-client checks on L_Zone"
+],
+[
+"reward-restart",
+15243,
+"Reward and restart on L_Dev"
+],
+[
 "triage",
-10215,
+16475,
 "Bug reports and regression"
 ],
 [
 "qa-hud-001",
-10688,
-"QA-HUD-001 · Travel buttons overlap at 720p"
+16948,
+"QA-HUD-001 · Travel buttons clear in Development"
+],
+[
+"qa-lqa-001",
+19550,
+"QA-LQA-001 · Friends and visits"
+],
+[
+"friends-online",
+20242,
+"Two-player Friends panel in West Field"
+],
+[
+"language-views",
+22449,
+"Ten languages on L_Dev"
+],
+[
+"qa-hud-002",
+24894,
+"QA-HUD-002 · Glider shortcut overlaps the mount key"
+],
+[
+"qa-workflow",
+26606,
+"Follow a defect through a fix"
 ],
 [
 "decision",
-12329,
+27281,
 "Release decision"
 ],
 [
 "source",
-13274,
+28226,
 "What the episode adds"
 ]
 ],
@@ -4220,6 +4265,7 @@ window.WIKI_SEARCH = [
 " Quality assurance",
 " If a hero falls through the road on the way to Maera, can they get back up? Can they reload without losing the quest or claiming the reward twice?",
 " Test campaign",
+" 28 December 2026 · Development results · HUD · Reward and restart · Friends translations · Ten languages · Glider · Trade · Online Friends · Two screens · Network simulation",
 " Choose one build and one configuration. Start with the first check in scope. Stop dependent work if it fails. Use a fresh test profile. The plan, build and configuration lock when you record results.",
 " ",
 " Pass requires a matching observation and evidence. Fail means you saw a discrepancy. Blocked means a prerequisite prevented the test. Keep untested cases open. Cases outside the selected plan remain available for reference.",
@@ -4231,8 +4277,8 @@ window.WIKI_SEARCH = [
 " FQA-01 Enter the valley",
 " On L_Zone start a new test hero from the title, reach Valley Gate, move, turn and speak to Hegga. For a realm use a private test account. On Shipping use the public controls.",
 " Expected · The correct hero spawns above ground, responds to input and sees the quest offer. Capture the route and load time. If the level is unavailable mark Blocked and stop the dependent checks.",
-" HUD-01 Keep travel buttons clear at 720p",
-" At 1280 × 720, inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.",
+" HUD-01 Keep travel buttons clear at 720p and 1080p",
+" Run a separate campaign for each resolution, 1280 × 720 and 1920 × 1080. Inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.",
 " Expected · No round menu button covers either travel slot or key label. Keep the three views. Track click behaviour separately as described in QA-HUD-001.",
 " The first quest and the road home",
 " FQA-02 Claim the first reward once",
@@ -4294,13 +4340,75 @@ window.WIKI_SEARCH = [
 " Keep the realm and the experimental Odycer path separate. Neither two players nor simulated traffic establishes live capacity. For a load study define concurrency, duration, latency and error limits in advance on an isolated server.",
 " python game/Tools/Loc/loc.py check --strict python game/Tools/Lang/lang_check.py --strict",
 " Run the language checks on prepared resources. A fluent reviewer still needs to read the dialogue in context. Record each locale and device separately.",
+" Two screens on L_Zone",
+" 28 December 2026 · Development DLL 7042b62a7e98 · Two 1280 × 720 clients and a private Unreal server on the same PC, with no added latency or packet loss. All three scripts passed on both clients. All 445 expected values were confirmed and all 107 compared lines agreed. We reviewed 21 screenshot pairs. This build exposed two visual issues. See the follow-up for trade colours and the localized glider key.",
+" NET-01 · Combat passed. 233 values, 47 matching lines and eight screenshot pairs. Both clients showed the cast and the boar’s death. Each death notice appeared on the affected player’s screen. Saelis returned to camp first, then Vaenor joined him near Saavi.",
+" NET-02 · Quests passed. 182 values, 48 matching lines and nine screenshot pairs. Hegga’s offer opened only for Saelis. After the hand-in, Vaenor saw his own quest offer in English while Saelis followed a different objective in French.",
+" NET-03 · Trade passed with a visual defect. 30 values, 12 matching lines and four screenshot pairs. Only Vaenor received the invitation. Each player saw the two biscuits on the correct side and the silver amounts reversed. Both panels closed on completion. The logs confirmed final balances of 22 and 10 silver.",
+" Compare the same moment on Saelis’s screen (French) and Vaenor’s (English). Use separate profiles and a private server. Run online_quests, online_p2p_trade and online_fight with rendering enabled. Keep the two PNGs for each BSNetShot together. Players see different viewpoints and private information.",
+" Quests — Check who has Hegga’s offer, who receives Maera’s rewards and whose tracker changes after each kill.",
+" Trade — For the capture run, add BSNetShot online_trade_ followed immediately by the stage name to a copy of script A. Use invite at 31 s, offer at 38 s, locked at 42 s and complete at 49 s. Compare the direction of each offer, the locked state and the final purses.",
+" Combat — Compare the boar’s health and the order of deaths. Check which hero can recover and which controls remain visible on the other client.",
+" QA-UI-001 · Magenta text during trade",
+" Original finding · DLL 7042b62a7e98. Both clients showed magenta lock labels and confirmation instructions. Their logs reported no colour token 'gold.300'. The offered count used the same missing colour.",
+" The trade panel now uses thread.300 from the palette for all three elements. It measures the translated heading, lock state and instruction before placing them.",
+" Run qa_trade_languages with rendering on. Give Saelis and Vaenor separate profiles. Each client switches through the same ten languages while both offers remain locked. Check the two status labels, quantity and confirmation line in each pair. Require no missing colour warnings. Confirm once and check that Saelis has 22 silver and one biscuit, Vaenor 10 silver and two biscuits.",
+" Fixed and verified · 28 December 2026 · DLL 94600d74d7c4. We reviewed 14 pairs per resolution at 1280 × 720 and 1920 × 1080. The 44 locked views include one French/English pair and ten matching language pairs per resolution. Both status labels, the confirmation line and Saelis’s offered count appeared in gold. No magenta pixels remained in the locked panels and no colour token was missing. Both transactions completed. All 24 expected values and eight server/client comparisons passed per resolution.",
+" Two-client checks on L_Zone",
+" 6 of 6 scripted runs passed. The checks confirmed all 890 expected values. The server and both clients agreed on all 214 compared lines.",
+" 28 December 2026 · DLL 569b875b3577 · One private Unreal server and two headless clients on the same PC. Each scenario ran once without simulated impairment and once with 200 ms delay and 5% packet loss. Counts below are per run. Both clients had to join the world and reach the end of their scripts.",
+" NET-01 · Combat — Both runs passed. All 233 expected values were confirmed and all 47 compared lines agreed. Checks covered the same boar’s health and death, both heroes’ recovery and a cancelled cast.",
+" NET-02 · Quests — Both runs passed. All 182 expected values were confirmed and all 48 compared lines agreed. Saelis collected the reward once. Vaenor could not claim the same hand-in. Each hero’s private journal stayed separate.",
+" NET-03 · Trade — Both runs passed. All 30 expected values were confirmed and all 12 compared lines agreed. Saelis finished the trade with 22 silver and one biscuit, Vaenor with 10 silver and two biscuits. An attempted transfer above the purse limit was rejected.",
+" Check summary.txt for both client completions, errors and world loading. Inspect see.txt for server and client agreement. The rendered runs used a later build. Still check party changes, swapped roles, voluntary trade cancellation and reconnect before signing off the full cases.",
+" Reward and restart on L_Dev",
+" For the data checks in FQA-02 and SAVE-01, use three separate user directories at 1280 × 720. Keep the same DLL. These scripts move the hero to each speaker. The walk to the fountain and selection from the title screen still need an L_Zone run.",
+" Run qa_reward with a new -BSSaveSlot=Test_…. Check Hegga’s offer, the tracker and Maera’s turn-in. Confirm the four gains are unchanged on the next visit. Wait for a normal exit.",
+" Copy only that test save to the new profile’s empty Saved/SaveGames. Keep the same slot name and add -BSContinue. Run qa_reward_return. Verify the completed quest and each count before and after speaking to Maera again.",
+" Run qa_reward_fresh with another empty test slot and no continue flag. Expect zero XP, silver, badges and loaves and a fresh offer. Save the logs and six pictures. Never seed the test from a player save.",
+" 28 December 2026 · Data checks passed — Each DLL, 13cc51d9c97a and 569b875b3577, passed 33 assertions across three launches. Maera offered the next quest on return. The second profile started with empty counters and Hegga offered the first quest again. Each log warned about a missing notice board model on L_Dev. Check the board separately in the valley.",
 " Bug reports and regression",
 " Severity measures damage. A crash, lost save, permanent progression block or unmet mandatory requirement is critical. A broken route with a safe detour is major. Harmless flicker is minor. Priority schedules work. Weigh frequency, exposure, recovery and release timing. P0 stops the build, P1 needs a fix before the candidate, P2 targets a planned patch and P3 goes to polish. Escalate critical issues immediately even after a single occurrence.",
-" QA-HUD-001 · Travel buttons overlap at 720p",
+" QA-HUD-001 · Travel buttons clear in Development",
 " On 27 December 2026 the local Development build with DLL e54d32928be7 passed DEV-01. The hero walked, rode and jumped. The same three pictures revealed a separate HUD problem.",
 " Reproduce — Run smoke.txt on L_Dev at 1280 × 720 with a fresh profile. Compare the lower right at 4.3, 9.1 and 11.6 seconds with reference DLL b69e8ba933c7. Five round buttons fit beside the travel bar in the reference. In the later capture the first two of seven overlap the mount and glider area.",
-" Impact — The overlap appears in three frames from one run. Click behaviour and other resolutions remain unverified. Proposed triage is minor, P2 for HUD review. Escalate if a control cannot be used.",
-" Retest — Match the original resolution and profile first. Check each travel icon, key label and tooltip, then click near each shared edge. Each click should trigger one intended action. Repeat at 1920 × 1080 and with the public button set. Keep a separate verdict for movement.",
+" Initial impact — Three affected views from one run. Minor, P2. Escalate if a control becomes unusable.",
+" 28 December 2026 · Pass on L_Dev — With the menu layout fix in d8e3c8c, DLL 13cc51d9c97a kept all seven shortcuts clear in all six movement views. At the default setting, the gap between menu and travel widgets was 6 px at 1280 × 720 and 9 px at 1920 × 1080. Only 720p has a matching capture of the original defect.",
+" The menu moved clear of the dragged bag. H, Space and both tooltips remained readable. Clicking the horse mounted and dismounted the hero. The first two round buttons opened Character and Skills independently. The locked glider click opened neither window. Check flight with an unlocked glider and repeat with the public button set before signing off Shipping.",
+" New build retest · Pass — DLL 569b875b3577 passed all six Development runs against the previous test scenarios. The minimum clearances stayed at 6 px and 9 px. All 20 pictures were reviewed. Both sizes now have matching movement captures on the two fixed builds.",
+" Repeat the check — Run the following in PowerShell with the engine configured. Keep the six folders together. The audit checks the build, inputs and widget bounds. Inspect all 20 PNGs across the six user/Saved/Tests folders for legibility and clipping. Compare movement only against the same resolution and script.",
+" $dest = \"builds/visual/hud-$(Get-Date -Format yyyyMMdd-HHmmss)\" $rev = git rev-parse --short HEAD $tests = @{smoke=\"smoke\"; fit=\"hud_menu_fit\"; edges=\"qa_hud_edges\"} foreach ($h in 720,1080) { foreach ($key in \"smoke\",\"fit\",\"edges\") { python docs/visual-review/pipeline.py \"$dest/$key$h\" --test \"Tools/Tests/$($tests[$key]).txt\" --width ([int]($h*16/9)) --height $h --revision $rev --note \"QA-HUD-001\" if ($LASTEXITCODE) { throw \"Inspect $key$h\" } } } python game/Tools/Tests/check_hud_campaign.py $dest",
+" In hud_menu_fit request 1.0, 0.8 and 1.3, then open, drag and close the bag. Read the effective scale from BSUIState because it can be capped. In qa_hud_edges check both tooltips and clicks along the former overlap.",
+" QA-LQA-001 · Friends and visits",
+" 28 December 2026 · Catalogue retest passed — Both strict checks originally found 24 missing strings per language in the Friends panel. Adding 240 translations to code_net.json restored coverage in all ten languages. The compiled snapshot included nine new transit strings. Both checks passed at 4,903 of 4,903 texts per language, with no missing glyphs or argument errors.",
+" Unreal generated 11 Game.locres files including English. The 24 Friends entries matched their keys in each translated archive and the corresponding strings were present in each compiled resource.",
+" See the 4,907-text review for the next build, including the updated Griffon transit label.",
+" Two-player Friends panel in West Field",
+" Open Friends with O in two Development clients connected to the same private Odycer server. Use fresh accounts with one hero each. Keep the visitor on the left and the host on the right. Save both views after each step. The server must confirm each change before the next action.",
+" Open the panel. Each player sees the other hero and can add a friend.",
+" Send a friend request. The visitor waits and only the host sees the decision buttons.",
+" Accept the request. Both heroes can now choose Join.",
+" Request a visit. Check that the host sees a visit request distinct from the original friend request.",
+" Decline the visit. Verify that neither hero moved and neither player has a cooldown.",
+" Request a second visit. The host must give fresh consent.",
+" Accept. Compare the final positions and check that only the visitor sees a countdown.",
+" 28 December 2026 · Online pass in English at 1280 × 720 and 1920 × 1080. The Development probe opened the panel through O and activated its actual buttons. On DLL 94600d74d7c4, we independently checked the shared 720p run and ran the same scenario at 1080p. Each run used two clients on one PC with a private Zig server (ba743fbd9011) and fresh test accounts. We checked seven screenshot pairs and six server replies per run. Declining a visit preserved both positions and charged no cooldown. The heroes started together and finished one world unit apart. Only the visitor received a 30-minute cooldown. A long-distance visit remains untested. Both clients and the private services exited cleanly.",
+" The earlier simultaneous launch timed out on the host’s first HTTP request. Both successful runs waited for the first admission before starting the second client. Keep a simultaneous join as a separate stress test. Also check expiration after 60 seconds and the combat restriction independently.",
+" Keep the shortcut visible in right-to-left text and inspect the longest labels with both action buttons present. French currently uses separate wording in the panel code. Compare the rendered text with the catalogue. Record screenshots and a fluent review before closing the language cases. The private realm trade scenario does not exercise this panel.",
+" Ten languages on L_Dev",
+" 28 December 2026 · DLL 7042b62a7e98 · Catalogue and runtime checks passed. Both strict checks passed for 4,907 texts per language. We read all 11 compiled Game.locres files including English. All 53,977 keys and values matched their archives. In Unreal, all 240 Friends lookups matched and 31 language checks passed, including the return to English.",
+" QA-LQA-002 · Maera and the village register. The quest used conflicting titles for Maera. The German offer sent the player to a geometric square, the Italian journal described a throw instead of a register and the French objective used the wrong article for the fountain. We revised nine entries each in French, Italian, German, Korean and Arabic. Use Maera’s role and house in the glossary to check the quest titles, badge and dialogue.",
+" Run qa_languages_live at 1280 × 720 and 1920 × 1080 with a fresh profile for each run. At Hegga’s offer, check the destination and read the last line above the buttons. Accept, open the journal and compare the objective with the tracker. Turn in the quest at Maera and check one badge and two loaves. The script cycles through Russian, Spanish, Brazilian Portuguese, Simplified Chinese, Japanese, French, Italian, German, Korean and Arabic before restoring English.",
+" For each language compare the offer, journal and bag in user/Saved/Tests. Inspect line breaks, accents, glyph shapes, shortcut order and mixed numbers in Arabic. Record any text left in the previous language after a switch. Check the 24 Friends lookups against the corresponding archive in the engine log. Verify the online window separately.",
+" Visual review · 30 images. In all ten languages, the offer and objective fit above the rewards, the journal matched the tracker and the bag showed both item icons, two loaves and five silver. The German offer title wrapped to two lines. Arabic letters joined and the bag showed two used slots out of twenty. Previously logged chat lines retained their original languages. These checks cover one quest. Complete a fluent review of the dialogue and the Arabic reading order separately.",
+" Font follow-up · Open. At each resolution, Slate reported the same 60 quest fallback warnings as the earlier 720p quest run for 兹 刚 卡 护 说 and 車. The trade logs also mention 还 and 聞 歩. Find the affected text in context and check its actual font and shape at native size. A fallback warning alone does not establish a missing glyph on screen.",
+" QA-HUD-002 · Glider shortcut overlaps the mount key",
+" Original finding · DLL 7042b62a7e98 · 1280 × 720, scale 1.0. In Korean, the Space label 스페이스바 covered the mount’s H. German Leertaste and Japanese スペース extended past the left edge of the glider button. This appeared on the offer, journal and bag in all three languages in one run. The seven other locales kept the labels separate.",
+" Compare qa_offer_ko.png with qa_offer_fr.png in the lower right. Check the short key name in BSKeyMap and the label width in PaintSlot. The bar measures each label within the button. Long labels can use two lines or a smaller font. The hit areas are unchanged. Test custom bindings separately and compare the full name in the tooltip and controls.",
+" Fixed and verified · 28 December 2026 · DLL 94600d74d7c4. We found the overlap in nine of the 30 original images and in none of the 60 new ones across both resolutions. The H stayed clear. German fits on one line and Japanese and Korean use two. The English hover and click checks passed at both sizes. All 31 language checks and 240 Friends lookups passed per resolution.",
+" The first 720p offscreen run failed the log check because Unreal could not load hardware cursors. The accepted captures at both sizes used empty cursor paths for those test processes only. Check hardware cursors separately in a window.",
+" When measuring the gap at scale 1.0, locate the two vertical gold borders first. They sit at x = 981 and 987 at 720p, and x = 1451 and 1459 at 1080p. A simple 1.5× crop lands inside the key at 1080p. Check the strip between the borders for pale lettering at y = 661–668 or 995–1006 respectively. Inspect both labels as well. A blank button could also leave the gap clear.",
+" Follow a defect through a fix",
 " Tester — Record the shortest steps, start state, build, role, time and successful reproductions over attempts. Change one condition at a time. Avoid destructive retries. Link a blocked case to its upstream ticket.",
 " QA lead and developer — Merge duplicates, compare the last good build and assign a fix owner. If the design is ambiguous, ask design to settle the rule and update the case. Keep the original result.",
 " Verifier — Replay on a new build, then vary a neighbouring system. For SAVE-01 check the purse, inventory, another hero and party reconnect. Reopen on recurrence. Archive both reports and add a repeatable case to the next rotation.",

@@ -1,0 +1,11 @@
+{
+  "id": "profession-cooking",
+  "author": "Broken Sky",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "profession-cooking",
+  "settings": {
+    "first_recipe": 1,
+    "show_stock": 1
+  }
+}

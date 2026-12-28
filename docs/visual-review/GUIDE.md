@@ -6,6 +6,41 @@ Use Python 3.11+, Beautiful Soup 4 (beautifulsoup4) and Pillow with animated Web
 
 New visual reports open in English. Select Français to switch the interface and prompts. Links carry the preference across local pages. Keep the original text inside archived game captures. Use English for new scenario notes or add their English and French variants to gallery_en.json. Run the scripts from this directory as installed, including bilingual.py and its catalogue.
 
+## Field notes · 28 December 2026
+
+The [English and French chapter notes](west/chapters.json) cover ten chapters. The achievement atlas compares two versions. Friends shows the visitor on the left and the host on the right. Select a step to compare their screens or open **All steps** for chronological playback. Equipment follows the shield, badge and trade. The workshop and bag pairs compare two heroes. Select the third still to compare hero A before and after reconnecting. F1 and F10 show different clients. The realm permissions, search and crypt sequences show different roles or moments in play. Captures retain their original languages, including mixed labels in West Field.
+
+The [builder](west/build.py) needs the private archives listed below. Keep the report and ZIP private. The source list pins every original by SHA-256. A fresh capture needs a separate review with updated observations. Never substitute a later run under these captions.
+
+| Input | Archive root |
+| --- | --- |
+| `--session` | `r1798454151/session03/Saved/Screenshots/WindowsEditor` with nine West03 stills |
+| `--evening` | `r1798459747` with the ue0 and ue1 capture trees |
+| `--bag` | `r1798458882` with five buyer stills and one witness still |
+| `--friends` | The run identified in the Friends chapter, with visitor and host capture trees |
+| `--atlas` | Folder containing baseline.png, rendu and fr/Saved/Tests from the 27 December atlas checks |
+| Repository | `docs/media/odycer` for the Dawn Crypt and realm add-ons |
+
+Set the five archive paths in PowerShell. Use a fresh output name. The last two commands check the ZIP and open the local report in headless Edge with Playwright, using a simulated clipboard.
+
+~~~powershell
+$west = "docs/visual-review/west"
+$out = "builds/visual/west-28"
+python -B "$west/build.py" $out --session $session --evening $evening --atlas $atlas --friends $friends --bag $bag
+python -B "$west/test_west.py" archive $out
+python -B "$west/test_west.py" gallery $out --captures "$out-preview"
+~~~
+
+Extract the ZIP before opening index.html. Use the language switch or append `?lang=fr#friends` to open Friends in French. Each chapter provides a copyable prompt. The archive excludes logs, profiles, credentials and local filesystem paths. The test scripts check media integrity and navigation. They do not replay the gameplay scenarios.
+
+### Friends capture protocol
+
+The retained run launched the host after the visitor entered. Simultaneous loading had timed out on the host. **Panels** enlarges both windows for the selected step and **Replay** animates those same crops through all seven steps. The test compares each crop with the original pixels.
+
+Use two disposable accounts in the same private West Field with separate empty user directories. Start English development clients with `-unattended -RenderOffscreen -BSOdycerWestField -BSOdycerWelcome`, a distinct `-UserDir` per role and `-ExecCmds="BSWestFriendsProbe visitor"` or `-ExecCmds="BSWestFriendsProbe host"`. Use the test fixture for admission. Keep session credentials out of arguments and reports.
+
+After both clients log admission and probe readiness, create `friends-step-N` in each user directory in order. Wait for both step confirmations and, on odd steps, both PNGs before continuing. Step 0 opens O. Steps 2, 4, 6, 8, 10 and 12 send the friend request, accept it, request a visit, refuse it, ask again and accept the visit. Step 13 records arrival. Step 14 exits both clients. Check both exit codes and compare the authoritative positions and timers before refusal and after consent. Two views of an interaction can differ in camera position and polling time.
+
 ## Capture an automated scenario
 
 Follow [the build guide](../BUILDING.md). Use a built Windows Unreal 5.9 Development Editor target, set BROKEN_SKY_ENGINE, and obtain permission to launch the game. On Odin reserve the output path and run each launch through the coordination client with --heavy. Use a new feature folder for each baseline.

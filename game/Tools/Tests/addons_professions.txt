@@ -1,0 +1,50 @@
+# L_Dev, 1280x720, 100% DPI, empty UserDir, English, no environment overrides. Never reuse a player profile.
+#! -Extra -BSDragFixtures
+#! -Extra -BSSaveSlot=Test_PracticeJobs
+1.0 BSUIScale 1.0
+4.0 BSUIKey F1
+5.0 BSDevClick Addons
+5.5 BSDevClick Professions
+6.0 shot jobs_first_page
+6.5 BSDevClick Practice
+7.0 shot jobs_practice
+7.5 BSDevClick Woodcutting: Settings
+8.0 BSDevClick First recipe: +1
+8.5 BSDevClick Cancel
+9.0 BSDevClick Carpentry: Settings
+9.5 BSDevClick Show stock: -1
+10.0 BSDevClick Save
+10.5 BSDevClick Fishing: Disable
+11.0 BSDevClick Fishing: Enable
+11.5 BSDevClick Cooking: Settings
+12.0 BSDevClick First recipe: +1
+12.5 BSDevClick Save
+13.0 shot jobs_settings
+13.5 BSUIKey Escape
+14.0 BSDevExpect panel 0
+14.5 BSDragFixture jobs
+15.0 shot jobs_directory
+15.5 BSUIClick screen 0.651 0.751
+16.0 shot jobs_wood_river
+16.5 BSUIClick screen 0.352 0.458
+17.0 BSUIClick screen 0.450 0.625
+18.0 shot jobs_wood_cast
+18.5 BSUIClick screen 0.450 0.625
+19.0 BSDragFixture closejobs
+19.5 BSDragFixture jobs
+20.0 BSUIClick screen 0.646 0.458
+20.5 BSUIClick screen 0.156 0.642
+21.0 shot jobs_rod
+21.5 BSDragFixture closejobs
+22.0 BSDragFixture jobs
+22.5 BSUIClick screen 0.352 0.646
+23.0 BSUIClick screen 0.784 0.625
+24.0 shot jobs_fishing_cast
+24.5 BSUIClick screen 0.784 0.625
+25.0 BSDragFixture closejobs
+25.5 BSDragFixture jobs
+26.0 BSUIClick screen 0.646 0.646
+26.5 BSUIClick screen 0.485 0.739
+27.0 shot jobs_cooking
+27.5 BSDragFixture closejobs
+28.0 quit

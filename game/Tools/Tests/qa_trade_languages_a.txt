@@ -1,0 +1,67 @@
+# QA-UI-001. Render both clients. Inspect the lock status, offered stack and instruction in each language.
+# Use a private server and a fresh user directory per client. Keep both players locked while switching languages.
+2.00 EnableCheats
+18.00 BSNetStartTogether 2
+20.00 BSNetPlace -136340 53543 ground 42
+24.00 BSNetGive silver 20
+26.00 BSVendorBuy npc_ossenka it_road_biscuit 3
+28.00 BSNetSee p2p_before_a who=Saelis silver=17 bag=0:it_road_biscuit*3
+30.00 BSP2PTrade invite Vaenor
+31.00 BSNetShot qa_trade_invite
+34.00 BSP2PTradeExpect active 1
+35.00 BSP2PTrade offer 0 2 it_road_biscuit
+36.00 BSP2PTrade silver 5
+38.00 BSNetShot qa_trade_offer
+39.00 BSP2PTradeExpect own_silver 5
+39.50 BSP2PTradeExpect other_silver 10
+40.00 BSP2PTrade lock
+42.00 BSNetShot qa_trade_locked
+43.00 BSP2PTradeExpect locked 1
+44.00 BSLanguage ru
+44.60 BSLanguageExpect ru
+44.80 BSP2PTradeExpect locked 1
+45.30 BSNetShot qa_locked_ru
+47.00 BSLanguage es-ES
+47.60 BSLanguageExpect es-ES
+47.80 BSP2PTradeExpect locked 1
+48.30 BSNetShot qa_locked_es_ES
+50.00 BSLanguage pt-BR
+50.60 BSLanguageExpect pt-BR
+50.80 BSP2PTradeExpect locked 1
+51.30 BSNetShot qa_locked_pt_BR
+53.00 BSLanguage zh-Hans
+53.60 BSLanguageExpect zh-Hans
+53.80 BSP2PTradeExpect locked 1
+54.30 BSNetShot qa_locked_zh_Hans
+56.00 BSLanguage ja
+56.60 BSLanguageExpect ja
+56.80 BSP2PTradeExpect locked 1
+57.30 BSNetShot qa_locked_ja
+59.00 BSLanguage fr
+59.60 BSLanguageExpect fr
+59.80 BSP2PTradeExpect locked 1
+60.30 BSNetShot qa_locked_fr
+62.00 BSLanguage it
+62.60 BSLanguageExpect it
+62.80 BSP2PTradeExpect locked 1
+63.30 BSNetShot qa_locked_it
+65.00 BSLanguage de
+65.60 BSLanguageExpect de
+65.80 BSP2PTradeExpect locked 1
+66.30 BSNetShot qa_locked_de
+68.00 BSLanguage ko
+68.60 BSLanguageExpect ko
+68.80 BSP2PTradeExpect locked 1
+69.30 BSNetShot qa_locked_ko
+71.00 BSLanguage ar
+71.60 BSLanguageExpect ar
+71.80 BSP2PTradeExpect locked 1
+72.30 BSNetShot qa_locked_ar
+74.00 BSLanguage fr
+74.60 BSLanguageExpect fr
+75.00 BSNetStartTogether 2
+77.00 BSP2PTrade confirm
+80.00 BSP2PTradeExpect completed 1
+81.00 BSNetSee p2p_after_a who=Saelis silver=22 bag=0:it_road_biscuit*1
+82.00 BSNetShot qa_trade_complete
+85.00 quit

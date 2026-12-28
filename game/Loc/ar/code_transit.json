@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "غريفون",
+ "Horse||transit": "حصان",
+ "Travel routes||transit": "مسارات السفر",
+ "Arrived||transit": "تم الوصول",
+ "Not enough silver||transit": "الفضة غير كافية",
+ "Travel unavailable||transit": "السفر غير متاح",
+ "silver||transit": "فضة",
+ "Visit each stop first||transit": "زُر كل محطة أولًا",
+ "Balance||transit": "الرصيد",
+ "Pay and depart||transit": "الدفع والانطلاق",
+ "Choose a destination||transit": "اختر وجهة",
+ "Payment is collected on arrival.||transit": "تُخصم الأجرة عند الوصول.",
+ "Cancel||transit": "إلغاء"
+}

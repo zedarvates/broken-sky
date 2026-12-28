@@ -70,5 +70,45 @@
       "requires": {},
       "optional": {}
     }
+  },
+  "profession-woodcutting": {
+    "1.0.0": {
+      "file": "woodcutting.json",
+      "sha256": "a2bdd063e8ba9311446713a6f2616f806f5d37bf5ccaccd94fb5ccaa63493416",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-carpentry": {
+    "1.0.0": {
+      "file": "carpentry.json",
+      "sha256": "44c0826f0b5e7604f832955efe8c6772b5235636ea2a37f60c0806a0164a2344",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-fishing": {
+    "1.0.0": {
+      "file": "fishing.json",
+      "sha256": "1d5e4d92f892a66d59eaa8f35d7dab7a84c422b2ed1102252a432081e0e26328",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "profession-cooking": {
+    "1.0.0": {
+      "file": "cooking.json",
+      "sha256": "ab81c21d51ce0acf30a8b22cde8a77f7462dcfa2c8c19586109798dac5aca541",
+      "requires": {},
+      "optional": {}
+    }
+  },
+  "housing": {
+    "1.0.0": {
+      "file": "housing.json",
+      "sha256": "03586cd7f25e100e0a6f258ae374f4f78c7fbb520a6f6e6db1caf95425dba09f",
+      "requires": {},
+      "optional": {}
+    }
   }
 }

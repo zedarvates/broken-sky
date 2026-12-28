@@ -29,19 +29,27 @@ class Link:
         self.shop_id = 0
         self.crypt_id = 0
         self.party_id = 0
+        self.evening = self.detached = self.retired = False
+        self.voluntary_exit = self.closing = self.closed_by_peer = False
+        self.departed = threading.Event()
 
     def snapshot(self):
         # JSON numbers cannot carry arbitrary 64-bit entity identifiers.
         return {"actor": str(self.world.runtime), "position": self.world.position,
                 **({"vitals": self.world.vitals} if self.world.zone == WEST_FIELD else {}),
+                **({"transit": self.world.transit} if self.world.west_layout == 6 and self.world.zone == WEST_FIELD else {}),
                 "npcs": self.world.npcs,
                 "creatures": self.world.creatures,
                 "sequence": self.input_id, "generation": str(self.world.generation),
-                "peers": [{"actor": str(actor), "position": pos}
+                "peers": [{"actor": str(actor), "position": pos,
+                           **({"mount": self.world.mounts.get(actor, 0)} if self.world.west_layout == 6 else {})}
                           for actor, pos in self.world.players.items() if actor != self.world.runtime]}
 
     def dispatch(self, path, body):
         world = self.world
+        if path == "/friends":
+            from .friends import command
+            return command(world, body)
         if path == "/shop":
             seq = body.get("sequence")
             if type(seq) is not int or seq <= self.shop_id:
@@ -66,6 +74,12 @@ class Link:
             self.loot_id = seq
             return reply
         if path == "/cast-result":
+            if body.get("skill") == "bs_interpose" and not set(body) - {"ask", "session", "sequence", "target", "skill"}:
+                from .combat import guard_result
+                return guard_result(world, body.get("sequence"), body.get("target"))
+            if body.get("skill") == "sk_mending_light" and not set(body) - {"ask", "session", "sequence", "target", "skill"}:
+                from .combat import mend_result
+                return mend_result(world, body.get("sequence"), body.get("target"))
             if set(body) - {"ask", "session", "sequence", "target"}:
                 raise ValueError
             # The server binds a receipt to session, actor, sequence and target.
@@ -150,9 +164,17 @@ class Link:
         if path == "/input":
             seq = body.get("sequence")
             if (not world.runtime or type(seq) is not int or not self.input_id < seq <= 0x7fffffff
-                    or set(body) - {"ask", "session", "sequence", "dx", "dz"}):
+                    or set(body) - {"ask", "session", "sequence", "dx", "dz", "destination", "boarding"}):
                 raise ValueError
-            status = world.move(body.get("dx"), body.get("dz"))
+            if "destination" in body or "boarding" in body:
+                dest, post = body.get("destination"), body.get("boarding")
+                if (type(dest) is not int or type(post) is not int or not 1 <= dest <= 3 or not 1 <= post <= 3
+                        or world.zone != WEST_FIELD or world.west_layout != 6 or not world.transit
+                        or world.transit["post"] != post or world.transit["kind"]):
+                    raise ValueError
+                status = world.move(body.get("dx"), body.get("dz"), dest, post)
+            else:
+                status = world.move(body.get("dx"), body.get("dz"))
             self.input_id = seq
             return dict(self.snapshot(), blocked=status == 2)
         if world.runtime:
@@ -193,7 +215,7 @@ class Gateway:
     paths = ("/uo/login", "/uo/heroes", "/uo/create", "/uo/enter", "/uo/input",
              "/uo/quest", "/uo/inventory", "/uo/equipment", "/uo/attack", "/uo/cast-result", "/uo/loot",
              "/uo/consume", "/uo/shop", "/uo/logout",
-             "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave",
+             "/uo/friends", "/uo/party", "/uo/party/invite", "/uo/party/accept", "/uo/party/leave",
              "/uo/faction", "/uo/titles", "/uo/achievements", "/uo/crypt")
 
     def __init__(self, provider, manifest):
@@ -224,7 +246,8 @@ class Gateway:
         idle = time.monotonic() - link.last
         if idle > 60:
             self.remove(key)
-        elif idle >= (1 if link.world.runtime else 4):
+        elif idle >= 1:
+            # Start before the five-second admission timeout even before enter.
             # Loading can also stall UE between admission and the first tick.
             # Drain pending TLS snapshots while waiting for the heartbeat.
             # A transport keepalive must never extend the player's idle lease.
@@ -245,12 +268,28 @@ class Gateway:
 
     def remove(self, key):
         with self.lock:
-            link = self.links.pop(key, None)
-        if link:
+            link = self.links.get(key)
+            if not link or link.closing:
+                return
+            link.closing = True
+            if not link.voluntary_exit:
+                del self.links[key]
+        if not link.voluntary_exit:
             link.world.close()
+            return
+        # The retired handle cannot dispatch. Keep its barrier visible until EOF.
+        try:
+            link.closed_by_peer = link.world.close(wait_for_peer=True)
+        finally:
+            with self.lock:
+                self.links.pop(key, None)
+                link.departed.set()
+
+    before_admission = None
 
     def login(self, name, password):
-        world = World.connect(self.provider, name, password, self.manifest)
+        world = World.connect(self.provider, name, password, self.manifest,
+                              before_admission=self.before_admission)
         key = secrets.token_urlsafe(32)
         with self.lock:
             if not self.stop.is_set() and len(self.links) < 64:
@@ -273,6 +312,12 @@ class Gateway:
                     if peer["actor"] in visible:
                         peer["title"] = visible[peer["actor"]]
 
+    def prepare_call(self, key, link, path):
+        if time.monotonic() - link.last > 60:
+            self.remove(key)
+            raise KeyError
+        return True
+
     def call(self, path, body, count_call):
         key = body.get("session")
         if not isinstance(key, str) or len(key) != 43:
@@ -284,9 +329,8 @@ class Gateway:
             with self.lock:
                 if self.links.get(key) is not link:
                     raise KeyError
-            if time.monotonic() - link.last > 60:
-                self.remove(key)
-                raise KeyError
+            if not self.prepare_call(key, link, path):
+                return {}
             if path == "/uo/logout":
                 self.remove(key)
                 return {}

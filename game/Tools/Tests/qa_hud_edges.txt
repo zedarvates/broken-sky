@@ -1,0 +1,36 @@
+# QA-HUD-001. Fresh L_Dev Development profile, seven default buttons.
+# Menu test positions refer to the original eight-slot design, not screen pixels.
+0.5 BSUIScale 1.0
+0.6 BSQuestRiding 1
+2.0 BSUIState
+2.1 BSKeysExpectShown mount H
+2.2 BSKeysExpectShown glidertip Space
+2.3 BSUIHover mountbar 0.277 0.5
+3.3 shot edge_mount_tip
+4.2 BSUIHover mountbar 0.89 0.5
+5.2 BSUIExpect tooltip Glider
+5.3 shot edge_glider_tip
+6.2 BSUIHover off 0 0
+# Grounded glider press near the menu must not open either overlapping window.
+6.4 BSUIClick mountbar 0.89 0.5
+7.0 BSUIExpect part.character hidden
+7.1 BSUIExpect part.skills hidden
+7.3 BSUIClick mountbar 0.28 0.5
+9.5 BSWhere
+9.6 BSUIExpect part.character hidden
+9.7 BSUIExpect part.skills hidden
+9.8 BSUIClick mountbar 0.28 0.5
+12.0 BSWhere
+# Left edge of the first round button, then the second button.
+12.2 BSUIClick menu 0.144 0.5
+12.9 BSUIExpect part.character shown
+13.0 BSUIExpect part.skills hidden
+13.1 BSUIKey C
+13.7 BSUIExpect part.character hidden
+14.0 BSUIClick menu 0.309 0.5
+14.7 BSUIExpect part.skills shown
+14.8 BSUIExpect part.character hidden
+14.9 BSWhere
+15.0 BSUIKey Escape
+15.6 BSUIExpect part.skills hidden
+16.0 quit

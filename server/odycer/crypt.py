@@ -26,6 +26,11 @@ def snapshot(world):
 
 
 def command(world, body):
+    # Explicit copy binding selects the two-room protocol. Legacy clients
+    # keep the original E6 transport, including the private capture fixture.
+    if "copy" in body:
+        from . import dawn
+        return dawn.command(world, body)
     action = body.get("action")
     if (world.zone != WEST_FIELD or not world.runtime or action not in ("enter", "move", "attack", "poll", "leave")
             or set(body) - {"ask", "session", "action", "sequence", "target", "direction"}):

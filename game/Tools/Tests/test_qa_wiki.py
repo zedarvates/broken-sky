@@ -1,5 +1,7 @@
 """Run with Python, Beautiful Soup, Playwright and Edge. No game or server required."""
 import json
+import re
+from collections import Counter
 from pathlib import Path
 import unittest
 
@@ -17,6 +19,75 @@ def index(name):
 
 
 class Structure(unittest.TestCase):
+    def test_friends_actions_in_every_locale(self):
+        source = ROOT / "game/Source/BrokenSky"
+        panel = (source / "Net/BSOdycerFriends.cpp").read_text(encoding="utf-8")
+        probe = (source / "UI/BSWestFriendsProbe.cpp").read_text(encoding="utf-8")
+        labels = set(re.findall(r'BSLOC\("([^"]+)"\)', panel))
+        actions = {"Close  [O]", "Add friend", "Accept", "Decline", "Join"}
+        self.assertTrue(actions <= labels)
+        self.assertNotIn("FBSText::GetLanguage().StartsWith", panel)
+        self.assertIn("UI.Buttons.FindRef(FBSText::Tr(Action))", probe)
+        for language in "ru es-ES pt-BR zh-Hans ja fr it de ko ar".split():
+            with self.subTest(language=language):
+                path = ROOT / "game/Content/Localization/Game" / language / "Game.archive"
+                archive = json.loads(path.read_text(encoding="utf-16"))
+                rows = next(ns["Children"] for ns in archive["Subnamespaces"] if ns["Namespace"] == "BS")
+                translations = {row["Source"]["Text"]: row["Translation"]["Text"] for row in rows}
+                self.assertTrue(all(translations[key].strip() for key in labels))
+                self.assertEqual(len({translations[key] for key in actions}), len(actions))
+                self.assertIn("[O]", translations["Close  [O]"])
+                self.assertIn("[O]", translations["Friends  [O]  ·  Request waiting"])
+
+    def test_localized_trade(self):
+        palette = json.loads((ROOT / "game/Content/BrokenSky/Data/ui_tokens.json").read_text(encoding="utf-8"))
+        panel = (ROOT / "game/Source/BrokenSky/UI/SBSHudP2PTrade.cpp").read_text(encoding="utf-8")
+        for token in set(re.findall(r'TEXT\("((?:thread|gold)\.\d+)"\)', panel)):
+            self.assertIn(token, palette["color"])
+        article = ARTICLE.read_text(encoding="utf-8")
+        languages = "ru es-ES pt-BR zh-Hans ja fr it de ko ar".split()
+        shots = []
+        for role, original in (("a", "fr"), ("b", "en")):
+            name = f"qa_trade_languages_{role}.txt"
+            self.assertIn(f"game/Tools/Tests/{name}", article)
+            script = (TESTS / name).read_text(encoding="utf-8")
+            stage = script.split("BSP2PTrade lock\n")[1].split("BSP2PTrade confirm")[0]
+            self.assertEqual(re.findall(r"BSLanguageExpect (\S+)", stage), languages + [original])
+            self.assertIn("BSP2PTradeExpect completed 1", script)
+            shots.extend(re.findall(r"BSNetShot qa_locked_(\w+)", stage))
+        self.assertEqual(shots, [lang.replace("-", "_") for lang in languages])
+
+    def test_language_campaign(self):
+        name = "qa_languages_live.txt"
+        self.assertIn(f"game/Tools/Tests/{name}", ARTICLE.read_text(encoding="utf-8"))
+        panel = ROOT / "game/Source/BrokenSky/Net/BSOdycerFriends.cpp"
+        # These three shared labels already existed before the Friends batch.
+        labels = set(re.findall(r'BSLOC\("([^"]+)"\)', panel.read_text(encoding="utf-8")))
+        labels -= {"Accept", "Decline", "Offline"}
+        self.assertEqual(len(labels), 24)
+        languages = "ru es-ES pt-BR zh-Hans ja fr it de ko ar".split()
+        lookups, shots, checks = [], [], []
+        language = None
+        for line in (TESTS / name).read_text(encoding="utf-8").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            _, command, *args = line.split()
+            if command == "BSLanguage":
+                language, = args
+            elif command == "BSLanguageExpect":
+                self.assertEqual(args, [language])
+                checks.append(language)
+            elif command == "BSTextLookup":
+                key, translated = args
+                self.assertEqual(translated, "1")
+                lookups.append((language, key.replace("_", " ")))
+            elif command == "shot":
+                shots.append((language, args[0]))
+        self.assertEqual(checks, languages * 3 + ["en"])
+        self.assertEqual(Counter(lookups), Counter((lang, key) for lang in languages for key in labels))
+        self.assertEqual(shots, [(lang, f"qa_{view}_{lang}") for view in ("offer", "journal", "bag")
+                                 for lang in languages])
+
     def test_links_and_search(self):
         doc = BeautifulSoup(ARTICLE.read_bytes(), "html.parser")
         for tag in doc.select("[href], [src]"):
@@ -46,6 +117,11 @@ class Structure(unittest.TestCase):
 
     def test_scenario_references(self):
         article = ARTICLE.read_text(encoding="utf-8")
+        for name in ("hud_menu_fit", "qa_hud_edges", "qa_reward", "qa_reward_return", "qa_reward_fresh"):
+            self.assertIn(f"game/Tools/Tests/{name}.txt", article)
+        hud = BeautifulSoup(article, "html.parser").find(id="HUD-01").get_text()
+        for resolution in ("1280 × 720", "1920 × 1080"):
+            self.assertIn(resolution, hud)
         for label in ("online_fight", "online_quests", "online_p2p_trade"):
             self.assertIn(label, article)
             for role in "ab":
@@ -153,6 +229,9 @@ class Browser(unittest.TestCase):
             frame.locator(".pager .prev").click()
             frame.locator('.pager .next[href$="/qa.html"]').click()
             frame.locator("#sheet").wait_for()
+            page.fill("#search", "QA-HUD-001")
+            page.locator('#search-results a[href="#qa::qa-hud-001"]').first.click()
+            frame.locator("#qa-hud-001").wait_for()
             page.fill("#search", "SAVE-01")
             page.locator('#search-results a[href="#qa::SAVE-01"]').click()
             frame.locator("#SAVE-01[open]").wait_for()

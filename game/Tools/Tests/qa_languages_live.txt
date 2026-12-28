@@ -1,0 +1,365 @@
+# L_Dev on a fresh isolated profile. Inspect the offer, journal and reward bag in each language.
+# BSTextLookup probes the Friends catalogue. It does not open the online Friends panel.
+0.5 BSUIScale 1.0
+0.7 BSQuestLog 1
+1.2 BSNpcStart all
+1.4 BSNpcClass cl_knight
+2.5 BSNpcGoto hegga 250
+4.0 BSNpcTalk hegga
+5.0 BSUIExpect quest open
+6.00 BSLanguage ru
+6.30 BSLanguageExpect ru
+6.33 BSTextLookup Request_sent_for_60_seconds. 1
+6.36 BSTextLookup Request_declined. 1
+6.39 BSTextLookup Your_request_was_declined. 1
+6.42 BSTextLookup Friend_added. 1
+6.45 BSTextLookup Visit_confirmed. 1
+6.48 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+6.51 BSTextLookup Your_next_visit_is_on_cooldown. 1
+6.54 BSTextLookup Travel_unavailable_here. 1
+6.57 BSTextLookup Request_unavailable. 1
+6.60 BSTextLookup Request_expired_or_hero_changed. 1
+6.63 BSTextLookup Friends__[O]__·__Request_waiting 1
+6.66 BSTextLookup Account_friends 1
+6.69 BSTextLookup Close__[O] 1
+6.72 BSTextLookup Loading… 1
+6.75 BSTextLookup Friends_unavailable._Retrying… 1
+6.78 BSTextLookup The_other_hero_must_accept_your_visit. 1
+6.81 BSTextLookup Next_visit 1
+6.84 BSTextLookup Ready_to_visit_outside_combat. 1
+6.87 BSTextLookup No_other_heroes_in_West_Field. 1
+6.90 BSTextLookup Wants_to_visit_you 1
+6.93 BSTextLookup Friend_request 1
+6.96 BSTextLookup Waiting_for_a_reply 1
+6.99 BSTextLookup Join 1
+7.02 BSTextLookup Add_friend 1
+7.32 BSUIExpect quest open
+7.52 shot qa_offer_ru
+8.52 BSLanguage es-ES
+8.82 BSLanguageExpect es-ES
+8.85 BSTextLookup Request_sent_for_60_seconds. 1
+8.88 BSTextLookup Request_declined. 1
+8.91 BSTextLookup Your_request_was_declined. 1
+8.94 BSTextLookup Friend_added. 1
+8.97 BSTextLookup Visit_confirmed. 1
+9.00 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+9.03 BSTextLookup Your_next_visit_is_on_cooldown. 1
+9.06 BSTextLookup Travel_unavailable_here. 1
+9.09 BSTextLookup Request_unavailable. 1
+9.12 BSTextLookup Request_expired_or_hero_changed. 1
+9.15 BSTextLookup Friends__[O]__·__Request_waiting 1
+9.18 BSTextLookup Account_friends 1
+9.21 BSTextLookup Close__[O] 1
+9.24 BSTextLookup Loading… 1
+9.27 BSTextLookup Friends_unavailable._Retrying… 1
+9.30 BSTextLookup The_other_hero_must_accept_your_visit. 1
+9.33 BSTextLookup Next_visit 1
+9.36 BSTextLookup Ready_to_visit_outside_combat. 1
+9.39 BSTextLookup No_other_heroes_in_West_Field. 1
+9.42 BSTextLookup Wants_to_visit_you 1
+9.45 BSTextLookup Friend_request 1
+9.48 BSTextLookup Waiting_for_a_reply 1
+9.51 BSTextLookup Join 1
+9.54 BSTextLookup Add_friend 1
+9.84 BSUIExpect quest open
+10.04 shot qa_offer_es-ES
+11.04 BSLanguage pt-BR
+11.34 BSLanguageExpect pt-BR
+11.37 BSTextLookup Request_sent_for_60_seconds. 1
+11.40 BSTextLookup Request_declined. 1
+11.43 BSTextLookup Your_request_was_declined. 1
+11.46 BSTextLookup Friend_added. 1
+11.49 BSTextLookup Visit_confirmed. 1
+11.52 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+11.55 BSTextLookup Your_next_visit_is_on_cooldown. 1
+11.58 BSTextLookup Travel_unavailable_here. 1
+11.61 BSTextLookup Request_unavailable. 1
+11.64 BSTextLookup Request_expired_or_hero_changed. 1
+11.67 BSTextLookup Friends__[O]__·__Request_waiting 1
+11.70 BSTextLookup Account_friends 1
+11.73 BSTextLookup Close__[O] 1
+11.76 BSTextLookup Loading… 1
+11.79 BSTextLookup Friends_unavailable._Retrying… 1
+11.82 BSTextLookup The_other_hero_must_accept_your_visit. 1
+11.85 BSTextLookup Next_visit 1
+11.88 BSTextLookup Ready_to_visit_outside_combat. 1
+11.91 BSTextLookup No_other_heroes_in_West_Field. 1
+11.94 BSTextLookup Wants_to_visit_you 1
+11.97 BSTextLookup Friend_request 1
+12.00 BSTextLookup Waiting_for_a_reply 1
+12.03 BSTextLookup Join 1
+12.06 BSTextLookup Add_friend 1
+12.36 BSUIExpect quest open
+12.56 shot qa_offer_pt-BR
+13.56 BSLanguage zh-Hans
+13.86 BSLanguageExpect zh-Hans
+13.89 BSTextLookup Request_sent_for_60_seconds. 1
+13.92 BSTextLookup Request_declined. 1
+13.95 BSTextLookup Your_request_was_declined. 1
+13.98 BSTextLookup Friend_added. 1
+14.01 BSTextLookup Visit_confirmed. 1
+14.04 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+14.07 BSTextLookup Your_next_visit_is_on_cooldown. 1
+14.10 BSTextLookup Travel_unavailable_here. 1
+14.13 BSTextLookup Request_unavailable. 1
+14.16 BSTextLookup Request_expired_or_hero_changed. 1
+14.19 BSTextLookup Friends__[O]__·__Request_waiting 1
+14.22 BSTextLookup Account_friends 1
+14.25 BSTextLookup Close__[O] 1
+14.28 BSTextLookup Loading… 1
+14.31 BSTextLookup Friends_unavailable._Retrying… 1
+14.34 BSTextLookup The_other_hero_must_accept_your_visit. 1
+14.37 BSTextLookup Next_visit 1
+14.40 BSTextLookup Ready_to_visit_outside_combat. 1
+14.43 BSTextLookup No_other_heroes_in_West_Field. 1
+14.46 BSTextLookup Wants_to_visit_you 1
+14.49 BSTextLookup Friend_request 1
+14.52 BSTextLookup Waiting_for_a_reply 1
+14.55 BSTextLookup Join 1
+14.58 BSTextLookup Add_friend 1
+14.88 BSUIExpect quest open
+15.08 shot qa_offer_zh-Hans
+16.08 BSLanguage ja
+16.38 BSLanguageExpect ja
+16.41 BSTextLookup Request_sent_for_60_seconds. 1
+16.44 BSTextLookup Request_declined. 1
+16.47 BSTextLookup Your_request_was_declined. 1
+16.50 BSTextLookup Friend_added. 1
+16.53 BSTextLookup Visit_confirmed. 1
+16.56 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+16.59 BSTextLookup Your_next_visit_is_on_cooldown. 1
+16.62 BSTextLookup Travel_unavailable_here. 1
+16.65 BSTextLookup Request_unavailable. 1
+16.68 BSTextLookup Request_expired_or_hero_changed. 1
+16.71 BSTextLookup Friends__[O]__·__Request_waiting 1
+16.74 BSTextLookup Account_friends 1
+16.77 BSTextLookup Close__[O] 1
+16.80 BSTextLookup Loading… 1
+16.83 BSTextLookup Friends_unavailable._Retrying… 1
+16.86 BSTextLookup The_other_hero_must_accept_your_visit. 1
+16.89 BSTextLookup Next_visit 1
+16.92 BSTextLookup Ready_to_visit_outside_combat. 1
+16.95 BSTextLookup No_other_heroes_in_West_Field. 1
+16.98 BSTextLookup Wants_to_visit_you 1
+17.01 BSTextLookup Friend_request 1
+17.04 BSTextLookup Waiting_for_a_reply 1
+17.07 BSTextLookup Join 1
+17.10 BSTextLookup Add_friend 1
+17.40 BSUIExpect quest open
+17.60 shot qa_offer_ja
+18.60 BSLanguage fr
+18.90 BSLanguageExpect fr
+18.93 BSTextLookup Request_sent_for_60_seconds. 1
+18.96 BSTextLookup Request_declined. 1
+18.99 BSTextLookup Your_request_was_declined. 1
+19.02 BSTextLookup Friend_added. 1
+19.05 BSTextLookup Visit_confirmed. 1
+19.08 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+19.11 BSTextLookup Your_next_visit_is_on_cooldown. 1
+19.14 BSTextLookup Travel_unavailable_here. 1
+19.17 BSTextLookup Request_unavailable. 1
+19.20 BSTextLookup Request_expired_or_hero_changed. 1
+19.23 BSTextLookup Friends__[O]__·__Request_waiting 1
+19.26 BSTextLookup Account_friends 1
+19.29 BSTextLookup Close__[O] 1
+19.32 BSTextLookup Loading… 1
+19.35 BSTextLookup Friends_unavailable._Retrying… 1
+19.38 BSTextLookup The_other_hero_must_accept_your_visit. 1
+19.41 BSTextLookup Next_visit 1
+19.44 BSTextLookup Ready_to_visit_outside_combat. 1
+19.47 BSTextLookup No_other_heroes_in_West_Field. 1
+19.50 BSTextLookup Wants_to_visit_you 1
+19.53 BSTextLookup Friend_request 1
+19.56 BSTextLookup Waiting_for_a_reply 1
+19.59 BSTextLookup Join 1
+19.62 BSTextLookup Add_friend 1
+19.92 BSUIExpect quest open
+20.12 shot qa_offer_fr
+21.12 BSLanguage it
+21.42 BSLanguageExpect it
+21.45 BSTextLookup Request_sent_for_60_seconds. 1
+21.48 BSTextLookup Request_declined. 1
+21.51 BSTextLookup Your_request_was_declined. 1
+21.54 BSTextLookup Friend_added. 1
+21.57 BSTextLookup Visit_confirmed. 1
+21.60 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+21.63 BSTextLookup Your_next_visit_is_on_cooldown. 1
+21.66 BSTextLookup Travel_unavailable_here. 1
+21.69 BSTextLookup Request_unavailable. 1
+21.72 BSTextLookup Request_expired_or_hero_changed. 1
+21.75 BSTextLookup Friends__[O]__·__Request_waiting 1
+21.78 BSTextLookup Account_friends 1
+21.81 BSTextLookup Close__[O] 1
+21.84 BSTextLookup Loading… 1
+21.87 BSTextLookup Friends_unavailable._Retrying… 1
+21.90 BSTextLookup The_other_hero_must_accept_your_visit. 1
+21.93 BSTextLookup Next_visit 1
+21.96 BSTextLookup Ready_to_visit_outside_combat. 1
+21.99 BSTextLookup No_other_heroes_in_West_Field. 1
+22.02 BSTextLookup Wants_to_visit_you 1
+22.05 BSTextLookup Friend_request 1
+22.08 BSTextLookup Waiting_for_a_reply 1
+22.11 BSTextLookup Join 1
+22.14 BSTextLookup Add_friend 1
+22.44 BSUIExpect quest open
+22.64 shot qa_offer_it
+23.64 BSLanguage de
+23.94 BSLanguageExpect de
+23.97 BSTextLookup Request_sent_for_60_seconds. 1
+24.00 BSTextLookup Request_declined. 1
+24.03 BSTextLookup Your_request_was_declined. 1
+24.06 BSTextLookup Friend_added. 1
+24.09 BSTextLookup Visit_confirmed. 1
+24.12 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+24.15 BSTextLookup Your_next_visit_is_on_cooldown. 1
+24.18 BSTextLookup Travel_unavailable_here. 1
+24.21 BSTextLookup Request_unavailable. 1
+24.24 BSTextLookup Request_expired_or_hero_changed. 1
+24.27 BSTextLookup Friends__[O]__·__Request_waiting 1
+24.30 BSTextLookup Account_friends 1
+24.33 BSTextLookup Close__[O] 1
+24.36 BSTextLookup Loading… 1
+24.39 BSTextLookup Friends_unavailable._Retrying… 1
+24.42 BSTextLookup The_other_hero_must_accept_your_visit. 1
+24.45 BSTextLookup Next_visit 1
+24.48 BSTextLookup Ready_to_visit_outside_combat. 1
+24.51 BSTextLookup No_other_heroes_in_West_Field. 1
+24.54 BSTextLookup Wants_to_visit_you 1
+24.57 BSTextLookup Friend_request 1
+24.60 BSTextLookup Waiting_for_a_reply 1
+24.63 BSTextLookup Join 1
+24.66 BSTextLookup Add_friend 1
+24.96 BSUIExpect quest open
+25.16 shot qa_offer_de
+26.16 BSLanguage ko
+26.46 BSLanguageExpect ko
+26.49 BSTextLookup Request_sent_for_60_seconds. 1
+26.52 BSTextLookup Request_declined. 1
+26.55 BSTextLookup Your_request_was_declined. 1
+26.58 BSTextLookup Friend_added. 1
+26.61 BSTextLookup Visit_confirmed. 1
+26.64 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+26.67 BSTextLookup Your_next_visit_is_on_cooldown. 1
+26.70 BSTextLookup Travel_unavailable_here. 1
+26.73 BSTextLookup Request_unavailable. 1
+26.76 BSTextLookup Request_expired_or_hero_changed. 1
+26.79 BSTextLookup Friends__[O]__·__Request_waiting 1
+26.82 BSTextLookup Account_friends 1
+26.85 BSTextLookup Close__[O] 1
+26.88 BSTextLookup Loading… 1
+26.91 BSTextLookup Friends_unavailable._Retrying… 1
+26.94 BSTextLookup The_other_hero_must_accept_your_visit. 1
+26.97 BSTextLookup Next_visit 1
+27.00 BSTextLookup Ready_to_visit_outside_combat. 1
+27.03 BSTextLookup No_other_heroes_in_West_Field. 1
+27.06 BSTextLookup Wants_to_visit_you 1
+27.09 BSTextLookup Friend_request 1
+27.12 BSTextLookup Waiting_for_a_reply 1
+27.15 BSTextLookup Join 1
+27.18 BSTextLookup Add_friend 1
+27.48 BSUIExpect quest open
+27.68 shot qa_offer_ko
+28.68 BSLanguage ar
+28.98 BSLanguageExpect ar
+29.01 BSTextLookup Request_sent_for_60_seconds. 1
+29.04 BSTextLookup Request_declined. 1
+29.07 BSTextLookup Your_request_was_declined. 1
+29.10 BSTextLookup Friend_added. 1
+29.13 BSTextLookup Visit_confirmed. 1
+29.16 BSTextLookup Both_heroes_must_be_out_of_combat. 1
+29.19 BSTextLookup Your_next_visit_is_on_cooldown. 1
+29.22 BSTextLookup Travel_unavailable_here. 1
+29.25 BSTextLookup Request_unavailable. 1
+29.28 BSTextLookup Request_expired_or_hero_changed. 1
+29.31 BSTextLookup Friends__[O]__·__Request_waiting 1
+29.34 BSTextLookup Account_friends 1
+29.37 BSTextLookup Close__[O] 1
+29.40 BSTextLookup Loading… 1
+29.43 BSTextLookup Friends_unavailable._Retrying… 1
+29.46 BSTextLookup The_other_hero_must_accept_your_visit. 1
+29.49 BSTextLookup Next_visit 1
+29.52 BSTextLookup Ready_to_visit_outside_combat. 1
+29.55 BSTextLookup No_other_heroes_in_West_Field. 1
+29.58 BSTextLookup Wants_to_visit_you 1
+29.61 BSTextLookup Friend_request 1
+29.64 BSTextLookup Waiting_for_a_reply 1
+29.67 BSTextLookup Join 1
+29.70 BSTextLookup Add_friend 1
+30.00 BSUIExpect quest open
+30.20 shot qa_offer_ar
+31.20 BSQuestYes
+31.90 BSQuestExpect the_reeves_welcome active
+32.20 BSUIWindow log 1
+32.90 BSLanguage ru
+33.30 BSLanguageExpect ru
+33.90 shot qa_journal_ru
+34.90 BSLanguage es-ES
+35.30 BSLanguageExpect es-ES
+35.90 shot qa_journal_es-ES
+36.90 BSLanguage pt-BR
+37.30 BSLanguageExpect pt-BR
+37.90 shot qa_journal_pt-BR
+38.90 BSLanguage zh-Hans
+39.30 BSLanguageExpect zh-Hans
+39.90 shot qa_journal_zh-Hans
+40.90 BSLanguage ja
+41.30 BSLanguageExpect ja
+41.90 shot qa_journal_ja
+42.90 BSLanguage fr
+43.30 BSLanguageExpect fr
+43.90 shot qa_journal_fr
+44.90 BSLanguage it
+45.30 BSLanguageExpect it
+45.90 shot qa_journal_it
+46.90 BSLanguage de
+47.30 BSLanguageExpect de
+47.90 shot qa_journal_de
+48.90 BSLanguage ko
+49.30 BSLanguageExpect ko
+49.90 shot qa_journal_ko
+50.90 BSLanguage ar
+51.30 BSLanguageExpect ar
+51.90 shot qa_journal_ar
+52.90 BSUIWindow log 0
+53.40 BSNpcGoto maera 250
+54.90 BSNpcTalk maera
+55.90 BSQuestYes
+56.50 BSQuestExpect the_reeves_welcome done
+56.70 BSBagExpect count.it_reeves_badge 1
+56.90 BSBagExpect count.it_millwheel_loaf 2
+57.30 BSQuestNo
+58.00 BSUIWindow bag 1
+58.70 BSLanguage ru
+59.10 BSLanguageExpect ru
+59.70 shot qa_bag_ru
+60.70 BSLanguage es-ES
+61.10 BSLanguageExpect es-ES
+61.70 shot qa_bag_es-ES
+62.70 BSLanguage pt-BR
+63.10 BSLanguageExpect pt-BR
+63.70 shot qa_bag_pt-BR
+64.70 BSLanguage zh-Hans
+65.10 BSLanguageExpect zh-Hans
+65.70 shot qa_bag_zh-Hans
+66.70 BSLanguage ja
+67.10 BSLanguageExpect ja
+67.70 shot qa_bag_ja
+68.70 BSLanguage fr
+69.10 BSLanguageExpect fr
+69.70 shot qa_bag_fr
+70.70 BSLanguage it
+71.10 BSLanguageExpect it
+71.70 shot qa_bag_it
+72.70 BSLanguage de
+73.10 BSLanguageExpect de
+73.70 shot qa_bag_de
+74.70 BSLanguage ko
+75.10 BSLanguageExpect ko
+75.70 shot qa_bag_ko
+76.70 BSLanguage ar
+77.10 BSLanguageExpect ar
+77.70 shot qa_bag_ar
+78.70 BSUIWindow bag 0
+79.00 BSLanguage en
+79.50 BSLanguageExpect en
+79.90 quit

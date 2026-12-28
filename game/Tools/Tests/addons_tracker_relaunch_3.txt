@@ -1,0 +1,11 @@
+# L_Zone, private UserDir shared by these three launches only. See docs/F1_ADDONS.md.
+#! -Extra -BSSaveSlot=Test_TrackerRelaunch
+#! -Extra -BSContinue
+0.5 BSUIScale 1.0
+1.0 BSQuestLog 1
+1.2 BSAIOnline 0
+2.6 BSUICuts start 0 0
+3.1 BSQuestGoto ob_notice_board 1 220 0
+6.0 BSUIState
+7.00 shot restored
+8.00 quit

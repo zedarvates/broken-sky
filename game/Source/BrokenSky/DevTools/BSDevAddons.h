@@ -27,7 +27,9 @@ public:
 	FString Message;
 
 private:
-	bool bProfessions = false;
+	int32 Page = 0;
+	int32 FirstEntry() const { return Page == 0 ? 0 : 5 + 4 * (Page - 1); }
+	int32 Rows() const { return Page == 0 ? 5 : 4; }
 	struct FEntry
 	{
 		FString Version, Latest, Previous;

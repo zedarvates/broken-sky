@@ -26,3 +26,13 @@ Use the visual review pipeline on L_Dev with a new UserDir for each scenario. Ne
 - `admin_addons.txt` uses the shipped catalogue. Check the saved profile for a trade distance of 7 m, a 70 s timeout, a four-quest tracker, a 70 s respawn preset and a 75 percent confidence threshold. The cancelled dungeon draft must leave no override. Copy only this configuration to a fresh test UserDir and check trade and tracker startup logs.
 - `admin_updates.txt` requires a disposable project catalogue. Add a 1.1.0 Caldeira release and 1.0.2 and 1.0.10 trade releases with 8 m and 90 s defaults. Include a 1.0.1 bot entry with a deliberately incorrect digest. Check numeric order, rejection of the invalid package, individual update and restore, cancellation, and a batch preserving the explicit 7 m override and picking up the new 90 s default.
 - Run `smoke.txt` and `admin_navigation.txt` to check the surrounding interface.
+
+### Compare the tracker across three launches
+
+Use the development client on `/Game/BrokenSky/Maps/L_Zone` at 1920 × 1080 with the English UI. Start with a new, empty test UserDir. Keep this same UserDir and `-BSSaveSlot=Test_TrackerRelaunch` for the whole sequence. Run the scripts from `game/Tools/Tests` in order, waiting for each process to exit. If launching Unreal directly, pass the extra flags in the script headers on the command line.
+
+1. `addons_tracker_relaunch_1.txt` takes three notices, saves the hero and uses F1 to set the limit to two and enable Compact Tracker.
+2. `addons_tracker_relaunch_2.txt` requires `-BSContinue`. Check the two visible entries and the overflow indicator. Open the journal image and compare all three names with the first run. The script restores the default limit and disables the add-on.
+3. `addons_tracker_relaunch_3.txt` also requires `-BSContinue`. Check the three visible entries and compare the `BSUIState: quests:` log line across all three runs.
+
+On the second and third launches, verify that the save was continued before the first automatic write. Starting a new game and then issuing `BSSaveLoad` can overwrite the test slot on entering the starting area. Taking new notices also changes the sample.

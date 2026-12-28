@@ -1,5 +1,6 @@
 """Transport policy for the accounts service's connections to Odycer."""
 import logging
+import time
 import socket
 import ssl
 
@@ -10,12 +11,20 @@ class OdycerSocket(ssl.SSLSocket):
     _world_session = False
 
     def close(self):
-        # World.close sends the logout frame and closes directly, outside a
-        # context manager. Send our alert without waiting for the peer to drain
-        # queued world snapshots. Never send a second alert on repeated close.
+        # World.close already queued logout. Closing a Windows socket with
+        # unread snapshots can reset the connection before logout reaches Zig.
+        # Bound the entire drain, including a peer that sends continuously.
         try:
             if self._world_session:
                 self._world_session = False
+                deadline = time.monotonic() + 0.25
+                try:
+                    while (remaining := deadline - time.monotonic()) > 0:
+                        self.settimeout(remaining)
+                        if not self.recv(65536):
+                            break
+                except (TimeoutError, ssl.SSLWantReadError, ssl.SSLZeroReturnError):
+                    pass
                 self.setblocking(False)
                 self.unwrap()
         except OSError:

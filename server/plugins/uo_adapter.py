@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CREATURES_PATH = REPO_ROOT / "game" / "Content" / "BrokenSky" / "Data" / "creatures.json"
 
 SUPPORTED_CAPABILITIES = {
+    "housing.v1": {"apply_mode": "next-start"},
     "creatures.respawn.v1": {"apply_mode": "restart-required"},
     "dungeon.caldeira.v1": {"apply_mode": "next-start"},
     "trade.p2p.v1": {"apply_mode": "next-start"},
@@ -78,6 +79,11 @@ class UOAdapter:
                 "override_respawn_s": settings["respawn_seconds"],
                 "changed": baseline != settings["respawn_seconds"],
             }
+
+        if slot == "player-housing":
+            slots.validate_optional_metadata(package, slots.get_slot(slot))
+            slots.get_slot(slot)["validate"](settings)
+            return {"capability": "housing.v1", "apply_mode": meta["apply_mode"], **settings}
 
         if slot == "dungeon-caldeira":
             return {

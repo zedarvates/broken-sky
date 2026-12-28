@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "Грифон",
+ "Horse||transit": "Лошадь",
+ "Travel routes||transit": "Маршруты",
+ "Arrived||transit": "Прибытие",
+ "Not enough silver||transit": "Не хватает серебра",
+ "Travel unavailable||transit": "Поездка недоступна",
+ "silver||transit": "серебра",
+ "Visit each stop first||transit": "Сначала посетите все остановки",
+ "Balance||transit": "Баланс",
+ "Pay and depart||transit": "Оплатить и отправиться",
+ "Choose a destination||transit": "Выберите пункт назначения",
+ "Payment is collected on arrival.||transit": "Оплата списывается по прибытии.",
+ "Cancel||transit": "Отмена"
+}

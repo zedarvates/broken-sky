@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "グリフォン",
+ "Horse||transit": "馬",
+ "Travel routes||transit": "移動ルート",
+ "Arrived||transit": "到着",
+ "Not enough silver||transit": "銀貨が足りません",
+ "Travel unavailable||transit": "移動できません",
+ "silver||transit": "銀貨",
+ "Visit each stop first||transit": "先に各停留所を訪れてください",
+ "Balance||transit": "所持金",
+ "Pay and depart||transit": "支払って出発",
+ "Choose a destination||transit": "目的地を選択",
+ "Payment is collected on arrival.||transit": "料金は到着時に引き落とされます。",
+ "Cancel||transit": "キャンセル"
+}

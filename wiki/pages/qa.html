@@ -24,6 +24,7 @@
 <div class="meta"><span class="chip">AAA test plan</span><span>18 cases</span><span>Win64</span><span>Solo and private realm</span></div>
 </header>
 <h2 id="campaign">Test campaign</h2>
+<p>28 December 2026 · Development results · <a href="#qa-hud-001">HUD</a> · <a href="#reward-restart">Reward and restart</a> · <a href="#qa-lqa-001">Friends translations</a> · <a href="#language-views">Ten languages</a> · <a href="#qa-hud-002">Glider</a> · <a href="#qa-ui-001-trade">Trade</a> · <a href="#friends-online">Online Friends</a> · <a href="#rendered-duo">Two screens</a> · <a href="#realm-checks">Network simulation</a></p>
 <p>Choose one build and one configuration. Start with the first check in scope. Stop dependent work if it fails. Use a fresh test profile. The plan, build and configuration lock when you record results.</p>
 <section id="sheet" hidden aria-label="Campaign record">
 <div class="fields">
@@ -81,9 +82,9 @@
 </div>
 </details>
 <details id="HUD-01" data-plans="view solo net rc">
-<summary><small>HUD-01</small> Keep travel buttons clear at 720p</summary>
+<summary><small>HUD-01</small> Keep travel buttons clear at 720p and 1080p</summary>
 <div class="procedure">
-<p>At 1280 × 720, inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.</p>
+<p>Run a separate campaign for each resolution, 1280 × 720 and 1920 × 1080. Inspect the lower right on foot, mounted and mid-jump with a fresh profile. Use the three DEV-01 images in Development or capture equivalent views manually in Shipping. Record the visible button count.</p>
 <p><strong>Expected</strong> · No round menu button covers either travel slot or key label. Keep the three views. Track click behaviour separately as described in <a href="#qa-hud-001">QA-HUD-001</a>.</p>
 </div>
 </details>
@@ -210,13 +211,92 @@ pwsh -File game/Tools/Online/run_online.ps1 -Test online_fight -Headless -Lag 20
 <pre><code>python game/Tools/Loc/loc.py check --strict
 python game/Tools/Lang/lang_check.py --strict</code></pre>
 <p>Run the language checks on prepared resources. A fluent reviewer still needs to read the dialogue in context. Record each locale and device separately.</p>
+<h3 id="rendered-duo">Two screens on L_Zone</h3>
+<p>28 December 2026 · Development DLL <code>7042b62a7e98</code> · Two 1280 × 720 clients and a private Unreal server on the same PC, with no added latency or packet loss. All three scripts passed on both clients. All 445 expected values were confirmed and all 107 compared lines agreed. We reviewed 21 screenshot pairs. This build exposed two visual issues. See the follow-up for <a href="#qa-ui-001-trade">trade colours</a> and the <a href="#qa-hud-002">localized glider key</a>.</p>
+<p><b>NET-01 · Combat passed.</b> 233 values, 47 matching lines and eight screenshot pairs. Both clients showed the cast and the boar’s death. Each death notice appeared on the affected player’s screen. Saelis returned to camp first, then Vaenor joined him near Saavi.</p>
+<p><b>NET-02 · Quests passed.</b> 182 values, 48 matching lines and nine screenshot pairs. Hegga’s offer opened only for Saelis. After the hand-in, Vaenor saw his own quest offer in English while Saelis followed a different objective in French.</p>
+<p><b>NET-03 · Trade passed with a visual defect.</b> 30 values, 12 matching lines and four screenshot pairs. Only Vaenor received the invitation. Each player saw the two biscuits on the correct side and the silver amounts reversed. Both panels closed on completion. The logs confirmed final balances of 22 and 10 silver.</p>
+<p>Compare the same moment on Saelis’s screen (French) and Vaenor’s (English). Use separate profiles and a private server. Run <code>online_quests</code>, <code>online_p2p_trade</code> and <code>online_fight</code> with rendering enabled. Keep the two PNGs for each <code>BSNetShot</code> together. Players see different viewpoints and private information.</p>
+<ul>
+<li><b>Quests</b> — Check who has Hegga’s offer, who receives Maera’s rewards and whose tracker changes after each kill.</li>
+<li><b>Trade</b> — For the capture run, add <code>BSNetShot online_trade_</code> followed immediately by the stage name to a copy of script A. Use <code>invite</code> at 31 s, <code>offer</code> at 38 s, <code>locked</code> at 42 s and <code>complete</code> at 49 s. Compare the direction of each offer, the locked state and the final purses.</li>
+<li><b>Combat</b> — Compare the boar’s health and the order of deaths. Check which hero can recover and which controls remain visible on the other client.</li>
+</ul>
+<h3 id="qa-ui-001-trade">QA-UI-001 · Magenta text during trade</h3>
+<p><b>Original finding · DLL <code>7042b62a7e98</code>.</b> Both clients showed magenta lock labels and confirmation instructions. Their logs reported <code>no colour token 'gold.300'</code>. The offered count used the same missing colour.</p>
+<p><a href="../../game/Source/BrokenSky/UI/SBSHudP2PTrade.cpp" target="_blank" rel="noopener">The trade panel</a> now uses <code>thread.300</code> from the <a href="../../game/Content/BrokenSky/Data/ui_tokens.json" target="_blank" rel="noopener">palette</a> for all three elements. It measures the translated heading, lock state and instruction before placing them.</p>
+<p>Run <code>qa_trade_languages</code> with rendering on. Give <a href="../../game/Tools/Tests/qa_trade_languages_a.txt" target="_blank" rel="noopener">Saelis</a> and <a href="../../game/Tools/Tests/qa_trade_languages_b.txt" target="_blank" rel="noopener">Vaenor</a> separate profiles. Each client switches through the same ten languages while both offers remain locked. Check the two status labels, quantity and confirmation line in each pair. Require no missing colour warnings. Confirm once and check that Saelis has 22 silver and one biscuit, Vaenor 10 silver and two biscuits.</p>
+<p><b>Fixed and verified · 28 December 2026 · DLL <code>94600d74d7c4</code>.</b> We reviewed 14 pairs per resolution at 1280 × 720 and 1920 × 1080. The 44 locked views include one French/English pair and ten matching language pairs per resolution. Both status labels, the confirmation line and Saelis’s offered count appeared in gold. No magenta pixels remained in the locked panels and no colour token was missing. Both transactions completed. All 24 expected values and eight server/client comparisons passed per resolution.</p>
+<h3 id="realm-checks">Two-client checks on L_Zone</h3>
+<p><b>6 of 6 scripted runs passed.</b> The checks confirmed all 890 expected values. The server and both clients agreed on all 214 compared lines.</p>
+<p>28 December 2026 · DLL <code>569b875b3577</code> · One private Unreal server and two headless clients on the same PC. Each scenario ran once without simulated impairment and once with 200 ms delay and 5% packet loss. Counts below are per run. Both clients had to join the world and reach the end of their scripts.</p>
+<ul>
+<li><b>NET-01 · Combat</b> — Both runs passed. All 233 expected values were confirmed and all 47 compared lines agreed. Checks covered the same boar’s health and death, both heroes’ recovery and a cancelled cast.</li>
+<li><b>NET-02 · Quests</b> — Both runs passed. All 182 expected values were confirmed and all 48 compared lines agreed. Saelis collected the reward once. Vaenor could not claim the same hand-in. Each hero’s private journal stayed separate.</li>
+<li><b>NET-03 · Trade</b> — Both runs passed. All 30 expected values were confirmed and all 12 compared lines agreed. Saelis finished the trade with 22 silver and one biscuit, Vaenor with 10 silver and two biscuits. An attempted transfer above the purse limit was rejected.</li>
+</ul>
+<p>Check <code>summary.txt</code> for both client completions, errors and world loading. Inspect <code>see.txt</code> for server and client agreement. The <a href="#rendered-duo">rendered runs</a> used a later build. Still check party changes, swapped roles, voluntary trade cancellation and reconnect before signing off the full cases.</p>
+<h3 id="reward-restart">Reward and restart on L_Dev</h3>
+<p>For the data checks in FQA-02 and SAVE-01, use three separate user directories at 1280 × 720. Keep the same DLL. These scripts move the hero to each speaker. The walk to the fountain and selection from the title screen still need an L_Zone run.</p>
+<ol>
+<li>Run <a href="../../game/Tools/Tests/qa_reward.txt" target="_blank" rel="noopener">qa_reward</a> with a new <code>-BSSaveSlot=Test_…</code>. Check Hegga’s offer, the tracker and Maera’s turn-in. Confirm the four gains are unchanged on the next visit. Wait for a normal exit.</li>
+<li>Copy only that test save to the new profile’s empty <code>Saved/SaveGames</code>. Keep the same slot name and add <code>-BSContinue</code>. Run <a href="../../game/Tools/Tests/qa_reward_return.txt" target="_blank" rel="noopener">qa_reward_return</a>. Verify the completed quest and each count before and after speaking to Maera again.</li>
+<li>Run <a href="../../game/Tools/Tests/qa_reward_fresh.txt" target="_blank" rel="noopener">qa_reward_fresh</a> with another empty test slot and no continue flag. Expect zero XP, silver, badges and loaves and a fresh offer. Save the logs and six pictures. Never seed the test from a player save.</li>
+</ol>
+<p><b>28 December 2026 · Data checks passed</b> — Each DLL, <code>13cc51d9c97a</code> and <code>569b875b3577</code>, passed 33 assertions across three launches. Maera offered the next quest on return. The second profile started with empty counters and Hegga offered the first quest again. Each log warned about a missing notice board model on L_Dev. Check the board separately in the valley.</p>
 <h2 id="triage">Bug reports and regression</h2>
 <p><b>Severity measures damage.</b> A crash, lost save, permanent progression block or unmet mandatory requirement is critical. A broken route with a safe detour is major. Harmless flicker is minor. <b>Priority schedules work.</b> Weigh frequency, exposure, recovery and release timing. P0 stops the build, P1 needs a fix before the candidate, P2 targets a planned patch and P3 goes to polish. Escalate critical issues immediately even after a single occurrence.</p>
-<h3 id="qa-hud-001">QA-HUD-001 · Travel buttons overlap at 720p</h3>
+<h3 id="qa-hud-001">QA-HUD-001 · Travel buttons clear in Development</h3>
 <p>On 27 December 2026 the local Development build with DLL <code>e54d32928be7</code> passed DEV-01. The hero walked, rode and jumped. The same three pictures revealed a separate HUD problem.</p>
 <p><b>Reproduce</b> — Run smoke.txt on L_Dev at 1280 × 720 with a fresh profile. Compare the lower right at 4.3, 9.1 and 11.6 seconds with reference DLL <code>b69e8ba933c7</code>. Five round buttons fit beside the travel bar in the reference. In the later capture the first two of seven overlap the mount and glider area.</p>
-<p><b>Impact</b> — The overlap appears in three frames from one run. Click behaviour and other resolutions remain unverified. Proposed triage is minor, P2 for HUD review. Escalate if a control cannot be used.</p>
-<p><b>Retest</b> — Match the original resolution and profile first. Check each travel icon, key label and tooltip, then click near each shared edge. Each click should trigger one intended action. Repeat at 1920 × 1080 and with the public button set. Keep a separate verdict for movement.</p>
+<p><b>Initial impact</b> — Three affected views from one run. Minor, P2. Escalate if a control becomes unusable.</p>
+<p><b>28 December 2026 · Pass on L_Dev</b> — With the menu layout fix in <code>d8e3c8c</code>, DLL <code>13cc51d9c97a</code> kept all seven shortcuts clear in all six movement views. At the default setting, the gap between menu and travel widgets was 6 px at 1280 × 720 and 9 px at 1920 × 1080. Only 720p has a matching capture of the original defect.</p>
+<p>The menu moved clear of the dragged bag. H, Space and both tooltips remained readable. Clicking the horse mounted and dismounted the hero. The first two round buttons opened Character and Skills independently. The locked glider click opened neither window. Check flight with an unlocked glider and repeat with the public button set before signing off Shipping.</p>
+<p><b>New build retest · Pass</b> — DLL <code>569b875b3577</code> passed all six Development runs against the previous test scenarios. The minimum clearances stayed at 6 px and 9 px. All 20 pictures were reviewed. Both sizes now have matching movement captures on the two fixed builds.</p>
+<p><b>Repeat the check</b> — Run the following in PowerShell with the engine configured. Keep the six folders together. The <a href="../../game/Tools/Tests/check_hud_campaign.py" target="_blank" rel="noopener">audit</a> checks the build, inputs and widget bounds. Inspect all 20 PNGs across the six <code>user/Saved/Tests</code> folders for legibility and clipping. Compare movement only against the same resolution and script.</p>
+<pre><code>$dest = "builds/visual/hud-$(Get-Date -Format yyyyMMdd-HHmmss)"
+$rev = git rev-parse --short HEAD
+$tests = @{smoke="smoke"; fit="hud_menu_fit"; edges="qa_hud_edges"}
+foreach ($h in 720,1080) {
+    foreach ($key in "smoke","fit","edges") {
+        python docs/visual-review/pipeline.py "$dest/$key$h" --test "Tools/Tests/$($tests[$key]).txt" --width ([int]($h*16/9)) --height $h --revision $rev --note "QA-HUD-001"
+        if ($LASTEXITCODE) { throw "Inspect $key$h" }
+    }
+}
+python game/Tools/Tests/check_hud_campaign.py $dest</code></pre>
+<p>In <a href="../../game/Tools/Tests/hud_menu_fit.txt" target="_blank" rel="noopener">hud_menu_fit</a> request 1.0, 0.8 and 1.3, then open, drag and close the bag. Read the effective scale from BSUIState because it can be capped. In <a href="../../game/Tools/Tests/qa_hud_edges.txt" target="_blank" rel="noopener">qa_hud_edges</a> check both tooltips and clicks along the former overlap.</p>
+<h3 id="qa-lqa-001">QA-LQA-001 · Friends and visits</h3>
+<p><b>28 December 2026 · Catalogue retest passed</b> — Both strict checks originally found 24 missing strings per language in <a href="../../game/Source/BrokenSky/Net/BSOdycerFriends.cpp" target="_blank" rel="noopener">the Friends panel</a>. Adding 240 translations to <code>code_net.json</code> restored coverage in all ten languages. The compiled snapshot included nine new transit strings. Both checks passed at 4,903 of 4,903 texts per language, with no missing glyphs or argument errors.</p>
+<p>Unreal generated 11 <code>Game.locres</code> files including English. The 24 Friends entries matched their keys in each translated archive and the corresponding strings were present in each compiled resource.</p>
+<p>See the <a href="#language-views">4,907-text review</a> for the next build, including the updated Griffon transit label.</p>
+<h3 id="friends-online">Two-player Friends panel in West Field</h3>
+<p>Open Friends with O in two Development clients connected to the same private Odycer server. Use fresh accounts with one hero each. Keep the visitor on the left and the host on the right. Save both views after each step. The server must confirm each change before the next action.</p>
+<ol>
+<li>Open the panel. Each player sees the other hero and can add a friend.</li>
+<li>Send a friend request. The visitor waits and only the host sees the decision buttons.</li>
+<li>Accept the request. Both heroes can now choose Join.</li>
+<li>Request a visit. Check that the host sees a visit request distinct from the original friend request.</li>
+<li>Decline the visit. Verify that neither hero moved and neither player has a cooldown.</li>
+<li>Request a second visit. The host must give fresh consent.</li>
+<li>Accept. Compare the final positions and check that only the visitor sees a countdown.</li>
+</ol>
+<p><b>28 December 2026 · Online pass in English at 1280 × 720 and 1920 × 1080.</b> The <a href="../../game/Source/BrokenSky/UI/BSWestFriendsProbe.cpp" target="_blank" rel="noopener">Development probe</a> opened the panel through O and activated its actual buttons. On DLL <code>94600d74d7c4</code>, we independently checked the shared 720p run and ran the same scenario at 1080p. Each run used two clients on one PC with a private Zig server (<code>ba743fbd9011</code>) and fresh test accounts. We checked seven screenshot pairs and six server replies per run. Declining a visit preserved both positions and charged no cooldown. The heroes started together and finished one world unit apart. Only the visitor received a 30-minute cooldown. A long-distance visit remains untested. Both clients and the private services exited cleanly.</p>
+<p>The earlier simultaneous launch timed out on the host’s first HTTP request. Both successful runs waited for the first admission before starting the second client. Keep a simultaneous join as a separate stress test. Also check expiration after 60 seconds and the combat restriction independently.</p>
+<p>Keep the shortcut visible in right-to-left text and inspect the longest labels with both action buttons present. French currently uses separate wording in the panel code. Compare the rendered text with the catalogue. Record screenshots and a fluent review before closing the language cases. The private realm trade scenario does not exercise this panel.</p>
+<h3 id="language-views">Ten languages on L_Dev</h3>
+<p><b>28 December 2026 · DLL <code>7042b62a7e98</code> · Catalogue and runtime checks passed.</b> Both strict checks passed for 4,907 texts per language. We read all 11 compiled <code>Game.locres</code> files including English. All 53,977 keys and values matched their archives. In Unreal, all 240 Friends lookups matched and 31 language checks passed, including the return to English.</p>
+<p><b>QA-LQA-002 · Maera and the village register.</b> The quest used conflicting titles for Maera. The German offer sent the player to a geometric square, the Italian journal described a throw instead of a register and the French objective used the wrong article for the fountain. We revised nine entries each in French, Italian, German, Korean and Arabic. Use Maera’s role and house in the glossary to check the quest titles, badge and dialogue.</p>
+<p>Run <a href="../../game/Tools/Tests/qa_languages_live.txt" target="_blank" rel="noopener">qa_languages_live</a> at 1280 × 720 and 1920 × 1080 with a fresh profile for each run. At Hegga’s offer, check the destination and read the last line above the buttons. Accept, open the journal and compare the objective with the tracker. Turn in the quest at Maera and check one badge and two loaves. The script cycles through Russian, Spanish, Brazilian Portuguese, Simplified Chinese, Japanese, French, Italian, German, Korean and Arabic before restoring English.</p>
+<p>For each language compare the offer, journal and bag in <code>user/Saved/Tests</code>. Inspect line breaks, accents, glyph shapes, shortcut order and mixed numbers in Arabic. Record any text left in the previous language after a switch. Check the 24 Friends lookups against the corresponding archive in the engine log. Verify the <a href="#friends-online">online window</a> separately.</p>
+<p><b>Visual review · 30 images.</b> In all ten languages, the offer and objective fit above the rewards, the journal matched the tracker and the bag showed both item icons, two loaves and five silver. The German offer title wrapped to two lines. Arabic letters joined and the bag showed two used slots out of twenty. Previously logged chat lines retained their original languages. These checks cover one quest. Complete a fluent review of the dialogue and the Arabic reading order separately.</p>
+<p><b>Font follow-up · Open.</b> At each resolution, Slate reported the same 60 quest fallback warnings as the earlier 720p quest run for <span lang="zh-Hans">兹 刚 卡 护 说</span> and <span lang="ja">車</span>. The trade logs also mention <span lang="zh-Hans">还</span> and <span lang="ja">聞 歩</span>. Find the affected text in context and check its actual font and shape at native size. A fallback warning alone does not establish a missing glyph on screen.</p>
+<h3 id="qa-hud-002">QA-HUD-002 · Glider shortcut overlaps the mount key</h3>
+<p><b>Original finding · DLL <code>7042b62a7e98</code> · 1280 × 720, scale 1.0.</b> In Korean, the Space label <span lang="ko">스페이스바</span> covered the mount’s H. German <span lang="de">Leertaste</span> and Japanese <span lang="ja">スペース</span> extended past the left edge of the glider button. This appeared on the offer, journal and bag in all three languages in one run. The seven other locales kept the labels separate.</p>
+<p>Compare <code>qa_offer_ko.png</code> with <code>qa_offer_fr.png</code> in the lower right. Check the short key name in <a href="../../game/Source/BrokenSky/Player/BSKeyMap.cpp" target="_blank" rel="noopener">BSKeyMap</a> and the label width in <a href="../../game/Source/BrokenSky/UI/SBSHud.cpp" target="_blank" rel="noopener">PaintSlot</a>. The bar measures each label within the button. Long labels can use two lines or a smaller font. The hit areas are unchanged. Test custom bindings separately and compare the full name in the tooltip and controls.</p>
+<p><b>Fixed and verified · 28 December 2026 · DLL <code>94600d74d7c4</code>.</b> We found the overlap in nine of the 30 original images and in none of the 60 new ones across both resolutions. The H stayed clear. German fits on one line and Japanese and Korean use two. The English hover and click checks passed at both sizes. All 31 language checks and 240 Friends lookups passed per resolution.</p>
+<p>The first 720p offscreen run failed the log check because Unreal could not load hardware cursors. The accepted captures at both sizes used empty cursor paths for those test processes only. Check hardware cursors separately in a window.</p>
+<p>When measuring the gap at scale 1.0, locate the two vertical gold borders first. They sit at x = 981 and 987 at 720p, and x = 1451 and 1459 at 1080p. A simple 1.5× crop lands inside the key at 1080p. Check the strip between the borders for pale lettering at y = 661–668 or 995–1006 respectively. Inspect both labels as well. A blank button could also leave the gap clear.</p>
+<h3 id="qa-workflow">Follow a defect through a fix</h3>
 <ol>
 <li><b>Tester</b> — Record the shortest steps, start state, build, role, time and successful reproductions over attempts. Change one condition at a time. Avoid destructive retries. Link a blocked case to its upstream ticket.</li>
 <li><b>QA lead and developer</b> — Merge duplicates, compare the last good build and assign a fix owner. If the design is ambiguous, ask design to settle the rule and update the case. Keep the original result.</li>

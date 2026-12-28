@@ -1,0 +1,16 @@
+# SAVE-01. Third start on L_Dev, separate fresh Test_ slot without -BSContinue.
+0.5 BSUIScale 1.0
+0.7 BSNpcLog 1
+0.8 BSQuestLog 1
+1.2 BSNpcStart all
+1.4 BSNpcClass cl_knight
+1.8 BSBagExpect xp 0
+1.9 BSQuestExpectSilver 0
+2.0 BSBagExpect count.it_reeves_badge 0
+2.1 BSBagExpect count.it_millwheel_loaf 0
+2.2 BSQuestExpect the_reeves_welcome available
+2.5 BSNpcGoto hegga 250
+3.7 BSNpcTalk hegga
+4.5 shot reward_fresh
+5.5 BSQuestNo
+6.0 quit

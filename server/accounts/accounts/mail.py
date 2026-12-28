@@ -76,7 +76,7 @@ class Mailer:
         self.mode = self.cfg["mode"]
         if self.mode == "folder":
             self.folder = os.path.join(home.path, "outbox")
-            os.makedirs(self.folder, mode=0o700, exist_ok=True)
+            os.makedirs(self.folder, mode=pg.PRIVATE_DIR_MODE, exist_ok=True)
             if not pg.private_folder(self.folder):
                 raise SystemExit("outbox must be private")
         else:

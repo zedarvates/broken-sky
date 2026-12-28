@@ -1,0 +1,342 @@
+{
+  "sources": {
+    "session/West03-other-jobs.png": "737cf7aa0b4727a6bd60853d3750f8e230494dbf4551f3dc55066a16919b3db7",
+    "session/West03-read-jobs.png": "a0869b4b6125bde67c477a90d396d906a880d2f0ad4de18abd2b531c1b925f5c",
+    "session/West03-write-jobs.png": "dfe4c0cf1144534539e3643759532a938d1c172d9686245565d364922522e930",
+    "session/West03-other-bag.png": "2a16bd17f604ed49cbd59c449eee18ca4c50d5dd547896526e8fe5219f9e47a5",
+    "session/West03-read-bag.png": "079e9b4ddd9efd6d2d2b0cdadb27136cc2a1c818b4d10f1e582a54d1a6375476",
+    "session/West03-write-bag.png": "a96d87c00989697d603587b04e0000b5a6bc90c9208d30c403bf98f1cea8da08",
+    "evening/ue0/Saved/Screenshots/WindowsEditor/evening.png": "48a1fbb4ebaae9a914a9cc2dd9058aa0cb1821d4a2def10b698a3ce3b8683b14",
+    "evening/ue1/Saved/Screenshots/WindowsEditor/evening.png": "eeb063244c401f2736834efc9ff6476d0bf413a48a9ffe4b2bd0029ba08c50a6",
+    "evening/ue1/Saved/Screenshots/WindowsEditor/countdown.png": "b0849e3ba30fc0180ee52ba6d0a2be66a290cb42c3a08b1d40400e4ee4392023",
+    "session/West03-write-field.png": "e5be11f90c87336bbf04aae4e0f7bb32d70168503c3f4e4673cd7fec9cda66ff",
+    "session/West03-read-field.png": "34d67578ce054fc0c2f56365c1c4e3fed8d237b367b56f6039bad86ab513eeb5",
+    "session/West03-other-field.png": "875ab984ee0f5648c8744e2b0f57011ed86cdac2ef3a1d49faae9a222ae63187",
+    "atlas/baseline.png": "591afb7c2d198518a3e2cdae6a0341dfa1bd51334a3f3a73a73f83799aea1928",
+    "atlas/rendu/bsach_summary.png": "d2c5c0033299ca88bad3d9930a060c7bd59e5226bc5f76c65d553cf43ad025a2",
+    "atlas/fr/Saved/Tests/fr_resume.png": "0117c54dbafb59ca44b66828dccb0ffd4454117908c991896e87604d715127d5",
+    "atlas/fr/Saved/Tests/fr_aucun.png": "79acafb38f2d45451ed72319cc0493c80689e42b355ee8b87537c23fabee06e9",
+    "atlas/fr/Saved/Tests/fr_recherche.png": "c81630e7ac63546bfb56f5c03bcb0fcd1dd4392041b26fbfb6c368d2f163fa2f",
+    "media/realm-addons/owner.webp": "abaef1efb770869f4ec30496ba619abd76c85d355cb095984c8db12790501306",
+    "media/realm-addons/admin.webp": "9da291c3ab0036b8467dd1ed9224606fe4b6e5c4a85d9e184005a4dbac05c1d7",
+    "media/crypt/en/boss.webp": "7f81c22a8a4ca11a4fad42ff61d096b40c91f2795a4de91aadc3afb94c31f2c4",
+    "media/crypt/en/victory.webp": "00c53ec99cb51f02aac8869f32350604c9f4da442d67f939228595e13d39f82e",
+    "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-unarmed.png": "56ba492eb840f3001cfc48a1a09a5d0cc9632566fb4b191d4583182a2d21c7be",
+    "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-restored.png": "96285ce78717823ade0c1f2d22df7954e1842badd32f75d33d87972decff0f70",
+    "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-before.png": "d85009a94fef4095a9f441475eaf232fbca20d7beb0e109568b449b8203ae634",
+    "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-sheet.png": "3491555ccb6299e44282223af10b283b2ff7ecb06ff9c03856d3de6f35762690",
+    "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-input.png": "e5217aae30fd7fb89affb2c4cd85ef0e63dfa5dc7603ba0832c27a44b0abc670",
+    "bag/ue1/Saved/Screenshots/WindowsEditor/Dawnglade-resumed.png": "96a34f6c1774cbfb2cec03f7f24ea4c650e434a3f0ad34e746bf84d307cb5ad5",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-01.png": "14490bfe677662f9135d0633051d7b0ee8b382642fbfd1b95957b3c3b08eb10c",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-01.png": "fe0ec1dea31f6e8f4e54a7edce071baae7db036f979976717c44f1b5f72da52b",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-03.png": "88540db5bf17590ffcd97dd0aa459197f394b323cca6cff37e60f1ffc89e3cbf",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-03.png": "5315d65c00d72c15622d39e543ee5b1a3df930766d9df243eb574192f79346d5",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-05.png": "8457572263dbbdfe73e8b8a09d5b240d07f8ad16c7c378cb2aa8b9e83cc2ab54",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-05.png": "96f595afc31a6139416a3ddef29a6aa6b5ca151364ed1558f9e4c82eeccd9b1e",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-07.png": "9259a368970003931b0a6cac76600d5d4aaf868441396df0329b49df29ff6678",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-07.png": "eb1c28258dd20095d12173ce4eed732eeaf557166b945c96d62cc547aaabab08",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-09.png": "9c75b3a553dd6cd6d89da2f3c5789a33300519856b7c64cf048fe7eb07a78ac2",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-09.png": "ba981e7ca6cd06020206e0b2f37f4fd9279acf6f0e2df93b776dc179747d6132",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-11.png": "b8a8e5b07678a5782f5bf5bb40b59080771f2d7644c28c60c9c06c323ce8a11f",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-11.png": "f974487f521575b97161e29107700c6697e3670c759275e956522b80acc00f21",
+    "friends/visitor/Saved/Screenshots/WindowsEditor/friends-13.png": "7cf4d0165b5454db3ba8248bbea03d9264b9680b76709d070e801dd50953c05b",
+    "friends/host/Saved/Screenshots/WindowsEditor/friends-13.png": "5ab109dec3882c672e007a3a8ea34d80aa58a418301510f33fe6cc0033718dd2"
+  },
+  "chapters": [
+    {
+      "id": "friends",
+      "ref": "r1798465138 · UE 94600d74d7c4 · Zig ba743fbd9011",
+      "tab": {"en": "Friends", "fr": "Amis"},
+      "title": {"en": "A friend can ask to visit", "fr": "Un ami peut demander à vous rejoindre"},
+      "note": {"en": "Open Friends with O. The visitor on the left adds the host on the right. After accepting the friendship, the host declines a first visit. Neither hero moves and both can still travel. On the second request the host agrees. The visitor arrives one metre away and must wait 30 minutes to travel again. The host can leave immediately.", "fr": "La touche O ouvre la fenêtre des amis. À gauche, le visiteur ajoute l’hôte de droite. L’hôte accepte l’amitié puis refuse une première visite. Les deux héros restent en place, sans délai. À la seconde demande, l’hôte accepte. Le visiteur arrive à un mètre et doit attendre 30 minutes pour repartir. L’hôte reste libre de voyager."},
+      "limit": {"en": "Both clients ran on one PC. A simultaneous map load timed out for the host. This sequence starts the clients one at a time. Both heroes start on the same spot. The visitor’s Join button dims after arrival. Resource names still mix French and English.", "fr": "Les deux clients tournent sur le même PC. L’hôte a perdu sa session au chargement simultané. Ici, les clients démarrent l’un après l’autre. Les héros partent du même point. Le bouton Join du visiteur se grise à l’arrivée. Les noms de ressources mélangent encore français et anglais."},
+      "prompt": {"en": "Read docs/ODYCER_FRIENDS.md and BSOdycerFriends.cpp. With two test accounts capture what each hero sees if a visit request expires or combat starts. Check both server positions and remaining cooldowns. After reconnecting, display the authoritative countdown and keep party invitations separate. Verify both English and French.", "fr": "Lire docs/ODYCER_FRIENDS.md et BSOdycerFriends.cpp. Avec deux comptes de test, capturer les deux écrans quand une demande de visite expire ou qu’un combat commence. Vérifier les positions et les délais côté serveur. À la reconnexion, afficher le décompte du serveur et distinguer l’invitation au groupe. Vérifier en anglais et en français."},
+      "shots": [
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-01.png",
+          "label": {"en": "Visitor · Add friend", "fr": "Visiteur · Ajouter"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-01.png",
+          "label": {"en": "Host · Add friend", "fr": "Hôte · Ajouter"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-03.png",
+          "label": {"en": "Visitor · Request sent", "fr": "Visiteur · Demande envoyée"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-03.png",
+          "label": {"en": "Host · Accept or decline", "fr": "Hôte · Accepter ou refuser"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-05.png",
+          "label": {"en": "Visitor · Join available", "fr": "Visiteur · Visite possible"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-05.png",
+          "label": {"en": "Host · Friend added", "fr": "Hôte · Amitié confirmée"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-07.png",
+          "label": {"en": "Visitor · Waiting", "fr": "Visiteur · En attente"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-07.png",
+          "label": {"en": "Host · Visit request", "fr": "Hôte · Demande de visite"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-09.png",
+          "label": {"en": "Visitor · Can try again", "fr": "Visiteur · Nouvel essai possible"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-09.png",
+          "label": {"en": "Host · Visit declined", "fr": "Hôte · Visite refusée"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-11.png",
+          "label": {"en": "Visitor · New request", "fr": "Visiteur · Nouvelle demande"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-11.png",
+          "label": {"en": "Host · Second decision", "fr": "Hôte · Nouveau choix"}
+        },
+        {
+          "source": "friends/visitor/Saved/Screenshots/WindowsEditor/friends-13.png",
+          "label": {"en": "Visitor · Next visit", "fr": "Visiteur · Délai de visite"}
+        },
+        {
+          "source": "friends/host/Saved/Screenshots/WindowsEditor/friends-13.png",
+          "label": {"en": "Host · Free to travel", "fr": "Hôte · Visite disponible"}
+        }
+      ],
+      "timeline": true,
+      "steps": [
+        {"en": "Nearby", "fr": "À proximité"},
+        {"en": "Request", "fr": "Demande d’amitié"},
+        {"en": "Friends", "fr": "Amis"},
+        {"en": "Visit", "fr": "Visite"},
+        {"en": "Declined", "fr": "Refus"},
+        {"en": "Try again", "fr": "Nouvel essai"},
+        {"en": "Arrival", "fr": "Arrivée"}
+      ],
+      "focus": [
+        440,
+        214,
+        840,
+        506
+      ]
+    },
+    {
+      "id": "workshops",
+      "ref": "r1798454151 · docs/WEST_INTERFACE_03.md",
+      "tab": {"en": "Workshops", "fr": "Ateliers"},
+      "title": {"en": "Two workshops, one stock", "fr": "Deux ateliers, un seul stock"},
+      "note": {"en": "Press K, then open Alchemy from Forge → Skills. B sees both windows side by side. A moved them to opposite corners. After reconnecting, each window returned within 0.2 px of its saved position. Select the third image to check A’s original layout.", "fr": "Appuyez sur K puis ouvrez Alchimie depuis Forge → Compétences. B voit les ateliers côte à côte. A les a déplacés dans deux coins opposés. Après reconnexion, chaque fenêtre retrouve sa position à 0,2 px près. La troisième image montre la disposition de A avant de quitter."},
+      "limit": {"en": "Three launches shared a local user folder. No cross-PC sync or completed crafting transaction was tested here.", "fr": "Les trois lancements partagent un dossier local. Cet essai ne vérifie ni la synchronisation entre PC ni la fabrication complète."},
+      "prompt": {"en": "Read AGENTS.md and docs/WEST_INTERFACE_03.md. In the private UE 5.9 client, show which workshop is waiting for the shared stock reply. Reuse the serialized requests. Test closing Forge during a delayed response, then opening Alchemy. Check the revision and inventory with two test clients. Capture both windows before and after.", "fr": "Lire AGENTS.md et docs/WEST_INTERFACE_03.md. Dans le client privé UE 5.9, indiquer quel atelier attend la réponse sur le stock commun. Réutiliser les requêtes sérialisées. Fermer Forge pendant une réponse retardée, puis ouvrir Alchimie. Vérifier la révision et le sac sur deux clients de test. Capturer les deux fenêtres avant et après."},
+      "shots": [
+        {
+          "source": "session/West03-other-jobs.png",
+          "label": {"en": "B · Default layout", "fr": "B · Disposition par défaut"}
+        },
+        {
+          "source": "session/West03-read-jobs.png",
+          "label": {"en": "A · After reconnecting", "fr": "A · Après reconnexion"}
+        },
+        {
+          "source": "session/West03-write-jobs.png",
+          "label": {"en": "A · Before leaving", "fr": "A · Avant de quitter"}
+        }
+      ]
+    },
+    {
+      "id": "bag",
+      "ref": "r1798454151 · r1798454699 · docs/WEST_INTERFACE_03.md",
+      "tab": {"en": "Bag", "fr": "Sac"},
+      "title": {"en": "The bag remembers its place", "fr": "Le sac retrouve sa place"},
+      "note": {"en": "Press I. The grid holds 48 slots per page and worn gear sits below it. Compare B’s full-size bag on the right with A’s smaller window. A’s saved size was restored and the largest position difference was 0.7 px.", "fr": "Appuyez sur I. La grille affiche 48 cases par page et les pièces portées en dessous. Comparez le grand sac à droite chez B avec la fenêtre réduite de A. La taille de A est conservée et l’écart de position atteint au plus 0,7 px."},
+      "limit": {"en": "48 slots fit on one page. Only the server sets capacity. The earlier run stopped at Alder. The Equipment chapter shows the completed two-client test with the corrected setup.", "fr": "Les 48 cases forment une page. Seul le serveur fixe la capacité. Le premier essai s’est arrêté chez Alder. Le chapitre Équipement montre le parcours corrigé à deux clients."},
+      "prompt": {"en": "Read docs/WEST_INTERFACE_03.md and inspect BSOdycerBag.cpp and the gateway inventory response. Verify the revised Alder setup on an isolated profile. Add a localized reason for a confirmed full-bag refusal. Never infer capacity from the grid. Check double-click, the 49th stack and reconnect against the server receipt.", "fr": "Lire docs/WEST_INTERFACE_03.md, BSOdycerBag.cpp et la réponse d’inventaire de la passerelle. Vérifier la préparation corrigée chez Alder sur un profil isolé. Expliquer dans la langue du joueur un refus de sac plein confirmé. Ne jamais déduire la capacité de la grille. Vérifier double clic, 49e pile et reconnexion avec le reçu serveur."},
+      "shots": [
+        {
+          "source": "session/West03-other-bag.png",
+          "label": {"en": "B · Default layout", "fr": "B · Disposition par défaut"}
+        },
+        {
+          "source": "session/West03-read-bag.png",
+          "label": {"en": "A · After reconnecting", "fr": "A · Après reconnexion"}
+        },
+        {
+          "source": "session/West03-write-bag.png",
+          "label": {"en": "A · Before leaving", "fr": "A · Avant de quitter"}
+        }
+      ]
+    },
+    {
+      "id": "equipment",
+      "ref": "r1798458882 · UE 7042b62a7e98 · Zig ba743fbd9011",
+      "tab": {"en": "Equipment", "fr": "Équipement"},
+      "title": {"en": "The shield returns to the off hand", "fr": "Le bouclier retrouve sa place"},
+      "note": {"en": "The knight keeps the sword throughout. Follow the shield from the bag to the off-hand slot. Four equipment changes were confirmed. At full health the server refused a meal and kept both loaves. Buying and reselling cider cost one silver in total.", "fr": "Le chevalier garde son épée. Suivez le bouclier de la grille à la main secondaire. Le serveur a confirmé quatre changements d’équipement et refusé le repas à pleine santé. Les deux pains sont restés dans le sac. L’achat et la revente du cidre coûtent une pièce au total."},
+      "limit": {"en": "Readback confirmed 9 stacks and 2 silver for the buyer, 8 and 5 for the witness. The shield moved correctly but the tooltip says “Millwheel Loaf / Unequipped”. The badge shot shows shader preparation. The trade views were taken at different times.", "fr": "Après reconnexion, l’acheteur a 9 piles et 2 pièces, le témoin 8 piles et 5 pièces. Le bouclier passe bien dans le sac mais l’infobulle affiche « Millwheel Loaf / Unequipped ». La vue de l’insigne indique une préparation des shaders. Les vues du commerce sont décalées dans le temps."},
+      "prompt": {"en": "Read docs/WEST_INTERFACE_03.md and inspect BSOdycerBag.cpp. Reproduce the incorrect loaf tooltip after removing the shield. Associate the result with the confirmed item ID across inventory reordering. Keep the two loaves at full health. With two disposable clients, verify the shield slot and witness inventory after reconnecting. Capture both tooltips before and after.", "fr": "Lire docs/WEST_INTERFACE_03.md et BSOdycerBag.cpp. Reproduire l’infobulle du pain au retrait du bouclier. Rattacher le résultat à l’identifiant confirmé de l’objet même si le sac est réordonné. Conserver les deux pains à pleine santé. À deux clients de test, vérifier la main secondaire et le sac du témoin après reconnexion. Capturer les deux infobulles avant et après."},
+      "shots": [
+        {
+          "source": "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-unarmed.png",
+          "label": {"en": "Shield in the bag", "fr": "Bouclier dans le sac"}
+        },
+        {
+          "source": "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-restored.png",
+          "label": {"en": "Shield equipped", "fr": "Bouclier équipé"}
+        },
+        {
+          "source": "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-before.png",
+          "label": {"en": "Badge equipped", "fr": "Insigne équipé"}
+        },
+        {
+          "source": "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-sheet.png",
+          "label": {"en": "Character sheet", "fr": "Fiche du chevalier"}
+        },
+        {
+          "source": "bag/ue0/Saved/Screenshots/WindowsEditor/Dawnglade-input.png",
+          "label": {"en": "Buyer · After resale", "fr": "Acheteur · Après revente"}
+        },
+        {
+          "source": "bag/ue1/Saved/Screenshots/WindowsEditor/Dawnglade-resumed.png",
+          "label": {"en": "Witness · Separate bag", "fr": "Témoin · Sac distinct"}
+        }
+      ],
+      "steps": [
+        {"en": "Shield", "fr": "Bouclier"},
+        {"en": "Badge", "fr": "Insigne"},
+        {"en": "Trade", "fr": "Commerce"}
+      ]
+    },
+    {
+      "id": "presence",
+      "ref": "r1798459747 · UE 7042b62a7e98 · Zig ba743fbd9011 · docs/SOIREE.md",
+      "tab": {"en": "F1 & F10", "fr": "F1 et F10"},
+      "title": {"en": "Who controls a safe logout?", "fr": "Qui décide de la déconnexion sûre ?"},
+      "note": {"en": "The private server restarted. Two fresh TLS connections recovered the same party and all six inventory rows per hero. Both Unreal clients then connected. F1 shows the administrator’s rules and F10 the player’s logout options. Select the third image to see the countdown.", "fr": "Après redémarrage du serveur privé, deux nouvelles connexions TLS ont retrouvé le même groupe et les six lignes de chaque inventaire. Les deux clients Unreal se sont ensuite connectés. F1 montre les règles de l’administrateur, F10 les choix de sortie du joueur. La troisième image montre le compte à rebours."},
+      "limit": {"en": "The first test stopped at login. The new run let the earlier sessions close before launching the two clients. Both exited with code 0 on one PC. The F1 and F10 captures still mix languages. An asterisk marks a saved rule with no effect in this context.", "fr": "Le premier essai s’était arrêté à la connexion. Le nouveau a laissé les sessions précédentes se fermer avant de lancer les clients. Les deux processus ont quitté avec le code 0 sur un seul PC. F1 et F10 mélangent encore deux langues. Un astérisque signale une règle sans effet dans ce contexte."},
+      "prompt": {"en": "Read AGENTS.md and docs/SOIREE.md. In West Field, show the authoritative reason for waiting in F10 and distinguish combat from the departure countdown. Inspect the presence response first. If a reason is missing, specify a backward-compatible field. Test cancellation, reconnection and non-admin access on two isolated clients. Capture F1 and F10 in EN and FR.", "fr": "Lire AGENTS.md et docs/SOIREE.md. Dans West Field, afficher dans F10 le motif d’attente confirmé par le serveur et distinguer combat et compte à rebours. Examiner la réponse de présence. Si le motif manque, spécifier un champ rétrocompatible. Tester annulation, reconnexion et accès sans privilège sur deux clients isolés. Capturer F1 et F10 en anglais et en français."},
+      "shots": [
+        {
+          "source": "evening/ue0/Saved/Screenshots/WindowsEditor/evening.png",
+          "label": {"en": "F1 · Administrator", "fr": "F1 · Administration"}
+        },
+        {
+          "source": "evening/ue1/Saved/Screenshots/WindowsEditor/evening.png",
+          "label": {"en": "F10 · Player", "fr": "F10 · Joueur"}
+        },
+        {
+          "source": "evening/ue1/Saved/Screenshots/WindowsEditor/countdown.png",
+          "label": {"en": "F10 · Countdown", "fr": "F10 · Compte à rebours"}
+        }
+      ]
+    },
+    {
+      "id": "quest",
+      "ref": "r1798454151 · r1798454451 · docs/ODYCER_FIRST_VICTORY.md",
+      "tab": {"en": "First quest", "fr": "Première quête"},
+      "title": {"en": "From Hegga to Maera", "fr": "De Hegga à Maera"},
+      "note": {"en": "Watch the objective in the upper right. A accepted once with F, then reconnected without accepting again. B pressed E and F together and sent one acceptance. No extra dialogue request was recorded.", "fr": "Regardez l’objectif en haut à droite. A a accepté une fois avec F puis a repris sans nouvelle acceptation. B a appuyé sur E et F ensemble et envoyé une seule acceptation. Aucun dialogue supplémentaire enregistré."},
+      "limit": {"en": "Separate HTTP/TLS test, no Unreal footage of the fight. Two attackers and a healer who restored 15 HP each earned 5 silver. The spectator stayed at 5 silver with the quest active. All four journals survived restart.", "fr": "Essai HTTP/TLS distinct, sans capture Unreal du combat. Les deux attaquants et le soigneur qui a rendu 15 PV ont gagné chacun 5 pièces d’argent. Le témoin reste à 5 avec la quête active. Les quatre journaux ont survécu au redémarrage."},
+      "prompt": {"en": "Read docs/ODYCER_FIRST_VICTORY.md. Add a private localized receipt for First Victory using the confirmed personal journal. Check whether the gateway exposes contribution type before displaying it. Test two attackers, a non-attacking healer, a spectator, replay and restart. Never grant credit locally. Capture the objective and each confirmed outcome.", "fr": "Lire docs/ODYCER_FIRST_VICTORY.md. Ajouter un reçu privé traduit pour Première victoire à partir du journal personnel confirmé. Vérifier que la passerelle expose le type de contribution avant de l’afficher. Tester deux attaquants, un soigneur sans attaque, un témoin, un rejeu et un redémarrage. Ne jamais attribuer de crédit local. Capturer l’objectif et chaque résultat confirmé."},
+      "shots": [
+        {
+          "source": "session/West03-write-field.png",
+          "label": {"en": "A · Before accepting", "fr": "A · Avant acceptation"}
+        },
+        {
+          "source": "session/West03-read-field.png",
+          "label": {"en": "A · Returning", "fr": "A · Retour"}
+        },
+        {
+          "source": "session/West03-other-field.png",
+          "label": {"en": "B · E + F", "fr": "B · E + F"}
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "ref": "27.12 · L_Dev · game/Tools/Tests/achievements.txt",
+      "tab": {"en": "Achievements", "fr": "Succès"},
+      "title": {"en": "From a record to an achievement atlas", "fr": "Du bilan à l’atlas des succès"},
+      "note": {"en": "The old Record page lists totals. The new summary shows individual goals and progress by category. Open Trophies, Guild or Statistics along the bottom. This pair compares two versions of the same menu route at 1280 × 720.", "fr": "L’ancien bilan énumère des totaux. Le nouveau résumé présente les objectifs et la progression par catégorie. Les onglets du bas ouvrent les trophées, la guilde et les statistiques. Cette paire compare deux versions du même parcours à 1 280 × 720."},
+      "limit": {"en": "Solo development map. The third view is a later French capture. Realm achievements and Odycer titles use separate paths.", "fr": "Carte de développement en solo. La troisième vue vient d’un essai ultérieur en français. Les succès du royaume et les titres Odycer suivent des parcours distincts."},
+      "prompt": {"en": "Read game/Tools/Tests/achievements.txt and docs/ODYCER_CLIENT.md. Audit how a confirmed Dawn Crypt title could link to its achievement. Preserve the existing solo atlas and separate profiles. If stable identifiers are absent, document the mapping needed. Test a locked title, a confirmed victory and reconnect. Capture the old and new detail views.", "fr": "Lire game/Tools/Tests/achievements.txt et docs/ODYCER_CLIENT.md. Étudier le lien entre un titre confirmé de la crypte et son succès. Préserver l’atlas solo et séparer les profils. Si les identifiants stables manquent, documenter la correspondance nécessaire. Tester un titre verrouillé, une victoire confirmée et la reconnexion. Capturer la fiche avant et après."},
+      "shots": [
+        {
+          "source": "atlas/baseline.png",
+          "label": {"en": "Before · Record", "fr": "Avant · Bilan"}
+        },
+        {
+          "source": "atlas/rendu/bsach_summary.png",
+          "label": {"en": "After · Achievements", "fr": "Après · Succès"}
+        },
+        {
+          "source": "atlas/fr/Saved/Tests/fr_resume.png",
+          "label": {"en": "French summary", "fr": "Résumé français"}
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "ref": "27.12 · L_Dev · game/Tools/Tests/ach_fr_search.txt",
+      "tab": {"en": "Search", "fr": "Recherche"},
+      "title": {"en": "Search achievements by keyword", "fr": "Rechercher un succès par mot-clé"},
+      "note": {"en": "Type “quêtez”, delete the last letter and press Enter. The empty list fills with matching achievements. A separate local two-client check recorded 18 successful expectations and four pictures in French.", "fr": "Saisissez « quêtez », effacez la dernière lettre et appuyez sur Entrée. Les succès correspondants remplacent la liste vide. Un essai local distinct à deux clients a enregistré 18 contrôles réussis et quatre captures en français."},
+      "limit": {"en": "Both images come from the French solo run. The two-client run used one machine without simulated latency or loss.", "fr": "Les deux vues viennent de la session solo en français. Les deux clients ont tourné sur le même PC sans latence ni perte simulée."},
+      "prompt": {"en": "Read ach_fr_search.txt and ach_fr_a.txt / ach_fr_b.txt in game/Tools/Tests. Add a local clear-filter shortcut that preserves the selected category. Verify accented text, keyboard focus, zero matches and isolation between clients. Capture both languages at 1280 × 720.", "fr": "Lire ach_fr_search.txt et ach_fr_a.txt / ach_fr_b.txt dans game/Tools/Tests. Ajouter un raccourci local pour effacer le filtre en conservant la catégorie. Vérifier accents, focus clavier, liste vide et isolation entre clients. Capturer les deux langues à 1 280 × 720."},
+      "shots": [
+        {
+          "source": "atlas/fr/Saved/Tests/fr_aucun.png",
+          "label": {"en": "quêtez · No matches", "fr": "quêtez · Aucun résultat"}
+        },
+        {
+          "source": "atlas/fr/Saved/Tests/fr_recherche.png",
+          "label": {"en": "quête · Matches", "fr": "quête · Résultats"}
+        }
+      ]
+    },
+    {
+      "id": "realm",
+      "ref": "603d78d · server/plugins/ADMIN.md",
+      "tab": {"en": "Delegation", "fr": "Délégation"},
+      "title": {"en": "Who can edit the quest tracker?", "fr": "Qui peut régler le suivi des quêtes ?"},
+      "note": {"en": "On an Unreal development realm, the owner delegates the tracker to all administrators. The administrator can then preview one visible quest. During the recorded test the limit went from 3 to 2 to 1 and back to 2. All three quests remained in the journal.", "fr": "Sur un royaume Unreal de développement, le propriétaire délègue le suivi à tous les administrateurs. L’administrateur peut alors prévisualiser une seule quête. Durant le test, la limite est passée de 3 à 2 puis à 1 et de nouveau à 2. Le journal conserve les trois quêtes."},
+      "limit": {"en": "Two roles on an Unreal realm. These permissions are independent of the private Zig profile and the standalone configuration feed.", "fr": "Deux rôles sur un royaume Unreal. Ces droits sont indépendants du profil privé Zig et du catalogue de configuration du mode autonome."},
+      "prompt": {"en": "Read server/plugins/ADMIN.md. In realm F1, explain a denied update after the owner revokes delegation while a draft is open. Refresh the authoritative revision, keep an unsent draft visibly separate and never retry silently. Test owner, administrator and ordinary player across reconnect. Capture the refusal and the refreshed panel.", "fr": "Lire server/plugins/ADMIN.md. Dans F1 du royaume, expliquer le refus si le propriétaire retire la délégation pendant une modification. Relire la révision serveur, distinguer le brouillon non envoyé et ne jamais réessayer silencieusement. Tester propriétaire, administrateur et joueur après reconnexion. Capturer le refus puis le panneau actualisé."},
+      "shots": [
+        {
+          "source": "media/realm-addons/owner.webp",
+          "label": {"en": "Owner · Grade 6", "fr": "Propriétaire · Grade 6"}
+        },
+        {
+          "source": "media/realm-addons/admin.webp",
+          "label": {"en": "Administrator · Grade 5", "fr": "Administrateur · Grade 5"}
+        }
+      ]
+    },
+    {
+      "id": "crypt",
+      "ref": "3409194 · docs/ODYCER_CLIENT.md",
+      "tab": {"en": "Dawn Crypt", "fr": "Crypte"},
+      "title": {"en": "Four heroes face the Dawn Keeper", "fr": "Quatre héros face au gardien"},
+      "note": {"en": "Four private Unreal clients enter together. The boss bar gives way to the victory notice. Each hero earns 5 gold and 20 XP. Press K to return, J to check the achievement and C to equip the title.", "fr": "Quatre clients Unreal privés entrent ensemble. Le bandeau de victoire remplace la barre du gardien. Chaque héros gagne 5 pièces d’or et 20 XP. K permet de revenir, J de consulter le succès et C d’équiper le titre."},
+      "limit": {"en": "Archived Dawn Crypt sequence on one PC. Caldeira’s encounter editor and loot rules are separate. No new dungeon run or LAN check here.", "fr": "Séquence archivée de la crypte sur un PC. L’éditeur de rencontres et le butin de Caldeira sont distincts. Aucun nouveau parcours ni essai LAN ici."},
+      "prompt": {"en": "Read docs/ODYCER_CLIENT.md and BSOdycerCrypt.cpp. Add a personal victory recap after returning to the valley. Show confirmed amounts only, deduplicate by a stable server receipt and specify a contract extension if none exists. With four test clients, check a disconnect during victory and replay after restart. Capture the fight, return and title.", "fr": "Lire docs/ODYCER_CLIENT.md et BSOdycerCrypt.cpp. Ajouter un bilan personnel au retour dans la vallée. Afficher les montants confirmés, dédoublonner par reçu serveur stable et spécifier une extension du contrat si nécessaire. Avec quatre clients de test, vérifier une coupure à la victoire et un rejeu après redémarrage. Capturer combat, retour et titre."},
+      "shots": [
+        {
+          "source": "media/crypt/en/boss.webp",
+          "label": {"en": "Dawn Keeper", "fr": "Gardien"}
+        },
+        {
+          "source": "media/crypt/en/victory.webp",
+          "label": {"en": "Victory · +5 gold · +20 XP", "fr": "Victoire · +5 or · +20 XP"}
+        }
+      ]
+    }
+  ]
+}

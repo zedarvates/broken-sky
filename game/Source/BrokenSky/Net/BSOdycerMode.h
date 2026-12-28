@@ -1,8 +1,8 @@
 #pragma once
-
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "BSOdycerZone.h"
+#include "BSOdycerDawn.h"
 #include "BSOdycerMode.generated.h"
 
 struct FBSNetAnswer;
@@ -24,8 +24,18 @@ public:
 #endif
 
 private:
+	TSharedPtr<class FBSOdycerFriends> FriendsPanel;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	void ToggleRules();
+	void EveningCommand(FString Action);
+	void ToggleEvening();
+	TSharedPtr<class SBSOdycerLogout> EveningPanel;
+	double EveningNext = 0., EveningRetryUntil = 0.;
+	bool bEveningPending = false, bEveningCursor = false;
+	FString EveningQueued;
+	int32 EveningStep = 0;
+	double EveningAt = 0.;
+	bool bEveningConfirmed = false;
 	void CloseRules();
 	TSharedPtr<class SWidget> RulesPanel;
 	uint32 RulesRequest = 0;
@@ -55,11 +65,20 @@ private:
 	bool bLastBlocked = false, bShowPeers = false;
 #endif
 	friend class ABSOdycerHUD;
+	friend struct FBSOdycerMending;
+	FString MendTarget, MendCast;
+	double MendStarted = 0., MendRead = 0.;
 	TSet<FString> PartyIds;
+	FBSOdycerDawn Dawn;
+	bool DawnProbePaid = false;
 	struct FCryptUnit
 	{
 		FVector Feet = FVector::ZeroVector;
 		int32 Kind = 0, HP = 0, MaxHP = 0;
+		int32 Channel = 0, Held = 0, Protection = 0;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		int32 Look = 0, Swing = 0;
+#endif
 	};
 	TMap<FString, FCryptUnit> CryptUnits;
 	TMap<FString, TWeakObjectPtr<class ASkeletalMeshActor>> CryptModels;
@@ -74,6 +93,18 @@ private:
 	void ReadCrypt(const FBSNetAnswer& Reply, const FString& Action);
 	bool RenderCrypt(float Delta);
 	void ClearCrypt();
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	struct FTakeState
+	{
+		int32 Swing = 0;
+		double Began = 0., Flash = 0., End = 0.;
+		FVector Aim = FVector::ZeroVector;
+	};
+	TMap<FString, FTakeState> TakeStates;
+	double TakeStart = 0.;
+	bool bFilmTake = false;
+	bool RenderCryptTake(float Delta, const FVector& Floor);
+#endif
 	friend class SBSOdycerMarket;
 	friend class SBSOdycerRules;
 	struct FMarketRow
@@ -234,7 +265,8 @@ private:
 	int32 ShopSequence = 0;
 	bool bShopOpen = false, bShopProbe = false, bVisitShop = false;
 	FVector QuestPoint = FVector::ZeroVector;
-	FString QuestPhase, Journal;
+	FString QuestPhase, Journal, FirstVictory;
+	double NextVictoryRead = 0.;
 	int32 TestDirection = 0;
 	bool bResumeProbe = false, bPeerStarted = false;
 	double Started = 0, NextInput = 0, ReadyAt = 0;

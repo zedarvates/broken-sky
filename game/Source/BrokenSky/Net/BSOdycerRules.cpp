@@ -19,6 +19,7 @@
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
+#include "BSOdycerEvening.h"
 
 namespace BSOdycerRules
 {
@@ -75,6 +76,12 @@ public:
 		// This panel is created only after the server authorizes the F1 rules request.
 		Tabs->AddSlot().Padding(3.f)
 		[
+			SNew(SButton).Text(FText::FromString(TEXT("Multijoueur"))).IsFocusable(false)
+			.IsEnabled_Lambda([this]{return !bWaiting && !bStale;})
+			.OnClicked(this, &SBSOdycerRules::OpenEvening)
+		];
+		Tabs->AddSlot().Padding(3.f)
+		[
 			SNew(SButton).Text(FText::FromString(TEXT("H\u00f4tel des ventes"))).IsFocusable(false)
 			.IsEnabled_Lambda([this]() { return !bWaiting; })
 			.OnClicked_Lambda([this]()
@@ -109,7 +116,8 @@ public:
 				]
 			]
 		];
-		SelectGroup(First);
+		if (FApp::IsUnattended() && FParse::Param(FCommandLine::Get(), TEXT("BSEveningAdminProbe"))) OpenEvening();
+		else SelectGroup(First);
 	}
 
 private:
@@ -119,6 +127,16 @@ private:
 	TSharedPtr<STextBlock> Status;
 	int32 Selected = INDEX_NONE;
 	bool bWaiting = false, bStale = false;
+
+	FReply OpenEvening()
+	{
+		Selected = INDEX_NONE;
+		Rows->ClearChildren();
+		if (Mode.IsValid())
+			Rows->AddSlot()[SNew(SBox).HeightOverride(280.f)[SNew(SBSOdycerEvening, Mode.Get())]];
+		Status->SetText(FText::GetEmpty());
+		return FReply::Handled();
+	}
 
 	int32 Current(int32 Index) const
 	{

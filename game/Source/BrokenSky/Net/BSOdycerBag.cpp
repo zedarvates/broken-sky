@@ -2,6 +2,8 @@
 
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 #include "UI/SBSHud.h"
+#include "UI/BSWestWindow.h"
+#include "UI/BSProfessions.h"
 #include "UI/BSUINews.h"
 #include "Items/BSItemTypes.h"
 #include "UI/BSUISettings.h"
@@ -330,6 +332,10 @@ public:
 	void Construct(const FArguments&, ABSOdycerMode* InMode)
 	{
 		Owner = InMode;
+		Position.Pose = {.98f, .97f, 1.f};
+		if (!InMode->bResumeProbe && !InMode->bBagInputProbe && InMode->HonorRole < 0)
+			Position.Load(InMode->Hero, TEXT("Bag"), FVector2f(.98f, .97f),
+				InMode->BagLayout.IsEmpty() ? &InMode->BagLayout : nullptr);
 		SetVisibility(InMode->bResumeProbe ? EVisibility::HitTestInvisible : EVisibility::Visible);
 		Kit.Load(false);
 		CharacterGroup = Kit.Group(TEXT("win.character"));
@@ -357,10 +363,35 @@ public:
 			!FFileHelper::LoadFileToString(Text, *FPaths::Combine(FPaths::ProjectContentDir(), TEXT("BrokenSky/Data/items.json"))) ||
 			!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root)) return;
 		const UBSUISettings* Config = UBSUISettings::Get();
-		Catalog.Load(Root, Config->ItemIconByKind, Config->ItemIcons, 1, Config->BagStack);
+		// The workshop has its own catalogue. Add visual records only, never
+		// manufacture inventory entries or derive an action id from an icon.
+		TMap<FName,FName> Icons = Config->ItemIcons;
+		TArray<TSharedPtr<FJsonValue>> Records = Root->GetArrayField(TEXT("items"));
+		auto AddIcon = [&](FName Key, const FString& Label, FName Icon)
+		{
+			auto Record = MakeShared<FJsonObject>();
+			Record->SetStringField(TEXT("id"), Key.ToString());
+			Record->SetStringField(TEXT("name"), Label);
+			Records.Add(MakeShared<FJsonValueObject>(Record));
+			Icons.Add(Key, Icon);
+		};
+		AddIcon(TEXT("west_unknown"), FString(), TEXT("icon_ui_bag"));
+		const TCHAR* Books[] = {TEXT("professions.json"), TEXT("professions_practice.json")};
+		for (int32 Book = 0; Book < 2; ++Book)
+		{
+			TSharedPtr<FJsonObject> Jobs;
+			TArray<FString> Products;
+			if (!FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir()/TEXT("BrokenSky/Data")/Books[Book])) ||
+				!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Jobs) || !Jobs ||
+				!Jobs->TryGetStringArrayField(TEXT("items"), Products) || Products.Num() != 16) continue;
+			for (int32 I = 0; I < Products.Num(); ++I)
+				AddIcon(FName(*FString::Printf(TEXT("west_product_%d"), Book*16+I)), Products[I], BSProfessions::RecipeIcon(Book*16+I));
+		}
+		Root->SetArrayField(TEXT("items"), Records);
+		Catalog.Load(Root, Config->ItemIconByKind, Icons, 1, Config->BagStack);
 		for (const auto& Pair : Catalog.GetItems())
 		{
-			// A duplicate or missing name cannot safely choose art. Retain the text view.
+			// Ambiguous artwork uses a neutral icon with the server label in the tooltip.
 			const FString& Name = Pair.Value.Name;
 			if (FName* Match = Art.Find(Name)) *Match = NAME_None;
 			else Art.Add(Name, Pair.Key);
@@ -389,14 +420,19 @@ public:
 
 	bool Read(const TArray<TSharedPtr<FJsonValue>>& Items, ABSOdycerMode& Mode)
 	{
+		Selection.Clear();
+		if (Group().RepeatCount != BSWestInput::PageSize || !Catalog.NumItems()) return false;
 		Dragged.Reset();
 		PaintedSale.Reset();
 		Focus = INDEX_NONE;
 		View = FBSBagReview();
 		View.Silver = Mode.BagSilver;
-		View.Slots.SetNum(Group().RepeatCount);
+		int32 Used = 0;
+		for (bool Equipped : Mode.BagWorn) if (!Equipped) ++Used;
+		View.Slots.SetNum(BSWestInput::DisplayCells(Used));
 		Loose.Init(INDEX_NONE, View.Slots.Num());
 		Worn.Reset();
+		Materials.Reset();
 		bSheetPainted = false;
 		SheetRows.Reset();
 		SheetSlots.Reset();
@@ -450,9 +486,12 @@ public:
 		for (int32 I = 0; I < Items.Num(); ++I)
 		{
 			const FJsonObject& Row = *Items[I]->AsObject();
-			const FName IconId = Art.FindRef(Row.GetStringField(TEXT("name")));
+			FName IconId = Art.FindRef(Row.GetStringField(TEXT("name")));
+			if (IconId.IsNone()) IconId = TEXT("west_unknown");
 			int32 Count = 0;
-			if (IconId.IsNone() || !Row.TryGetNumberField(TEXT("quantity"), Count) || Count < 1) return false;
+			if (!Row.TryGetNumberField(TEXT("quantity"), Count) || Count < 1) return false;
+			// Inventory v5, ItemType.material. Art and translated labels are not action IDs.
+			if (Row.GetIntegerField(TEXT("kind")) == 3 && !Mode.BagWorn[I]) Materials.Add(I);
 			Rows.Add(FBSUIBagSlot{IconId, Count});
 			if (Mode.BagWorn[I])
 			{
@@ -473,7 +512,7 @@ public:
 					SheetRows[Index] = I;
 					auto& Piece = CharacterSheet.Gear[Index];
 					Piece.ItemId = IconId;
-					Piece.Name = Item->Name;
+					Piece.Name = Item->Name.IsEmpty() ? Row.GetStringField(TEXT("name")) : Item->Name;
 					Piece.Icon = Item->Icon;
 				}
 			}
@@ -487,11 +526,8 @@ public:
 			if (Mode.BagWorn[I]) continue;
 			const FString& Id = Mode.BagIds[I];
 			const int32* Saved = Mode.BagLayout.Find(Id);
-			if (Saved && Loose.IsValidIndex(*Saved) && Loose[*Saved] == INDEX_NONE)
-			{
-				Loose[*Saved] = I;
+			if (Saved && BSWestInput::Place(Loose.GetData(), Loose.Num(), I, *Saved, false) != INDEX_NONE)
 				Next.Add(Id, *Saved);
-			}
 		}
 		for (int32 I = 0; I < Items.Num(); ++I)
 		{
@@ -499,8 +535,8 @@ public:
 			const FString& Id = Mode.BagIds[I];
 			if (!Next.Contains(Id))
 			{
-				const int32 Cell = Loose.IndexOfByKey(INDEX_NONE);
-				Loose[Cell] = I;
+				const int32 Cell = BSWestInput::Place(Loose.GetData(), Loose.Num(), I, INDEX_NONE, true);
+				if (Cell == INDEX_NONE) return false;
 				Next.Add(Id, Cell);
 			}
 			View.Slots[Next[Id]] = Rows[I];
@@ -516,6 +552,12 @@ public:
 
 	virtual FReply OnMouseMove(const FGeometry& G, const FPointerEvent& E) override
 	{
+		if (Position.bDragging && HasMouseCapture())
+		{
+			Position.Move(FVector2f(G.AbsoluteToLocal(E.GetScreenSpacePosition())), FVector2f(G.GetLocalSize()), Group().Size, ScaleFor(G));
+			Invalidate(EInvalidateWidgetReason::Paint);
+			return FReply::Handled();
+		}
 		const FVector2f P = LocalPoint(G, E);
 		Focus = Hit(P);
 		SheetPointer = SheetPoint(G, E);
@@ -533,8 +575,22 @@ public:
 		Pointer = FVector2f(-1.f, -1.f);
 	}
 
+	virtual FReply OnMouseButtonDoubleClick(const FGeometry& G, const FPointerEvent& E) override
+	{
+		if (E.GetEffectingButton() != EKeys::LeftMouseButton) return OnMouseButtonDown(G, E);
+		auto* Mode = Owner.Get();
+		const FVector2f P = LocalPoint(G, E);
+		const bool OnBag = Inside(P) && !InSheet(SheetPoint(G, E)) && !InVendor(VendorPoint(G, E));
+		const int32 Row = OnBag ? Hit(P) : INDEX_NONE;
+		if (Selection.Take(Row, Mode && !Materials.Contains(Row) && Mode->BagCanAct() && Dragged.IsEmpty() &&
+			Mode->BagCursor == Row && Mode->BagIds.IsValidIndex(Row)))
+			Mode->ActOnItem(Row, false);
+		return OnBag ? FReply::Handled() : FReply::Unhandled();
+	}
+
 	virtual FReply OnMouseButtonDown(const FGeometry& G, const FPointerEvent& E) override
 	{
+		Selection.Clear();
 		const FVector2f P = LocalPoint(G, E);
 		ABSOdycerMode* Mode = Owner.Get();
 		if (!Mode || Mode->bResumeProbe) return FReply::Unhandled();
@@ -548,8 +604,12 @@ public:
 			else if (bSheetPainted && SheetRows.IsValidIndex(Index) && SheetRows[Index] != INDEX_NONE && Dragged.IsEmpty() && Mode->BagCanAct())
 			{
 				const int32 Row = SheetRows[Index];
-				if (E.GetEffectingButton() == EKeys::RightMouseButton && Mode->BagWorn[Row]) Mode->ActOnItem(Row, false);
-				else if (E.GetEffectingButton() == EKeys::LeftMouseButton) Mode->BagCursor = Row;
+				const bool Remove = E.GetEffectingButton() == EKeys::RightMouseButton && Mode->BagWorn[Row];
+				if (E.GetEffectingButton() == EKeys::LeftMouseButton || (Remove && Mode->ActOnItem(Row, false)))
+				{
+					Focus = INDEX_NONE;
+					SelectRow(*Mode, Row);
+				}
 			}
 			return FReply::Handled();
 		}
@@ -562,12 +622,15 @@ public:
 			Mode->ToggleBag();
 			return FReply::Handled();
 		}
+		if (Left && !ShowSheet() && !Mode->HasVendorPanel() &&
+			Position.Begin(FVector2f(G.AbsoluteToLocal(E.GetScreenSpacePosition())), P, Group().Size, Layout(G).GetTranslation()))
+			return FReply::Handled().CaptureMouse(SharedThis(this));
 		const int32 Row = Hit(P);
 		if (!Mode->BagCanAct() || !Mode->BagIds.IsValidIndex(Row) || !Dragged.IsEmpty()) return FReply::Handled();
-		Focus = Mode->BagCursor = Row;
-		Mode->BagPage = Row / Mode->BagPageSize;
-		Mode->GearResult.Reset();
-		if (E.GetEffectingButton() == EKeys::RightMouseButton) Mode->ActOnItem(Row, false);
+		Focus = Row;
+		SelectRow(*Mode, Row);
+		if (Left) Selection.Select(Row);
+		if (E.GetEffectingButton() == EKeys::RightMouseButton && !Materials.Contains(Row)) Mode->ActOnItem(Row, false);
 		if (Left && !Mode->BagWorn[Row])
 		{
 			Dragged = Mode->BagIds[Row];
@@ -583,10 +646,17 @@ public:
 		const FString Id = Dragged;
 		Dragged.Reset();
 		ABSOdycerMode* Mode = Owner.Get();
+		if (Position.bDragging)
+		{
+			Position.bDragging = false;
+			if (Mode) Position.Save(&Mode->BagLayout);
+			return FReply::Handled().ReleaseMouseCapture();
+		}
 		if (!Id.IsEmpty() && Mode && Mode->BagCanAct())
 		{
 			const int32 From = Loose.IndexOfByKey(Mode->BagIds.IndexOfByKey(Id));
-			const int32 To = SBSBagWindow::SlotAt(Group(), LocalPoint(G, E), Loose.Num());
+			const int32 To = CellAt(LocalPoint(G, E));
+			if (To != From) Selection.Clear();
 			if (Loose.IsValidIndex(From) && Loose[From] != INDEX_NONE && Loose.IsValidIndex(To) && To != From)
 			{
 				Loose.Swap(From, To);
@@ -594,6 +664,7 @@ public:
 				Mode->BagLayout.Add(Id, To);
 				if (Loose[From] != INDEX_NONE) Mode->BagLayout.Add(Mode->BagIds[Loose[From]], From);
 				Focus = Loose[To];
+				Position.Save(&Mode->BagLayout);
 			}
 		}
 		return !Id.IsEmpty() || HasMouseCapture() ? FReply::Handled().ReleaseMouseCapture() : FReply::Unhandled();
@@ -601,6 +672,8 @@ public:
 
 	virtual void OnMouseCaptureLost(const FCaptureLostEvent& E) override
 	{
+		Position.bDragging = false;
+		if (!Dragged.IsEmpty()) Selection.Clear();
 		Dragged.Reset();
 		SLeafWidget::OnMouseCaptureLost(E);
 	}
@@ -612,7 +685,19 @@ public:
 		if (!Mode || ScaleFor(G) <= 0.f) return Layer;
 		const FGeometry Local = G.MakeChild(Group().Size, Layout(G));
 		FBSUIPaint Paint(Kit, Local, Elements, Layer + 1);
-		SBSBagWindow::PaintContents(Paint, Group(), Catalog, &View, nullptr, nullptr, Pointer, INDEX_NONE);
+		if (Loose.Num() > BSWestInput::PageSize)
+		{
+			FBSBagReview Visible = View;
+			Visible.Slots.Reset();
+			Visible.Slots.Append(View.Slots.GetData() + FirstCell(), BSWestInput::PageSize);
+			SBSBagWindow::PaintContents(Paint, Group(), Catalog, &Visible, nullptr, nullptr, Pointer, INDEX_NONE);
+			const FString Counter = FString::Printf(TEXT("%d / %d"), 1 + FirstCell() / BSWestInput::PageSize, Loose.Num() / BSWestInput::PageSize);
+			Paint.Text(Counter, Kit.Type(TEXT("small")), FBox2f(FVector2f(Group().Size.X - 129.f, 8.f),
+				FVector2f(Group().Size.X - 50.f, 41.f)), Kit.Color(TEXT("thread.300")));
+		}
+		else SBSBagWindow::PaintContents(Paint, Group(), Catalog, &View, nullptr, nullptr, Pointer, INDEX_NONE);
+		const FVector2f Corner = Group().Size - FVector2f(8.f, 8.f);
+		Paint.Line(Corner - FVector2f(10.f,0.f), Corner - FVector2f(0.f,10.f), Paint.Hairline(), Kit.Color(TEXT("thread.300")));
 		int32 VendorLayer = Layer;
 		if (ShowSheet())
 		{
@@ -688,18 +773,23 @@ public:
 				if (Item) Paint.Item(Item->Icon, FBox2f(Pointer - FVector2f(18.f, 18.f), Pointer + FVector2f(18.f, 18.f)), Item->QualityToken, false);
 			}
 		}
-		const int32 Row = Focus != INDEX_NONE && Dragged.IsEmpty() ? Focus : Selected;
+		const bool VisibleFocus = Focus != INDEX_NONE && (Worn.Contains(Focus) ||
+			Loose.IndexOfByKey(Focus) / BSWestInput::PageSize == FirstCell() / BSWestInput::PageSize);
+		const int32 Row = VisibleFocus && Dragged.IsEmpty() ? Focus : Selected;
 		if (Page == EPage::Hero && Mode->BagRows.IsValidIndex(Row))
 		{
 			const float Y = FMath::Clamp(Rect(Row).Min.Y, 0.f, Group().Size.Y - 86.f);
 			// The wide equipment panel occupies the usual space to the left of the bag.
-			const FVector2f Origin = bWide && ShowSheet() ? FVector2f(0.f, -98.f) : FVector2f(-275.f, Y);
+			const FVector2f Origin = bWide && ShowSheet() ? FVector2f(0.f, -98.f) :
+				FVector2f(Layout(G).GetTranslation().X < 275.f * Layout(G).GetScale() ? Group().Size.X + 12.f : -275.f, Y);
 			const FBox2f Box(Origin, Origin + FVector2f(263.f, 86.f));
 			Paint.WindowPanel(Box);
 			Paint.Text(Mode->BagRows[Row], Kit.Type(TEXT("small.bold")), FBox2f(Box.Min + FVector2f(12.f, 7.f), Box.Max - FVector2f(12.f, 44.f)), Kit.Color(TEXT("ivory")));
-			const FString Action = Mode->BagConsumable[Row] ? BSLOCX("Use", "west") :
+			const FString Action = Materials.Contains(Row)
+				? (FBSText::GetLanguage() == TEXT("fr") ? TEXT("Composant d’artisanat") : TEXT("Crafting material"))
+				: Mode->BagConsumable[Row] ? BSLOCX("Use", "west") :
 				Mode->BagWorn[Row] ? BSLOCX("Unequip", "west") : BSLOCX("Equip", "west");
-			const FString Line = Mode->GearResult.IsEmpty() ? Action : Mode->GearResult;
+			const FString& Line = ShowFeedback(*Mode, Row) ? Mode->GearResult : Action;
 			Paint.Text(Line, Kit.Type(TEXT("small")), FBox2f(Box.Min + FVector2f(12.f, 40.f), Box.Max - FVector2f(12.f, 8.f)), Kit.Color(TEXT("thread.300")));
 		}
 		return FMath::Max(VendorLayer, Paint.GetLayer());
@@ -718,6 +808,17 @@ public:
 
 private:
 	friend class ABSOdycerMode;
+	// ReceiveBag follows the selected instance ID when equipment changes rows.
+	static void SelectRow(ABSOdycerMode& Mode, int32 Row)
+	{
+		Mode.BagCursor = Row;
+		Mode.BagPage = Row / Mode.BagPageSize;
+		Mode.GearResult.Reset();
+	}
+	static bool ShowFeedback(const ABSOdycerMode& Mode, int32 Row)
+	{
+		return Row == Mode.BagCursor && !Mode.GearResult.IsEmpty();
+	}
 	bool bExtraTabs = !FParse::Param(FCommandLine::Get(), TEXT("BSOdycerTwoTabs"));
 	int32 TitleOffset = 0;
 	static FBox2f TitleRow(int32 Index)
@@ -1316,6 +1417,8 @@ private:
 	FSlateLayoutTransform Layout(const FGeometry& G) const
 	{
 		const float Scale = ScaleFor(G);
+		if (!ShowSheet() && (!Owner.IsValid() || !Owner->HasVendorPanel()))
+			return Position.Layout(FVector2f(G.GetLocalSize()), Group().Size, Scale);
 		return FSlateLayoutTransform(Scale, FVector2f(G.GetLocalSize()) - Group().Size * Scale - FVector2f(22.f, 18.f));
 	}
 	FVector2f LocalPoint(const FGeometry& G, const FPointerEvent& E) const
@@ -1329,11 +1432,39 @@ private:
 	FBox2f Rect(int32 Row) const
 	{
 		const int32 W = Worn.IndexOfByKey(Row);
-		return W != INDEX_NONE ? WornBox(W) : SBSBagWindow::SlotRect(Group(), Loose.IndexOfByKey(Row));
+		return W != INDEX_NONE ? WornBox(W) : SBSBagWindow::SlotRect(Group(), Loose.IndexOfByKey(Row) - FirstCell());
+	}
+	int32 FirstCell() const
+	{
+		if (Loose.Num() <= BSWestInput::PageSize || !Owner.IsValid()) return 0;
+		const int32 Index = Loose.IndexOfByKey(Owner->BagCursor);
+		return FMath::Max(0, Index) / BSWestInput::PageSize * BSWestInput::PageSize;
+	}
+	int32 CellAt(FVector2f P) const
+	{
+		const int32 Local = SBSBagWindow::SlotAt(Group(), P, BSWestInput::PageSize);
+		return Local == INDEX_NONE ? INDEX_NONE : FirstCell() + Local;
+	}
+	FReply OnMouseWheel(const FGeometry& G, const FPointerEvent& E) override
+	{
+		auto* Mode = Owner.Get();
+		if (!Mode || !Mode->BagCanAct() || !Inside(LocalPoint(G,E)) || !Dragged.IsEmpty() ||
+			Loose.Num() <= BSWestInput::PageSize) return FReply::Unhandled();
+		const int32 Start = FirstCell() + (E.GetWheelDelta() < 0 ? 1 : -1) * BSWestInput::PageSize;
+		for (int32 I = Start; Loose.IsValidIndex(I) && I < Start + BSWestInput::PageSize; ++I)
+			if (Loose[I] != INDEX_NONE)
+			{
+				Selection.Clear();
+				Focus = INDEX_NONE;
+				SelectRow(*Mode, Loose[I]);
+				Invalidate(EInvalidateWidgetReason::Paint);
+				break;
+			}
+		return FReply::Handled();
 	}
 	int32 Hit(FVector2f P) const
 	{
-		const int32 Slot = SBSBagWindow::SlotAt(Group(), P, Loose.Num());
+		const int32 Slot = CellAt(P);
 		if (Loose.IsValidIndex(Slot)) return Loose[Slot];
 		for (int32 I = 0; I < Worn.Num(); ++I) if (WornBox(I).IsInside(P)) return Worn[I];
 		return INDEX_NONE;
@@ -1345,9 +1476,12 @@ private:
 	TMap<FString, FName> Art;
 	FBSBagReview View;
 	TArray<int32> Loose, Worn;
+	TSet<int32> Materials;
 	int32 Focus = INDEX_NONE;
 	FVector2f Pointer = FVector2f(-1.f, -1.f);
 	FString Dragged;
+	FBSWestWindow Position;
+	BSWestInput::FSelection Selection;
 };
 
 bool ABSOdycerMode::HasVendorPanel() const
@@ -1472,6 +1606,17 @@ void ABSOdycerMode::TickBagProbe(double Now)
 		if (!Point(P, Key, true)) return false;
 		if (Key == EKeys::LeftMouseButton) Point(P, Key, false);
 		return BagCursor == Row;
+	};
+	auto DoubleLeft = [&](int32 Row)
+	{
+		if (!Click(Row, EKeys::LeftMouseButton) || !GearIntent.IsEmpty() || !FoodIntent.IsEmpty()) return false;
+		const FVector2D At(Local.LocalToAbsolute(Panel->Rect(Row).GetCenter()));
+		const FPointerEvent E(0, At, At, TSet<FKey>{EKeys::LeftMouseButton}, EKeys::LeftMouseButton, 0.f, FModifierKeysState());
+		if (!Panel->OnMouseButtonDoubleClick(G, E).IsEventHandled()) return false;
+		const bool Food = BagConsumable[Row];
+		if ((Food ? FoodIntent : GearIntent) != BagIds[Row] || !(Food ? GearIntent : FoodIntent).IsEmpty()) return false;
+		UE_LOG(LogTemp, Display, TEXT("SkyClient single select then double left %s"), Food ? TEXT("use") : TEXT("equip"));
+		return true;
 	};
 	if (ArmourProbe)
 	{
@@ -1679,7 +1824,7 @@ void ABSOdycerMode::TickBagProbe(double Now)
 		ToggleBag();
 		break;
 	case 2:
-		if (Panel->Loose[10] != Badge || BagIds[Badge] != ProbeItem || !Click(Badge, EKeys::RightMouseButton) ||
+		if (Panel->Loose[10] != Badge || BagIds[Badge] != ProbeItem || !DoubleLeft(Badge) ||
 			GearIntent != ProbeItem || ActOnItem(Badge, false)) return Fail();
 		break;
 	case 3:
@@ -1730,6 +1875,9 @@ void ABSOdycerMode::TickBagProbe(double Now)
 	case 35:
 		if (!Panel->ShowSheet() || !Panel->SheetRows.IsValidIndex(Hand) ||
 			Panel->SheetRows[Hand] != INDEX_NONE || Panel->Worn.Num() != Slots - 2) return Fail();
+		if (!BagIds.IsValidIndex(BagCursor) || BagIds[BagCursor] != ProbeItem || BagWorn[BagCursor] ||
+			!Panel->ShowFeedback(*this, BagCursor) || Panel->ShowFeedback(*this, Bread)) return Fail();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient gear tooltip confirmed off slot=%d"), Panel->SheetSlots[Hand]);
 		FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ScreenShotDir(), TEXT("Dawnglade-unarmed.png")), true, false);
 		BagProbeAt = Now + 1.;
 		break;
@@ -1740,6 +1888,8 @@ void ABSOdycerMode::TickBagProbe(double Now)
 		if (!Panel->ShowSheet() || !Panel->SheetRows.IsValidIndex(Hand) ||
 			!BagIds.IsValidIndex(Panel->SheetRows[Hand]) || BagIds[Panel->SheetRows[Hand]] != ProbeItem ||
 			Panel->Worn.Num() != Slots - 1) return Fail();
+		if (!Panel->ShowFeedback(*this, Panel->SheetRows[Hand]) || Panel->ShowFeedback(*this, Bread)) return Fail();
+		UE_LOG(LogTemp, Display, TEXT("SkyClient gear tooltip confirmed on slot=%d"), Panel->SheetSlots[Hand]);
 		UE_LOG(LogTemp, Display, TEXT("SkyClient character restored class=%s worn=%d"), *SheetClass, Panel->Worn.Num());
 		BagProbeAt = Now + 1.;
 		break;
@@ -1766,7 +1916,7 @@ void ABSOdycerMode::TickBagProbe(double Now)
 			BagProbeStep = 34;
 		}
 		if (BagWorn[Badge] || BagIds[Badge] != ProbeItem) return Fail();
-		if (!EquipmentOnly && (!Click(Bread, EKeys::RightMouseButton) || FoodIntent != BagIds[Bread])) return Fail();
+		if (!EquipmentOnly && (!DoubleLeft(Bread) || FoodIntent != BagIds[Bread])) return Fail();
 		break;
 	case 5:
 		if (FoodSequence != 1 || BagIds.Num() != Stacks) return Fail();

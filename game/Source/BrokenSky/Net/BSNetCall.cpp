@@ -1,5 +1,6 @@
 #include "BSNetCall.h"
 #include "BrokenSky.h"
+#include "Async/Async.h"
 #include "HttpManager.h"
 #include "HttpModule.h"
 #include "Interfaces/IHttpRequest.h"
@@ -60,7 +61,7 @@ void FBSNetCall::Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObje
 	Request->SetHeader(TEXT("Content-Type"), TEXT("application/json; charset=utf-8"));
 	Request->SetTimeout(TimeoutSeconds);
 	Request->SetContentAsString(Text);
-	Request->OnProcessRequestComplete().BindLambda([Ask, bRequireHttpSuccess, Done = MoveTemp(Done)](FHttpRequestPtr, FHttpResponsePtr Response, bool bWell)
+	auto Deliver = [Ask, bRequireHttpSuccess, Done = MoveTemp(Done)](FHttpResponsePtr Response, bool bWell)
 	{
 		FBSNetAnswer Answer;
 		// A health check must not mistake an HTTP failure carrying an ok body for a live service.
@@ -81,7 +82,31 @@ void FBSNetCall::Post(int32 Port, const TCHAR* Route, const TSharedRef<FJsonObje
 			}
 		}
 		Done(Answer);
-	});
+	};
+
+	// The initial roster can arrive while BeginPlay is blocked loading the zone.
+	// Finish HTTP on receipt so that a stalled frame cannot expire a completed
+	// transfer. Keep JSON handling and the caller's lifetime on the game thread.
+	if (Origin.IsEmpty() && FCString::Strcmp(Route, TEXT("/uo/heroes")) == 0)
+	{
+		Request->SetDelegateThreadPolicy(EHttpRequestDelegateThreadPolicy::CompleteOnHttpThread);
+		Request->OnProcessRequestComplete().BindLambda(
+			[Deliver = MoveTemp(Deliver)](FHttpRequestPtr, FHttpResponsePtr Response, bool bWell) mutable
+			{
+				AsyncTask(ENamedThreads::GameThread, [Deliver = MoveTemp(Deliver), Response = MoveTemp(Response), bWell]()
+				{
+					Deliver(Response, bWell);
+				});
+			});
+	}
+	else
+	{
+		Request->OnProcessRequestComplete().BindLambda(
+			[Deliver = MoveTemp(Deliver)](FHttpRequestPtr, FHttpResponsePtr Response, bool bWell)
+			{
+				Deliver(Response, bWell);
+			});
+	}
 	Request->ProcessRequest();
 }
 

@@ -1,0 +1,21 @@
+# SAVE-01. Restart on L_Dev with -BSContinue and a copy of the qa_reward test slot.
+0.5 BSUIScale 1.0
+0.7 BSNpcLog 1
+0.8 BSQuestLog 1
+1.2 BSNpcStart all
+2.0 BSSaveExpect section.quests yes
+2.2 BSQuestExpect the_reeves_welcome done
+2.3 BSQuestExpectSilver 5
+2.4 BSBagExpect xp 55
+2.5 BSBagExpect count.it_reeves_badge 1
+2.6 BSBagExpect count.it_millwheel_loaf 2
+3.0 BSNpcGoto maera 250
+4.5 BSNpcTalk maera
+5.4 shot reward_restored
+6.0 BSQuestExpect the_reeves_welcome done
+6.1 BSQuestExpectSilver 5
+6.2 BSBagExpect xp 55
+6.3 BSBagExpect count.it_reeves_badge 1
+6.4 BSBagExpect count.it_millwheel_loaf 2
+7.0 BSQuestNo
+8.0 quit

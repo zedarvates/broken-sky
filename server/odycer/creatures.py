@@ -57,6 +57,23 @@ def dawn_spark(catalog, classes_path=DATA / "classes.json"):
     return _primary(catalog, classes_path, "cl_mender", "sk_dawn_spark", "light", 2500)
 
 
+def mending_light(catalog, classes_path=DATA / "classes.json"):
+    skill, = [s for s in catalog["classes"]["cl_mender"]["skills"] if s["id"] == "sk_mending_light"]
+    if (integer(skill["slot"]) != 2 or skill["target"] != "ally_or_self"
+            or number(skill["cast_time_s"]) != 2 or number(skill["cooldown_s"]) != 0
+            or set(skill["power"]) != {"heal"}):
+        raise ValueError("Unsupported Mending Light profile")
+    heal = skill["power"]["heal"]
+    bounds(heal)
+    reach = integer(skill["range_cm"], 1)
+    cooldown = json.loads(classes_path.read_text(encoding="utf-8-sig"))["global_cooldown_s"]
+    millis = round(1000 * number(cooldown))
+    if not 1 <= millis <= 65535 or reach > 3000 or heal[1] > 65535:
+        raise ValueError("Mending Light exceeds runtime limits")
+    return dict(heal=heal, range_cm=reach, cooldown_ms=millis, cast_ms=2000,
+                min_level=level(skill["learned_at_level"]))
+
+
 def progression(classes_path=DATA / "classes.json"):
     levels = json.loads(classes_path.read_text(encoding="utf-8-sig"))["levels"]
     costs = levels["xp_to_next"]
@@ -225,6 +242,7 @@ def monster_templates(catalog, respawn_overrides=None):
     docs["broken_sky_creatures.json"] = dict(version=2, ids=ids, sk_hew=knight_hew(catalog),
                                              sk_quick_shot=quick_shot(catalog),
                                              sk_dawn_spark=dawn_spark(catalog),
+                                             sk_mending_light=mending_light(catalog),
                                              sk_twin_cut=twin_cut(catalog),
                                              sk_rune_bolt=rune_bolt(catalog),
                                              progression=progression())

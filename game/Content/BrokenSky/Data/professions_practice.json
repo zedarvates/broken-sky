@@ -1,0 +1,202 @@
+{
+  "names": [
+    "Bûcheronnage",
+    "Menuiserie",
+    "Pêche",
+    "Cuisine"
+  ],
+  "tools": [
+    "Hache de forestier",
+    "Établi et rabot",
+    "Canne et hameçon",
+    "Marmite et réchaud"
+  ],
+  "items": [
+    "Pin des brumes",
+    "Saule des rives",
+    "Frêne blanc",
+    "If des cimes",
+    "Planche de pin",
+    "Vivier en saule",
+    "Canne en frêne",
+    "Arc des cimes",
+    "Goujon",
+    "Perche argentée",
+    "Truite de brume",
+    "Saumon des cimes",
+    "Fumet de goujon",
+    "Perche pochée",
+    "Soupe de truite",
+    "Marmite des cimes"
+  ],
+  "recipes": [
+    {
+      "rank": 1,
+      "amount": 3,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 2,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 4,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 6,
+      "amount": 1,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 1,
+      "amount": 1,
+      "needs": [
+        [
+          0,
+          2
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 2,
+      "amount": 1,
+      "needs": [
+        [
+          4,
+          1
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 3,
+      "amount": 1,
+      "needs": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 5,
+      "amount": 1,
+      "needs": [
+        [
+          4,
+          1
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 1,
+      "amount": 3,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 2,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 4,
+      "amount": 2,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 6,
+      "amount": 1,
+      "needs": [],
+      "delay": 4
+    },
+    {
+      "rank": 1,
+      "amount": 1,
+      "needs": [
+        [
+          8,
+          2
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 2,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          1
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 3,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "delay": 2
+    },
+    {
+      "rank": 5,
+      "amount": 1,
+      "needs": [
+        [
+          12,
+          1
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          11,
+          1
+        ]
+      ],
+      "delay": 2
+    }
+  ]
+}

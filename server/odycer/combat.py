@@ -76,6 +76,47 @@ def cast_result(world, sequence, target):
     return _strike(world, sequence, target, 0x86)
 
 
+def mending_light(world, sequence, target):
+    return _support(world, sequence, target, 7)
+
+
+def mend_result(world, sequence, target):
+    return _support(world, sequence, target, 0x87)
+
+
+def interpose(world, sequence, target):
+    return _support(world, sequence, target, 8)
+
+
+def guard_result(world, sequence, target):
+    return _support(world, sequence, target, 0x88)
+
+
+def _support(world, sequence, target, action):
+    request = request_packet(world, sequence, target, action)
+    world.send(40, request)
+    packet = world.receive(44, 10)
+    if len(packet) != REPLY.size or not packet.startswith(request):
+        raise ProtocolError("Mismatched support receipt")
+    _, _, _, _, status, amount, hp, xp = REPLY.unpack(packet)
+    if status > len(RESULTS) or status == 7 or xp:
+        raise ProtocolError("Invalid support receipt")
+    result = "pending" if status == len(RESULTS) else RESULTS[status]
+    reply = dict(sequence=sequence, target=target, result=result)
+    if result == "ok":
+        if not 1 <= amount <= 65535:
+            raise ProtocolError("Invalid support amount")
+        if action == 0x87 and hp > amount:
+            reply.update(healed=amount, hp=hp)
+        elif action == 0x88 and not hp:
+            reply["prevented"] = amount
+        else:
+            raise ProtocolError("Inconsistent support receipt")
+    elif amount or hp:
+        raise ProtocolError("Unconfirmed support carried state")
+    return reply
+
+
 PRIMARY = {
     "mage": ("sk_rune_bolt", rune_bolt),
     "warrior": ("sk_hew", hew),
@@ -84,6 +125,8 @@ PRIMARY = {
     "adventurer": ("sk_twin_cut", twin_cut),
 }
 ATTACKS = dict(PRIMARY.values())
+ATTACKS["sk_mending_light"] = mending_light
+ATTACKS["bs_interpose"] = interpose
 
 
 def _strike(world, sequence, target, action):

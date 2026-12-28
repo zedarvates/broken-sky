@@ -1,0 +1,15 @@
+{
+ "Griffon||transit": "狮鹫",
+ "Horse||transit": "马匹",
+ "Travel routes||transit": "交通路线",
+ "Arrived||transit": "已抵达",
+ "Not enough silver||transit": "银币不足",
+ "Travel unavailable||transit": "无法出发",
+ "silver||transit": "银币",
+ "Visit each stop first||transit": "请先到访沿途各站",
+ "Balance||transit": "余额",
+ "Pay and depart||transit": "付费出发",
+ "Choose a destination||transit": "选择目的地",
+ "Payment is collected on arrival.||transit": "到达时扣款。",
+ "Cancel||transit": "取消"
+}

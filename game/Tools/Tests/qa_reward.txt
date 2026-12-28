@@ -1,0 +1,39 @@
+# FQA-02 / SAVE-01, L_Dev, empty isolated Test_ slot. Scripted travel between NPCs.
+0.5 BSUIScale 1.0
+0.7 BSNpcLog 1
+0.8 BSQuestLog 1
+1.2 BSNpcStart all
+1.4 BSNpcClass cl_knight
+1.8 BSBagExpect xp 0
+1.9 BSQuestExpectSilver 0
+2.0 BSBagExpect count.it_reeves_badge 0
+2.1 BSBagExpect count.it_millwheel_loaf 0
+2.2 BSQuestExpect the_reeves_welcome available
+2.5 BSNpcGoto hegga 250
+3.7 BSNpcTalk hegga
+4.4 shot reward_offer
+5.0 BSQuestYes
+5.5 BSQuestExpect the_reeves_welcome active
+5.8 shot reward_tracker
+6.5 BSNpcGoto maera 250
+7.7 BSNpcTalk maera
+8.5 shot reward_turnin
+9.0 BSQuestYes
+9.5 BSQuestExpect the_reeves_welcome done
+9.6 BSQuestExpectSilver 5
+9.7 BSBagExpect xp 55
+9.8 BSBagExpect count.it_reeves_badge 1
+9.9 BSBagExpect count.it_millwheel_loaf 2
+10.3 BSQuestNo
+11.3 BSNpcTalk maera
+12.0 BSQuestExpect the_reeves_welcome done
+12.1 BSQuestExpectSilver 5
+12.2 BSBagExpect xp 55
+12.3 BSBagExpect count.it_reeves_badge 1
+12.4 BSBagExpect count.it_millwheel_loaf 2
+12.6 shot reward_again
+13.2 BSQuestNo
+14.0 BSSaveNow
+14.8 BSSaveExpect section.quests yes
+15.0 BSSaveDump
+16.0 quit

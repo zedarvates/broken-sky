@@ -71,13 +71,17 @@ def main():
     parser.add_argument("--class", dest="hero_class", choices=CLASSES, help="Starting kit for a new hero")
     parser.add_argument("--welcome", action="store_true", help="Use the installed welcome quest fixture")
     parser.add_argument("--zone", action="store_true", help="Load L_Zone with a grid-enabled private server")
-    parser.add_argument("--west-field", action="store_true", help="Select the extended Dawnglade grid")
+    region = parser.add_mutually_exclusive_group()
+    region.add_argument("--west-field", action="store_true", help="Select the extended Dawnglade grid")
+    region.add_argument("--hewnwood", action="store_true", help="Select the Riftway to Hewnwood")
     parser.add_argument("--shop", action="store_true", help="Show Alder's server-backed stall in West Field")
     args = parser.parse_args()
     if args.shop and not args.west_field:
         parser.error("--shop requires --west-field")
     if args.west_field and not args.zone:
         parser.error("--west-field requires --zone")
+    if args.hewnwood and not args.zone:
+        parser.error("--hewnwood requires --zone")
     if args.hero_class and not args.create:
         parser.error("--class requires --create")
     editor = args.engine / "Engine/Binaries/Win64/UnrealEditor.exe"
@@ -103,6 +107,8 @@ def main():
             command.append("-BSOdycerWelcome")
         if args.west_field:
             command.append("-BSOdycerWestField")
+        if args.hewnwood:
+            command.append("-BSOdycerHewnwood")
         if args.shop:
             command.append("-BSOdycerShop")
         env = dict(os.environ, BS_UO_TEST_SESSION=account.session, BS_UO_TEST_HERO=matches[0])

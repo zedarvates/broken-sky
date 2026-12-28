@@ -37,14 +37,27 @@ class MultiSlotAddons(unittest.TestCase):
         self.assertEqual(
             set(info),
             {
-                "quest-tracker", "dungeon-caldeira",
+                "quest-tracker", "dungeon-caldeira", "player-housing",
                 "profession-mining", "profession-smithing", "profession-herbalism", "profession-alchemy",
+                "profession-woodcutting", "profession-carpentry", "profession-fishing", "profession-cooking",
                 "uo-creatures-respawn", "uo-p2p-trade", "llm-test-players",
             },
         )
         self.assertEqual(info["dungeon-caldeira"]["env_var"], "BS_CALDEIRA_ADDON")
         self.assertEqual(info["uo-creatures-respawn"]["authority"], "uo")
         self.assertEqual(info["llm-test-players"]["env_var"], "BS_LLM_BOTS_ADDON")
+
+    def test_practice_addons_can_be_switched_independently(self):
+        jobs = ("woodcutting", "carpentry", "fishing", "cooking")
+        for job in jobs:
+            self.cli("install", HERE / (job + ".json"))
+            self.cli("enable", "profession-" + job)
+        expected = {"BS_" + job.upper(): "1:1:1" for job in jobs}
+        expected["BS_TRACKER_LAYOUT"] = ""
+        self.assertEqual(self.cli("environment"), expected)
+        self.cli("disable", "profession-carpentry")
+        expected["BS_CARPENTRY"] = "0"
+        self.assertEqual(self.cli("environment"), expected)
 
     def test_coexisting_slots_and_environment_cleanup(self):
         for name in ("compact.json", "caldeira.json", "west_field_respawn.json", "p2p_trade.json", "jev_bots.json"):
@@ -69,7 +82,10 @@ class MultiSlotAddons(unittest.TestCase):
         self.assertEqual(env_after["BS_UO_RESPAWN_OVERRIDE"], "1:cr_driftstone:60")
 
         full = self.cli("environment", "--full")
-        self.assertEqual(set(full), set(env) | {"BS_MINING", "BS_SMITHING", "BS_HERBALISM", "BS_ALCHEMY"})
+        self.assertEqual(set(full), set(env) | {
+            "BS_MINING", "BS_SMITHING", "BS_HERBALISM", "BS_ALCHEMY",
+            "BS_WOODCUTTING", "BS_CARPENTRY", "BS_FISHING", "BS_COOKING", "BS_HOUSING_ADDON",
+        })
 
     def test_llm_bots_addon_rejects_raw_secrets_and_allows_custom_provider(self):
         base = json.loads((HERE / "jev_bots.json").read_text(encoding="utf-8"))

@@ -1,0 +1,27 @@
+{
+  "id": "housing",
+  "author": "Broken Sky / Ultimate Odycer",
+  "version": "1.0.0",
+  "api": ">=1.0.0 <2.0.0",
+  "slot": "player-housing",
+  "target": "combined",
+  "authority": "uo",
+  "apply_mode": "next-start",
+  "capabilities": [
+    "housing.v1"
+  ],
+  "settings": {
+    "enabled": true,
+    "houses_per_character": 1,
+    "max_visitors": 8,
+    "max_furniture": 100,
+    "invitation_seconds": 120,
+    "allow_direct_visit": true,
+    "allow_offline_visits": false,
+    "allow_extensions": true,
+    "extension_seconds": 1800,
+    "allow_helper_contributions": true,
+    "offline_construction": true,
+    "garden_enabled": true
+  }
+}

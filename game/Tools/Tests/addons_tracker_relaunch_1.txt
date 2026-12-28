@@ -1,0 +1,27 @@
+# L_Zone, private UserDir shared by these three launches only. See docs/F1_ADDONS.md.
+#! -Extra -BSSaveSlot=Test_TrackerRelaunch
+0.5 BSUIScale 1.0
+1.0 BSQuestLog 1
+1.2 BSAIOnline 0
+1.4 BSCombatClass cl_knight
+1.6 BSCombatLevel 6
+1.8 BSQuestReset
+2.0 BSUICuts start 0 0
+2.4 BSQuestGoto ob_notice_board 1 220 0
+3.6 BSQuestUse
+4.6 BSBoardTakeAll 3
+5.0 BSUIKey Escape
+6.0 BSUIState
+6.4 BSSaveNow
+13.00 shot initial
+14.00 BSUIKey F1
+15.00 BSDevClick Addons
+16.00 shot manager
+17.00 BSDevClick Compact Tracker: Settings
+17.70 BSDevClick Quest limit: -1
+18.50 shot settings
+19.20 BSDevClick Save
+20.00 BSDevClick Compact Tracker: Enable
+21.00 shot enabled
+22.00 BSUIKey Escape
+23.00 quit

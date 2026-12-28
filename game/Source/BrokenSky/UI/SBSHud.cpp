@@ -528,7 +528,28 @@ void SBSActionBar::PaintSlot(FBSUIPaint& Paint, const FBox2f& Rect, const FBSUIA
 	if (!Slot.KeyLabel.IsEmpty())
 	{
 		const FLinearColor KeyColor = Slot.bOutOfRange ? Style.Color(TEXT("danger")) : Style.Color(bEmpty ? FName(TEXT("ivory.faint")) : FName(TEXT("ivory")));
-		Paint.Text(Slot.KeyLabel, Tiny, FBox2f(FVector2f(Rect.Min.X + 4.f, Rect.Min.Y + 2.f), FVector2f(Rect.Max.X - 5.f * K, Rect.Min.Y + 2.f + Tiny.LinePx)), KeyColor, EBSUIAlign::Right, false);
+		// The short binding can still be wider than the slot after translation (QA-HUD-002).
+		// Keep the full label and the original hit target. Allow a second line for CJK key names.
+		const FBox2f KeyBox(FVector2f(Rect.Min.X + 3.f * K, Rect.Min.Y + 2.f),
+			FVector2f(Rect.Max.X - 4.f * K, Rect.Min.Y + 2.f + Tiny.LinePx));
+		const float Room = KeyBox.GetSize().X;
+		if (Paint.Measure(Slot.KeyLabel, Tiny.Font) <= Room)
+		{
+			Paint.Text(Slot.KeyLabel, Tiny, KeyBox, KeyColor, EBSUIAlign::Right, false);
+		}
+		else
+		{
+			TArray<FString> Rows;
+			FBSUIPaint::WrapText(Slot.KeyLabel, Tiny.Font, Room, Paint.GetScale(), 2, Rows);
+			for (int32 Row = 0; Row < Rows.Num(); ++Row)
+			{
+				const FString Label = FBSText::Raw(Rows[Row]);
+				bool bFits = false;
+				const FBSUITypeStyle Fit = FBSUIPaint::FitType(Style, Label, Tiny, Room, Paint.GetScale(), 9.f, bFits);
+				const FVector2f Offset(0.f, Row * Tiny.LinePx);
+				Paint.Text(Label, Fit, FBox2f(KeyBox.Min + Offset, KeyBox.Max + Offset), KeyColor, EBSUIAlign::Right, !bFits);
+			}
+		}
 	}
 	// An item's count shows even at 0 (greyed with its icon until more come); a skill's count shows only above 0.
 	if (Slot.Count > 0 || (!Slot.ItemId.IsNone() && !bEmpty))

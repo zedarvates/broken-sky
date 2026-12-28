@@ -74,6 +74,24 @@ class ClientTests(unittest.TestCase):
         self.assertNotIn("-BSOdycerShop", command)
         self.assertNotIn("-BSOdycerWelcome", command)
 
+    def test_hewnwood_uses_a_dedicated_profile(self):
+        self.api.side_effect = [{"session": "opaque-handle"},
+                                {"heroes": [{"name": "Lunoria", "id": "42"}]}, {}]
+        with patch("sys.argv", self.args + ["--zone", "--hewnwood"]), \
+                patch.object(client, "compatible_zone", return_value=True), \
+                patch.object(client, "launch_zone", return_value=0) as launch:
+            self.assertEqual(client.main(), 0)
+        command = launch.call_args.args[0]
+        self.assertIn("-BSOdycerHewnwood", command)
+        self.assertNotIn("-BSOdycerWestField", command)
+
+    def test_invalid_hewnwood_combinations_before_login(self):
+        for flags in ([], ["--zone", "--west-field"], ["--zone", "--shop"]):
+            with self.subTest(flags=flags), patch("sys.argv", self.args + ["--hewnwood"] + flags), \
+                    contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                client.main()
+        self.api.assert_not_called()
+
     def test_shop_requires_west_field(self):
         with patch("sys.argv", self.args + ["--zone", "--shop"]), contextlib.redirect_stderr(io.StringIO()), \
                 self.assertRaises(SystemExit):

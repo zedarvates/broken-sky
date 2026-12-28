@@ -4,6 +4,9 @@
 #include "Engine/StaticMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "UI/BSProfessions.h"
+#include "UI/BSWestInput.h"
+#include "BSOdycerFriends.h"
+#include "BSOdycerMending.h"
 #include "BSOdycerMarket.h"
 #include "BSText.h"
 #include "BSOdycerHUD.h"
@@ -21,6 +24,7 @@
 #include "Framework/Application/SlateApplication.h"
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 #include "DevTools/BSDevSettings.h"
+#include "BSOdycerLogout.h"
 #include "Engine/GameViewportClient.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
@@ -42,6 +46,8 @@ namespace
 	// Collision bake paired with the 3.14 Dawnglade map and capsule.
 	const TCHAR* DawngladeGrid()
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewnwood")))
+			return TEXT("43e8938d3eb26e2315637fa43f568fe1166a5dd62932d663394615bd5c122c31");
 		return FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"))
 			? TEXT("27b6cccc1fadad28ee3f494a7b3c03fc9d811677dbc88e9dfa2094f34d3c2987")
 			: TEXT("620fce723bb383f68b4d535eb60140e7cb28c35c70b0b4cdb250ae67350eeeaf");
@@ -161,6 +167,21 @@ void ABSOdycerMode::Enter()
 void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 {
 	if (bDone) return;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	// A lost movement acknowledgement must not replay a movement or an economic intent.
+	if (!ActorId.IsEmpty() && !TestDirection && !bResumeProbe && !bPartyProbe && Reply.IsToAskAgain() && !Reply.bOk)
+	{
+		const double Now = FPlatformTime::Seconds();
+		if (!EveningRetryUntil) EveningRetryUntil = Now + 45.;
+		if (Now < EveningRetryUntil)
+		{
+			bPending = false;
+			NextInput = Now + .75;
+			return;
+		}
+	}
+	EveningRetryUntil = 0.;
+#endif
 	const auto Id = Reply.Text(TEXT("actor"));
 	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
 	FVector Position;
@@ -308,7 +329,10 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 		}
 	}
 	// Rebase every prediction, including a rejected or obstructed move.
-	Display = Confirmed = Position;
+	if (!Zone.Transit.Read(*Reply.Body)) return Fail();
+	if (Zone.Transit.bArrived) bBagRefresh = true;
+	if (!Zone.Transit.Riding()) Display = Position;
+	Confirmed = Position;
 	Peers = MoveTemp(Snapshot);
 	PeerTitles = MoveTemp(TitlesInView);
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
@@ -323,6 +347,7 @@ void ABSOdycerMode::Receive(const FBSNetAnswer& Reply)
 			Tags.Remove(Gate);
 	}
 	SnapshotAt = FPlatformTime::Seconds();
+	if (FParse::Param(FCommandLine::Get(), TEXT("BSHewnwoodWalk"))) NextInput = SnapshotAt + .105;
 	RoundTripMs = (SnapshotAt - SentAt) * 1000.;
 	ConfirmedSequence = Sequence;
 	WorldGeneration = Reply.Text(TEXT("generation"));
@@ -604,12 +629,13 @@ void ABSOdycerMode::ReceiveParty(const FBSNetAnswer& Reply)
 	if (bDone) return;
 	if (!Reply.bCame)
 	{
-		PartyResult = TEXT("No answer from the server");
+		PartyResult = (FBSText::GetLanguage() == TEXT("fr") ? TEXT("Le serveur ne répond pas") : TEXT("No answer from the server"));
 		return;
 	}
 	if (!Reply.bOk)
 	{
-		PartyResult = Reply.Why == TEXT("bad_request") ? TEXT("Request rejected") :
+		PartyResult = Reply.Why == TEXT("bad_request") ? BSLOCX("Request rejected", "west") :
+			FBSText::GetLanguage() == TEXT("fr") ? FString(TEXT("Groupe indisponible")) :
 			Reply.Why == TEXT("unavailable") ? TEXT("Party service unavailable") : Reply.Why;
 		return;
 	}
@@ -715,13 +741,13 @@ void ABSOdycerMode::ReceiveFaction(const FBSNetAnswer& Reply)
 	FactionName.Reset();
 	FactionStanding = 0;
 	double Standing = 0.;
-	if (!Reply.bCame) FactionResult = TEXT("No answer from the server");
-	else if (!Reply.bOk) FactionResult = Reply.Why.IsEmpty() ? TEXT("Faction request failed") : Reply.Why;
+	if (!Reply.bCame) FactionResult = (FBSText::GetLanguage() == TEXT("fr") ? TEXT("Le serveur ne répond pas") : TEXT("No answer from the server"));
+	else if (!Reply.bOk) FactionResult = FBSText::GetLanguage() == TEXT("fr") ? FString(TEXT("Échec de la demande de faction")) : Reply.Why.IsEmpty() ? TEXT("Faction request failed") : Reply.Why;
 	else if (!Reply.Body || Reply.Text(TEXT("faction")).TrimStartAndEnd().IsEmpty() ||
 		Reply.Text(TEXT("name")).TrimStartAndEnd().IsEmpty() || !Reply.Body->TryGetNumberField(TEXT("standing"), Standing) ||
 		!FMath::IsFinite(Standing) || Standing < MIN_int32 || Standing > MAX_int32 || Standing != double(int32(Standing)))
 	{
-		FactionResult = TEXT("No faction data");
+		FactionResult = FBSText::GetLanguage() == TEXT("fr") ? TEXT("Aucune faction") : TEXT("No faction data");
 	}
 	else
 	{
@@ -977,6 +1003,19 @@ void ABSOdycerMode::RequestLoot()
 		}, 15.f);
 }
 
+static FString WestActionReason(const FString& Reason)
+{
+	if (FBSText::GetLanguage() != TEXT("fr")) return Reason.Replace(TEXT("_"), TEXT(" "));
+	if (Reason == TEXT("out_of_range")) return TEXT("Hors de portée");
+	if (Reason == TEXT("obstructed")) return TEXT("Un obstacle vous bloque");
+	if (Reason == TEXT("full")) return TEXT("Sac plein");
+	if (Reason == TEXT("cooldown")) return TEXT("En recharge");
+	if (Reason == TEXT("dead")) return TEXT("Cible vaincue");
+	if (Reason == TEXT("stale")) return TEXT("Demande expirée");
+	if (Reason == TEXT("interrupted")) return TEXT("Interrompu");
+	return TEXT("Action impossible");
+}
+
 void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
 {
 	if (bDone) return;
@@ -984,12 +1023,12 @@ void ABSOdycerMode::ReceiveLoot(const FBSNetAnswer& Reply)
 		Reply.Text(TEXT("target")) != LootTarget) return Fail();
 	const FString Result = Reply.Text(TEXT("result"));
 	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient loot %d %s actor=%s"), LootSequence, *Result, *LootTarget);
-	if (Result == TEXT("ok")) HewResult = TEXT("Loot collected   /   [I] Inventory");
-	else if (Result == TEXT("empty")) HewResult = TEXT("Nothing to collect");
+	if (Result == TEXT("ok")) HewResult = FBSText::GetLanguage() == TEXT("fr") ? TEXT("Butin récupéré   /   [I] Sac") : TEXT("Loot collected   /   [I] Inventory");
+	else if (Result == TEXT("empty")) HewResult = FBSText::GetLanguage() == TEXT("fr") ? TEXT("Rien à récupérer") : TEXT("Nothing to collect");
 	else
 	{
 		if (bHewProbe || Result.IsEmpty()) return Fail();
-		HewResult = TEXT("Loot   /   ") + Result.Replace(TEXT("_"), TEXT(" "));
+		HewResult = (FBSText::GetLanguage() == TEXT("fr") ? TEXT("Butin   /   ") : TEXT("Loot   /   ")) + WestActionReason(Result);
 	}
 	if (Result != TEXT("out_of_range") && Result != TEXT("obstructed") &&
 		Result != TEXT("unavailable"))
@@ -1066,8 +1105,9 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 		const int64 Damage = Reply.Int(TEXT("damage"), -1);
 		const int64 HP = Reply.Int(TEXT("hp"), -1);
 		if (Damage <= 0 || HP < 0 || (HP == 0) != bDead) return Fail();
-		HewResult = bDead ? FString::Printf(TEXT("Driftstone defeated   /   %s XP"), *Reply.Text(TEXT("xp"))) :
-			FString::Printf(TEXT("%s   /   %lld damage"), PrimaryName(), Damage);
+		const bool bFrenchHit = FBSText::GetLanguage() == TEXT("fr");
+		HewResult = bDead ? FString::Printf(TEXT("%s   /   %s XP"), bFrenchHit ? TEXT("Pierre flottante vaincue") : TEXT("Driftstone defeated"), *Reply.Text(TEXT("xp"))) :
+			FString::Printf(TEXT("%s   /   %lld %s"), *FBSText::Tr(PrimaryName()), Damage, bFrenchHit ? TEXT("dégâts") : TEXT("damage"));
 		if (IsTwinCut())
 		{
 			const TArray<TSharedPtr<FJsonValue>>* Hits = nullptr;
@@ -1085,8 +1125,8 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 			}
 			const FString Interrupted = Reply.Text(TEXT("interrupted"));
 			if (Total != Damage || (!Interrupted.IsEmpty()) != (Hits->Num() == 1 && !bDead)) return Fail();
-			if (!bDead) HewResult = FString::Printf(TEXT("Twin Cut   /   %s damage"), *Detail);
-			if (!Interrupted.IsEmpty()) HewResult += TEXT("   /   ") + Interrupted.Replace(TEXT("_"), TEXT(" "));
+			if (!bDead) HewResult = FString::Printf(TEXT("%s   /   %s %s"), *FBSText::Tr(TEXT("Twin Cut")), *Detail, bFrenchHit ? TEXT("dégâts") : TEXT("damage"));
+			if (!Interrupted.IsEmpty()) HewResult += TEXT("   /   ") + WestActionReason(Interrupted);
 			if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient confirmed Twin Cut %s"), *Detail);
 		}
 		if (IsRuneBolt())
@@ -1125,7 +1165,7 @@ void ABSOdycerMode::ReceiveHew(const FBSNetAnswer& Reply)
 	else
 	{
 		if (bHewProbe) return Fail();
-		HewResult = Result.Replace(TEXT("_"), TEXT(" "));
+		HewResult = WestActionReason(Result);
 	}
 	if (TestDirection) UE_LOG(LogTemp, Display, TEXT("SkyClient %s %d %s actor=%s"), PrimarySkill == TEXT("sk_quick_shot") ? TEXT("QuickShot") : PrimaryName(), HewSequence, *Result, *HewIntent);
 	FeedbackUntil = Now + 2.5;
@@ -1164,8 +1204,10 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	bInteract = false;
 	const FString Result = Reply.Text(TEXT("result"));
 	QuestPhase = Reply.Text(TEXT("phase"));
+	FirstVictory = Reply.Text(TEXT("first_victory"));
+	NextVictoryRead = FPlatformTime::Seconds() + 2.;
 	if ((TestDirection || bResumeProbe) && Result != TEXT("ok")) return Fail();
-	if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active"))
+	if (QuestPhase == TEXT("offered") || QuestPhase == TEXT("active") || FirstVictory == TEXT("active"))
 	{
 		const TArray<TSharedPtr<FJsonValue>>* Point = nullptr;
 		double X, Z;
@@ -1202,6 +1244,95 @@ void ABSOdycerMode::ReceiveQuest(const FBSNetAnswer& Reply)
 	}
 }
 
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+void ABSOdycerMode::ToggleEvening()
+{
+	auto* View = GetWorld()->GetGameViewport();
+	auto* PC = GetWorld()->GetFirstPlayerController();
+	if (!View || !PC) return;
+	if (EveningPanel)
+	{
+		View->RemoveViewportWidgetContent(EveningPanel.ToSharedRef());
+		EveningPanel.Reset();
+		PC->SetShowMouseCursor(bEveningCursor);
+		PC->SetInputMode(FInputModeGameOnly());
+		return;
+	}
+	bEveningCursor = PC->bShowMouseCursor;
+	PC->SetShowMouseCursor(true);
+	PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+	EveningPanel = SNew(SBSOdycerLogout, TFunction<void(FString)>([Weak = TWeakObjectPtr<ABSOdycerMode>(this)](FString Action)
+	{
+		if (Weak.IsValid()) Weak->EveningCommand(MoveTemp(Action));
+	}));
+	View->AddViewportWidgetContent(EveningPanel.ToSharedRef(), 145);
+	EveningNext = 0.;
+}
+
+void ABSOdycerMode::EveningCommand(FString Action)
+{
+	if (bDone || Session.IsEmpty()) return;
+	if (Action == TEXT("stay"))
+	{
+		if (EveningQueued == TEXT("safe")) EveningQueued.Reset();
+		if (EveningPanel && EveningPanel->Waiting && EveningPanel->CanCancel) Action = TEXT("cancel");
+		else { if (EveningPanel) ToggleEvening(); return; }
+	}
+	if (Action == TEXT("leave"))
+	{
+		Finish();
+		if (!GIsEditor) FPlatformMisc::RequestExit(false,TEXT("Sky player logout"));
+		return;
+	}
+	// A safe exit must not close the world session before the pickup receipt.
+	if (Action == TEXT("safe") && (bPickup || bLootPending))
+	{
+		EveningQueued = MoveTemp(Action);
+		return;
+	}
+	if (Action == TEXT("cancel") && EveningQueued == TEXT("safe")) EveningQueued.Reset();
+	if (bEveningPending) { if (Action != TEXT("poll")) EveningQueued = Action; return; }
+	bEveningPending = true;
+	EveningNext = FPlatformTime::Seconds() + 1.;
+	auto Request = MakeShared<FJsonObject>();
+	Request->SetStringField(TEXT("session"),Session);
+	Request->SetStringField(TEXT("action"),Action);
+	FBSNetCall::Post(FBSNetCall::GetPort(),TEXT("/uo/presence"),Request,
+		[Weak = TWeakObjectPtr<ABSOdycerMode>(this),Action](const FBSNetAnswer& Reply)
+		{
+			if (!Weak.IsValid() || Weak->bDone) return;
+			auto& Game = *Weak.Get();
+			Game.bEveningPending = false;
+			if (Game.EveningPanel) Game.EveningPanel->Update(Reply);
+			if (Reply.bOk && Reply.Body)
+			{
+				Game.bEveningConfirmed = true;
+				bool Close=false,Kick=false,Warn=false;
+				Reply.Body->TryGetBoolField(TEXT("close"),Close);
+				Reply.Body->TryGetBoolField(TEXT("kick"),Kick);
+				Reply.Body->TryGetBoolField(TEXT("warn"),Warn);
+				if (Close || Kick)
+				{
+					Game.Session.Reset();
+					Game.Finish();
+					if (!GIsEditor) FPlatformMisc::RequestExit(false,TEXT("Sky confirmed logout"));
+					return;
+				}
+				if (Game.EveningPanel && Action == TEXT("cancel")) Game.ToggleEvening();
+				if (GEngine && (Warn || Reply.Int(TEXT("seconds"))>0))
+					GEngine->AddOnScreenDebugMessage(710052,1.5f,FColor::Yellow,Warn ?
+						TEXT("Inactivité prolongée. Déconnexion prévue.") : TEXT("Vote d’exclusion en cours · F10"));
+			}
+			if (!Game.EveningQueued.IsEmpty())
+			{
+				FString Next = MoveTemp(Game.EveningQueued);
+				Game.EveningQueued.Reset();
+				Game.EveningCommand(MoveTemp(Next));
+			}
+		}, 4.f);
+}
+#endif
+
 void ABSOdycerMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -1213,10 +1344,145 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (ReadyAt > 0. && Now - ReadyAt >= 14.) return Finish();
 	}
 	if (bBagInputProbe && Now - Started > 145.) return Fail();
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	const bool bHewnwoodWalk = FParse::Param(FCommandLine::Get(), TEXT("BSHewnwoodWalk"));
+	if (bHewnwoodWalk && Now - Started > 1050.) return Fail();
+#endif
 	if (TestDirection && Now - Started > (bWelcome ? 320. : 65.)) return Fail();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || ActorId.IsEmpty()) return;
-	if (Zone.bLoaded && TickCrypt(*PC, Now, DeltaSeconds)) return;
+	// Keep the same sequenced input and camera updates while a relay owns movement.
+	const auto PollWorld = [&](int32 X, int32 Z)
+	{
+		if (!bPending && Now >= NextInput)
+		{
+			NextInput = Now + .08;
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+			if (bHewnwoodWalk)
+			{
+				// Exercise the normal input and snapshot path. Wait for the partner
+				// at bends and allow a full movement tick after each response.
+				X = Z = 0;
+				if (ReadyAt < 0.)
+				{
+					if (Now + ReadyAt > 4. && !FScreenshotRequest::IsScreenshotRequested()) return Finish();
+				}
+				else if (Peers.Num() == 1)
+				{
+					const auto Partner = Peers.CreateConstIterator();
+					const FVector Delta = Partner.Value() - Confirmed;
+					if (bLastBlocked) return Fail();
+					bool bEnd = ReadyAt > 0.;
+					if (!bEnd && !Zone.Next(Confirmed, X, Z, bEnd)) return Fail();
+					if (Delta.SizeSquared2D() > FMath::Square(400.) && (Delta.X * Z + Delta.Y * X) <= 0.) X = Z = 0;
+					// The second route ends four cells east of the first.
+					const bool bPair = bEnd && FMath::Abs(Delta.X) < 1. && FMath::Abs(FMath::Abs(Delta.Y) - 200.) < 1.;
+					if (!bPair) ReadyAt = 0.;
+					else if (ReadyAt == 0.) ReadyAt = Now + 2.;
+					else if (Now >= ReadyAt)
+					{
+						FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / TEXT("Hewnwood.png"), true, false);
+						ReadyAt = -Now;
+					}
+					if (Sequence % 250 == 0 || ReadyAt < 0.)
+						UE_LOG(LogTemp, Display, TEXT("Hewnwood seq=%d self=%s %s peer=%s %s blocked=%d shot=%d"),
+							Sequence, *ActorId, *Confirmed.ToString(), *Partner.Key(), *Partner.Value().ToString(), BlockedCount, ReadyAt < 0.);
+				}
+			}
+			SentAt = Now;
+#endif
+			bPending = true;
+			auto Request = MakeShared<FJsonObject>();
+			Request->SetStringField(TEXT("session"), Session);
+			Zone.Transit.Write(*Request);
+			Request->SetNumberField(TEXT("sequence"), ++Sequence);
+			Request->SetNumberField(TEXT("dx"), X);
+			Request->SetNumberField(TEXT("dz"), Z);
+			FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/input"), Request,
+				[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
+				{
+					if (Weak.IsValid()) Weak->Receive(Reply);
+				});
+		}
+		const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
+		if (Zone.Transit.Riding()) Display = FMath::VInterpTo(Display, Confirmed, DeltaSeconds, 16.f);
+		else Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
+		if (Zone.bLoaded && !Zone.UpdateView(GetWorld(), Display, Peers, DeltaSeconds)) return Fail();
+		if (Zone.bLoaded)
+			for (int32 Index = 0; Index < 2; ++Index)
+				Zone.SyncContact(GetWorld(), Index, Contacts[Index].Actor, Contacts[Index].Feet);
+		Zone.SyncContact(GetWorld(), 2, Vendor.Actor, Vendor.Feet);
+		RenderPlayers();
+	};
+
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (Zone.bLoaded && !TestDirection && !bResumeProbe && !bPartyProbe && !MarketRole && HonorRole < 0 && !bBagInputProbe)
+	{
+		const bool bFreeTransit = !bReadingRules && !FriendsPanel && !bPartyOpen && !bFactionOpen && !RulesPanel && !MarketWidget &&
+			!bBagOpen && !bShopOpen && !bFeatsOpen && !bSheetOpen && !EveningPanel && !BSProfessions::IsOpen(GetWorld()) &&
+			!IsFallen() && CryptCopy.IsEmpty() && HewIntent.IsEmpty() && MendCast.IsEmpty() && !bAwaitingBolt;
+		if (Zone.Transit.Input(*PC, bFreeTransit)) return PollWorld(0, 0);
+		if (!bEveningPending && !bPickup && !bLootPending && EveningQueued == TEXT("safe"))
+		{
+			EveningQueued.Reset();
+			EveningCommand(TEXT("safe"));
+		}
+		else if (Now >= EveningNext && !bEveningPending) EveningCommand(TEXT("poll"));
+		if (FApp::IsUnattended() && FParse::Param(FCommandLine::Get(),TEXT("RenderOffscreen")) &&
+			FParse::Param(FCommandLine::Get(),TEXT("BSEveningProbe")))
+		{
+			const bool Admin = FParse::Param(FCommandLine::Get(),TEXT("BSEveningAdminProbe"));
+			if (Now-Started > 150.) { Fail(); FPlatformMisc::RequestExitWithStatus(false,1,TEXT("Evening timeout")); return; }
+			if (EveningStep == 0 && bEveningConfirmed && !Peers.IsEmpty() && !bPending && !bBagRefresh)
+			{
+				if (Admin) ToggleRules(); else ToggleEvening();
+				EveningAt=Now+3.;
+				++EveningStep;
+			}
+			else if (EveningStep == 1 && Now >= EveningAt && (Admin ? RulesPanel.IsValid() : EveningPanel.IsValid()))
+			{
+				FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / TEXT("evening.png"),true,false);
+				EveningAt=Now+2.;
+				++EveningStep;
+			}
+			else if (EveningStep == 2 && Now >= EveningAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				if (Admin) CloseRules(); else EveningCommand(TEXT("safe"));
+				EveningAt=Now+3.;
+				++EveningStep;
+			}
+			else if (EveningStep == 3 && Now >= EveningAt && (Admin || (EveningPanel && EveningPanel->Waiting)))
+			{
+				if (!Admin) FScreenshotRequest::RequestScreenshot(FPaths::ScreenShotDir() / TEXT("countdown.png"),true,false);
+				EveningAt=Now+1.;
+				++EveningStep;
+			}
+			else if (EveningStep == 4 && Now >= EveningAt && !FScreenshotRequest::IsScreenshotRequested())
+			{
+				if (!Admin) EveningCommand(TEXT("cancel"));
+				EveningAt=Now+2.;
+				++EveningStep;
+			}
+			else if (EveningStep == 5 && Now >= EveningAt && !EveningPanel && !bEveningPending)
+			{
+				UE_LOG(LogTemp,Display,TEXT("Evening paired probe complete admin=%d"),int32(Admin));
+				Finish();
+				FPlatformMisc::RequestExitWithStatus(false,0,TEXT("Evening paired probe"));
+				return;
+			}
+		}
+		const bool Free = !FriendsPanel && !bPartyOpen && !bFactionOpen && !RulesPanel && !MarketWidget && !bBagOpen && !bShopOpen && !bSheetOpen && !BSProfessions::IsOpen(GetWorld());
+		if ((EveningPanel || Free) && (PC->WasInputKeyJustPressed(EKeys::F10) || PC->WasInputKeyJustPressed(EKeys::Escape)))
+		{
+			if (EveningPanel) EveningCommand(TEXT("stay")); else ToggleEvening();
+			return;
+		}
+		if (EveningPanel) return;
+	}
+#endif
+	const bool bHadPanel = bBagOpen || bSheetOpen || bShopOpen || bPartyOpen || bFactionOpen ||
+		MarketWidget || FriendsPanel || BSProfessions::IsOpen(GetWorld());
+	if (Zone.bLoaded && !FriendsPanel && TickCrypt(*PC, Now, DeltaSeconds)) return;
 	bool bRulesOpen = false;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	if (MarketRole)
@@ -1228,7 +1494,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	{
 		if ((RulesPanel || bReadingRules) && (IsFallen() || PC->WasInputKeyJustPressed(EKeys::Escape)))
 			CloseRules();
-		else if (Zone.bLoaded && !IsFallen() && !MarketWidget && !BSProfessions::IsOpen(GetWorld())
+		else if (Zone.bLoaded && !FriendsPanel && !IsFallen() && !MarketWidget && !BSProfessions::IsOpen(GetWorld())
 			&& PC->WasInputKeyJustPressed(EKeys::F1))
 			ToggleRules();
 		bRulesOpen = RulesPanel.IsValid() || bReadingRules;
@@ -1282,7 +1548,11 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 	const bool bHarvestPressed = PC->WasInputKeyJustPressed(EKeys::J) &&
 		(PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
 	const bool bPlaying = !TestDirection && !bResumeProbe && !ActorHasTag(TEXT("CaldeiraView"));
-	if (bPlaying && !bRulesOpen && Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField")))
+	const bool bWest = Zone.bLoaded && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"));
+	const bool bFriendsOpen = FBSOdycerFriends::Tick(FriendsPanel, *PC, Session, Now,
+		bPlaying && bWest && !bRulesOpen && !MarketWidget && !bBagOpen && !bShopOpen && !bSheetOpen &&
+		!bPartyOpen && !bFactionOpen && !IsFallen() && !bWorkshopOpen);
+	if (bPlaying && !bFriendsOpen && !bRulesOpen && bWest)
 	{
 		if (!MarketWidget && !bDone && !IsFallen() && !ActorId.IsEmpty() && (bHarvestPressed || PC->WasInputKeyJustPressed(EKeys::K)))
 		{
@@ -1291,7 +1561,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
             {
                 bBagOpen = bSheetOpen = bShopOpen = false;
                 ClearBag();
-                BSProfessions::Open(GetWorld(),Session,PC->WasInputKeyJustPressed(EKeys::K)?INDEX_NONE:NearbyRecipe());
+                BSProfessions::Open(GetWorld(), Session, PC->WasInputKeyJustPressed(EKeys::K) ? INDEX_NONE : NearbyRecipe(), Hero);
             }
 		}
 		else if (BSProfessions::IsOpen(GetWorld()))
@@ -1311,7 +1581,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			if (PC->WasInputKeyJustPressed(EKeys::Enter)) MarketCommand(TEXT("act"));
 		}
 	}
-	const bool bManual = bPlaying && !bRulesOpen && !MarketWidget && !BSProfessions::IsOpen(GetWorld());
+	const bool bManual = bPlaying && !bFriendsOpen && !bRulesOpen && !MarketWidget && !BSProfessions::IsOpen(GetWorld());
 	if (bManual && Zone.bLoaded)
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::P))
@@ -1338,7 +1608,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 					const double Distance = FVector::Dist2D(Confirmed, Pair.Value);
 					if (Distance < Best) { Best = Distance; Target = Pair.Key; }
 				}
-				if (Target.IsEmpty()) PartyResult = TEXT("No one nearby to invite");
+				if (Target.IsEmpty()) PartyResult = FBSText::GetLanguage() == TEXT("fr") ? TEXT("Personne à inviter à proximité") : TEXT("No one nearby to invite");
 				else Intent = TEXT("invite");
 			}
 			if (Intent)
@@ -1587,7 +1857,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		if (const auto* Victim = Zone.GetCreatures().Find(HewIntent)) BoltTarget = Victim->Feet;
 	}
 	else if (!bPending && !HewIntent.IsEmpty() && !Zone.GetCreatures().Contains(HewIntent)) HewIntent.Reset();
-	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && ((bManual && PC->WasInputKeyJustPressed(EKeys::One)) ||
+	if (!IsFallen() && Mob && !PrimarySkill.IsEmpty() && HewIntent.IsEmpty() && MendCast.IsEmpty() && ((bManual && PC->WasInputKeyJustPressed(EKeys::One)) ||
 		(bStopForHew && Now >= NextHew))) HewIntent = HewTarget;
 	if (!bPending && !bPickup && !LootPoints.IsEmpty())
 	{
@@ -1602,11 +1872,38 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
+	// Resolve key edges once. An unsuccessful action must never fall through to a second intent.
+	const bool bFreeInput = bManual && !bDone && !IsFallen() && !bHadPanel && !bBagOpen &&
+		!bSheetOpen && !bShopOpen && !bPartyOpen && !bFactionOpen && !bHarvestPressed &&
+		!PC->WasInputKeyJustPressed(EKeys::K) && !PC->WasInputKeyJustPressed(EKeys::Escape);
+	if (bWest && FBSOdycerMending::Tick(*this, *PC, bFreeInput, Now)) return;
+	const bool bWestF = bWest && bFreeInput && PC->WasInputKeyJustPressed(EKeys::F);
+	const int32 WestRecipe = bWestF ? NearbyRecipe() : INDEX_NONE;
+	const auto* WestDrop = LootPoints.Find(LootTarget);
+	const bool bContact = bWelcome && (QuestPhase == TEXT("active") || QuestPhase == TEXT("offered")) &&
+		FVector::DistSquared2D(Confirmed, QuestPoint) <= FMath::Square(250.);
+	const auto WestAction = BSWestInput::Resolve(bWestF, bFreeInput && bWelcome && PC->WasInputKeyJustPressed(EKeys::E),
+		bPickup || bLootPending || bInteract, WestDrop && FVector::DistSquared(*WestDrop, Confirmed) <= FMath::Square(250.),
+		WestRecipe != INDEX_NONE, bContact);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (bWestF && !bPartyProbe && !MarketRole && HonorRole < 0 && !bBagInputProbe && CryptCopy.IsEmpty() &&
+		!bPickup && !bLootPending && !bInteract && !bFeatsOpen && !bAwaitingBolt &&
+		HewIntent.IsEmpty() && MendCast.IsEmpty() && !PC->WasInputKeyJustPressed(EKeys::E) &&
+		WestAction != BSWestInput::EAction::Harvest && WestAction != BSWestInput::EAction::Loot &&
+		Zone.Transit.Talk(*PC, !Contacts[0].Actor.IsEmpty(), !Contacts[1].Actor.IsEmpty(), !Vendor.Actor.IsEmpty()))
+		return PollWorld(0, 0);
+#endif
+	if (WestAction == BSWestInput::EAction::Harvest)
+	{
+		BSProfessions::Open(GetWorld(), Session, WestRecipe, Hero, true);
+		return;
+	}
 	if (!IsFallen() && !LootTarget.IsEmpty())
 	{
 		const auto* Drop = LootPoints.Find(LootTarget);
 		const bool bProbeInReach = bHewProbe && Drop && FVector::DistSquared(*Drop, Confirmed) <= FMath::Square(190.);
-		if (bProbeInReach || (bManual && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
+		if (bProbeInReach || WestAction == BSWestInput::EAction::Loot ||
+			(!bWest && bManual && PC->WasInputKeyJustPressed(EKeys::F))) bPickup = true;
 	}
 	if (!bPending && !MarketIntent.IsEmpty()) RequestMarket(MarketIntent);
 	else if (!bPending && bMarketReload && MarketWidget) RequestMarket(MarketTab==2 ? TEXT("inbox") : TEXT("browse"));
@@ -1630,7 +1927,7 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		const bool bActive = QuestPhase == TEXT("active");
 		if (bManual)
 		{
-			bInteract |= PC->WasInputKeyJustPressed(EKeys::E);
+			bInteract |= bWest ? WestAction == BSWestInput::EAction::Interact : PC->WasInputKeyJustPressed(EKeys::E);
 			if (!Zone.bLoaded && GEngine) GEngine->AddOnScreenDebugMessage(710001, 1.f, FColor::White, Journal);
 		}
 		else if (TestDirection == 1)
@@ -1672,39 +1969,16 @@ void ABSOdycerMode::Tick(float DeltaSeconds)
 		else if (FMath::Abs(Initial.Y - Confirmed.Y) > 800.) X = 0;
 		if (Zone.bLoaded && (bOffered || bActive) && Contacts[bOffered ? 0 : 1].Actor.IsEmpty())
 			bInteract = false;
-		if (!bPending && (QuestSequence == 0 || bInteract))
+		const bool bRefreshVictory = bManual && FirstVictory == TEXT("active") && Now >= NextVictoryRead &&
+			!bBagOpen && !bAwaitingBolt && HewIntent.IsEmpty();
+		if (!bPending && (QuestSequence == 0 || bInteract || bRefreshVictory))
 		{
 			bInteract = false;
 			RequestQuest(bOffered ? TEXT("accept") : bActive ? TEXT("talk") : TEXT("journal"));
 			return;
 		}
 	}
-	if (!bPending && Now >= NextInput)
-	{
-		NextInput = Now + .08;
-#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
-		SentAt = Now;
-#endif
-		bPending = true;
-		auto Request = MakeShared<FJsonObject>();
-		Request->SetStringField(TEXT("session"), Session);
-		Request->SetNumberField(TEXT("sequence"), ++Sequence);
-		Request->SetNumberField(TEXT("dx"), X);
-		Request->SetNumberField(TEXT("dz"), Z);
-		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/input"), Request,
-			[Weak = TWeakObjectPtr<ABSOdycerMode>(this)](const FBSNetAnswer& Reply)
-			{
-				if (Weak.IsValid()) Weak->Receive(Reply);
-			});
-	}
-	const FVector Advance = FVector(Z, X, 0).GetSafeNormal() * 420. * DeltaSeconds;
-	Display = Confirmed + (Display + Advance - Confirmed).GetClampedToMaxSize(42.);
-	if (Zone.bLoaded && !Zone.UpdateView(GetWorld(), Display, Peers, DeltaSeconds)) return Fail();
-	if (Zone.bLoaded)
-		for (int32 Index = 0; Index < 2; ++Index)
-			Zone.SyncContact(GetWorld(), Index, Contacts[Index].Actor, Contacts[Index].Feet);
-	Zone.SyncContact(GetWorld(), 2, Vendor.Actor, Vendor.Feet);
-	RenderPlayers();
+	PollWorld(X, Z);
 }
 
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
@@ -1919,12 +2193,14 @@ void ABSOdycerMode::RenderPlayers()
 		// Frame a confirmed shot over the shoulder, then ease back to the travel view.
 		const double Remaining = FrameShotUntil - FPlatformTime::Seconds();
 		const double Blend = IsFallen() || ShotDirection.IsNearlyZero() ? 0. : FMath::SmoothStep(0., .35, Remaining);
-		const double DesiredYaw = Blend > 0. ? ShotDirection.Rotation().Yaw : -90.;
+		const FVector Course = Zone.Project(Confirmed) - Feet;
+		const double DesiredYaw = Zone.Transit.Riding() ? (Course.SizeSquared2D() > 1. ? Course.Rotation().Yaw : ViewYaw)
+			: Blend > 0. ? ShotDirection.Rotation().Yaw : -90.;
 		ViewYaw = FMath::RInterpTo(FRotator(0., ViewYaw, 0.), FRotator(0., DesiredYaw, 0.),
 			World->GetDeltaSeconds(), 14.f).Yaw;
 		const FVector Forward = FRotator(0., ViewYaw, 0.).Vector();
 		const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
-		const FVector Desired = Focus - Forward * FMath::Lerp(490., 395., Blend)
+		const FVector Desired = Focus - Forward * (Zone.Transit.Flying() ? 1030. : Zone.Transit.Riding() ? 800. : FMath::Lerp(490., 395., Blend))
 			+ Right * (95. * Blend) + FVector::UpVector * FMath::Lerp(355., 210., Blend);
 		FHitResult Hit;
 		const bool bHit = World->SweepSingleByChannel(Hit, Focus, Desired, FQuat::Identity,
@@ -1965,6 +2241,9 @@ void ABSOdycerMode::Fail()
 
 void ABSOdycerMode::Finish(bool bFailed)
 {
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (EveningPanel) ToggleEvening();
+#endif
 	if (MarketWidget) ToggleMarket(GetWorld()->GetFirstPlayerController());
 	Tags.Remove(TEXT("CaldeiraDawnglade"));
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
@@ -1989,6 +2268,7 @@ void ABSOdycerMode::Finish(bool bFailed)
 	FactionStanding = 0;
 	NextFactionPoll = 0.;
 	ClearCrypt();
+	Zone.Transit.Close();
 	Zone.ClearView();
 	bDone = true;
 	if (!Session.IsEmpty())
@@ -1999,6 +2279,8 @@ void ABSOdycerMode::Finish(bool bFailed)
 		FBSNetCall::Post(FBSNetCall::GetPort(), TEXT("/uo/logout"), Request, [](const FBSNetAnswer&) {});
 	}
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("BSHewnwoodWalk")))
+		FPlatformMisc::RequestExitWithStatus(false, bFailed ? 1 : 0, TEXT("Hewnwood walk ended"));
 	if (MarketRole) FPlatformMisc::RequestExitWithStatus(false,bFailed ? 1 : 0,TEXT("Market proof ended"));
 #endif
 	if (TestDirection || bResumeProbe || bPartyProbe || bBagInputProbe || HonorRole >= 0) FPlatformMisc::RequestExitWithStatus(false, bFailed ? 1 : 0, TEXT("SkyClient probe ended"));
@@ -2011,13 +2293,23 @@ void ABSOdycerMode::PlaceResources()
         {FVector(-300,300,1),0,TEXT("Cuivre"),{}}, {FVector(-600,600,7),1,TEXT("\u00c9tain"),{}},
         {FVector(-600,1000,3),2,TEXT("Fer"),{}}, {FVector(-1000,1400,21),3,TEXT("Argent"),{}},
         {FVector(300,300,-14),8,TEXT("Feuille de brume"),{}}, {FVector(600,600,-25),9,TEXT("Sauge bleue"),{}},
-        {FVector(600,1000,-31),10,TEXT("Ortie de lune"),{}}, {FVector(1000,1400,-39),11,TEXT("Rose des cimes"),{}}
+        {FVector(600,1000,-31),10,TEXT("Ortie de lune"),{}}, {FVector(1000,1400,-39),11,TEXT("Rose des cimes"),{}},
+        {FVector(-300,-300,16),16,TEXT("Pin des brumes"),{}},
+        {FVector(-600,-600,36),17,TEXT("Saule des rives"),{}},
+        {FVector(-600,-1000,49),18,TEXT("Frêne blanc"),{}},
+        {FVector(-1000,-1400,81),19,TEXT("If des cimes"),{}},
+        {FVector(300,-300,0),24,TEXT("Goujon"),{}},
+        {FVector(600,-600,2),25,TEXT("Perche argentée"),{}},
+        {FVector(600,-1000,15),26,TEXT("Truite de brume"),{}},
+        {FVector(1000,-1400,26),27,TEXT("Saumon des cimes"),{}}
     };
     UStaticMesh* Rock=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Quest/SM_SplitRock.SM_SplitRock"));
     UStaticMesh* Plant=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Village/Props/SM_Dawnglade_FlowerBedRound.SM_Dawnglade_FlowerBedRound"));
+    UStaticMesh* Wood=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Flora/Wood/SM_Wood_Stump_01.SM_Wood_Stump_01"));
+    UStaticMesh* Fish=LoadObject<UStaticMesh>(nullptr,TEXT("/Game/BrokenSky/Environment/Village/Props/SM_Dawnglade_Bucket.SM_Dawnglade_Bucket"));
     for (auto& Site : ResourceSites)
     {
-        UStaticMesh* Mesh=Site.Recipe<4 ? Rock : Plant;
+        UStaticMesh* Mesh=Site.Recipe>=24 ? Fish : Site.Recipe>=16 ? Wood : Site.Recipe<4 ? Rock : Plant;
         if (!Mesh) continue;
         const FBox Bounds=Mesh->GetBoundingBox();
         const double Scale=(Site.Recipe<4 ? 115. : 90.)/FMath::Max(1.,Bounds.GetSize().GetMax());
@@ -2057,6 +2349,7 @@ void ABSOdycerMode::EndPlay(const EEndPlayReason::Type Reason)
 	BSProfessions::Close(GetWorld());
 	ClearBag();
 	if (!bDone) Finish();
+	FBSOdycerFriends::Close(FriendsPanel);
 	Super::EndPlay(Reason);
 }
 

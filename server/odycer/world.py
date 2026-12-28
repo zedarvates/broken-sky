@@ -200,6 +200,7 @@ def faction_sync(payload):
 class World:
     def __init__(self, stream):
         self.stream = stream
+        self.account_id = None
         self._admitted = False
         self.runtime = self.nonce = self.sequence = self.generation = 0
         self.players = {}
@@ -208,6 +209,8 @@ class World:
         self.vitals = None
         self.position = None
         self.zone = None
+        self.transit = None
+        self.mounts = {}
         self.west_layout = 5
         self.inviter = None
         self.character = 0
@@ -219,7 +222,7 @@ class World:
         self.shop_gems = None
 
     @classmethod
-    def connect(cls, provider, username, password, manifest):
+    def connect(cls, provider, username, password, manifest, *, before_admission=None):
         if not provider.game_port or len(manifest) != 32:
             raise ValueError("Game endpoint and SHA-256 manifest required")
         user, secret = username.encode("ascii"), password.encode("utf-8")
@@ -230,6 +233,8 @@ class World:
         if not identity:
             raise PermissionError("Login refused")
         player, token = identity
+        if before_admission is not None:
+            before_admission(player)
         session = cls(_connect(provider, provider.game_host, provider.game_port))
         try:
             proof = struct.pack("!H", len(token)) + token
@@ -244,13 +249,15 @@ class World:
             reply = session.receive(14)
             if len(reply) != 49 or reply[:9] != prefix:
                 raise ProtocolError("Game admission refused")
+            session.account_id = player
             session._admitted = True
             return session
         except BaseException:
             session.close()
             raise
 
-    def close(self):
+    def close(self, *, wait_for_peer=False):
+        closed_by_peer = False
         # A player may leave the character list before an actor is selected.
         if self._admitted or self.runtime:
             self._admitted = False
@@ -258,9 +265,18 @@ class World:
             try:
                 self.stream.settimeout(0.5)
                 self.stream.sendall(struct.pack("!IH", 2, 3))
+                if wait_for_peer:
+                    # Permission to leave precedes Zig's final save and unregister.
+                    deadline = time.monotonic() + 2
+                    while (remaining := deadline - time.monotonic()) > 0:
+                        self.stream.settimeout(remaining)
+                        if not self.stream.recv(65536):
+                            closed_by_peer = True
+                            break
             except OSError:
                 pass
         self.stream.close()
+        return closed_by_peer
 
     def send(self, opcode, data=b""):
         self.stream.settimeout(4)
@@ -372,7 +388,7 @@ class World:
             raise ValueError("Already in world")
         if zone == WEST_FIELD:
             configured = os.environ.get("BS_ODYCER_WEST_LAYOUT", "5")
-            if configured not in ("4", "5"):
+            if configured not in ("4", "5", "6"):
                 raise ProtocolError("Unsupported West Field layout")
             self.west_layout = int(configured)
         owned = self.list_characters()
@@ -411,12 +427,18 @@ class World:
         if len(data) < 24:
             raise ProtocolError("Incomplete roster")
         version, world, owner, nonce, generation, count = struct.unpack_from("!BBQIQH", data)
-        if (version, world, owner, nonce) != (1, 9, self.runtime, self.nonce) or generation <= self.generation:
+        extended = version == 2 and self.zone == WEST_FIELD and self.west_layout == 6
+        if (version, world, owner, nonce) != (2 if extended else 1, 9, self.runtime, self.nonce) or generation <= self.generation:
             return False
-        if not 1 <= count <= 3275 or len(data) != 24 + count * 20:
+        if not 1 <= count <= 3275 or len(data) != 24 + count * (21 if extended else 20) or (extended and count > 64):
             raise ProtocolError("Invalid roster size")
         players = {}
-        for uid, x, y, z in struct.iter_unpack("!Qfff", data[24:]):
+        mounts = {}
+        for uid, x, y, z, *extra in struct.iter_unpack("!QfffB" if extended else "!Qfff", data[24:]):
+            if extra:
+                if extra[0] > 2:
+                    raise ProtocolError("Invalid public mount")
+                mounts[uid] = extra[0]
             if not uid or uid in players:
                 raise ProtocolError("Duplicate or empty runtime ID")
             players[uid] = _position((x, y, z))
@@ -424,23 +446,27 @@ class World:
             raise ProtocolError("Roster missing recipient")
         if not self.generation:
             self.send(587, struct.pack("!BQI", 1, owner, nonce))
-        self.players, self.generation = players, generation
+        self.players, self.generation, self.mounts = players, generation, mounts
         return True
 
-    def move(self, dx, dz):
+    def move(self, dx, dz, destination=0, boarding=0):
+        from .transit import intent, split
         if not self.runtime or any(type(n) is not int or n not in (-1, 0, 1) for n in (dx, dz)):
             raise ValueError("Expected two direction axes")
-        self.sequence += 1
         layout = self.west_layout if self.zone == WEST_FIELD else 2 if self.zone is not None else 1
-        self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz))
+        suffix = intent(layout, destination, dx, dz, boarding)
+        self.sequence += 1
+        self.send(31, struct.pack("!BIIbb", layout, self.nonce, self.sequence, dx, dz) + suffix)
         ack = self.receive(31, 5)
         if len(ack) < 22 or (layout == 1 and len(ack) != 22):
             raise ProtocolError("Invalid input acknowledgement")
         version, status, nonce, sequence, x, y, z = struct.unpack_from("!BBIIfff", ack)
         if (version, nonce, sequence) != (layout, self.nonce, self.sequence) or status not in (0, 2):
             raise ProtocolError("Unexpected input acknowledgement")
-        vitals = None
-        if layout == 5:
+        vitals = transit = None
+        if layout == 6:
+            ack, transit = split(ack)
+        if layout >= 5:
             if len(ack) < 30 + PROGRESS_ROW.size:
                 raise ProtocolError("Missing player progression")
             level, xp, required, cap = PROGRESS_ROW.unpack(ack[-PROGRESS_ROW.size:])
@@ -456,11 +482,11 @@ class World:
             if maximum == 0 or hp > maximum:
                 raise ProtocolError("Invalid player health")
             vitals = dict(hp=hp, maximum=maximum)
-            if layout == 5:
+            if layout >= 5:
                 # Match the journal representation, including legacy 64-bit totals.
                 vitals.update(level=level, xp=str(xp), xp_to_next=required, max_level=cap)
             ack = ack[:-8]
         npcs, creatures = population(ack[22:], self.runtime, self.players, layout >= 4) if layout >= 2 else ([], [])
         self.position, self.npcs, self.creatures = _position((x, y, z)), npcs, creatures
-        self.vitals = vitals
+        self.vitals, self.transit = vitals, transit
         return status

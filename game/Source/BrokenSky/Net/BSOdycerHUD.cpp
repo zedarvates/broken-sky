@@ -3,7 +3,10 @@
 #include "GameFramework/PlayerController.h"
 #include "BSOdycerMode.h"
 #include "BSOdycerMarket.h"
+#include "UI/BSWestInput.h"
 #include "BSText.h"
+#include "AIPlayers/BSAIPlayerData.h"
+#include "Dom/JsonObject.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/Canvas.h"
@@ -17,6 +20,47 @@
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 #include "BSOdycerDragProbe.inl"
 #endif
+
+namespace
+{
+	// The Odycer client has no local movement subsystem. Read the map label
+	// and footprint once, then use only the last position acknowledged by Zig.
+	FString OdycerHewnwoodLabel(const FVector& WorldFeet)
+	{
+		struct FHamlet
+		{
+			FString Name;
+			FVector2D Centre = FVector2D::ZeroVector;
+			double Radius = 0.;
+		};
+		static const FHamlet Hamlet = []() -> FHamlet
+		{
+			FString Error;
+			const auto Root = BSAIPlayerDataIO::LoadJsonObject(BSAIPlayerDataIO::DataPath(TEXT("places.json")), Error);
+			const TArray<TSharedPtr<FJsonValue>>* Places = nullptr;
+			if (Root && Root->TryGetArrayField(TEXT("places"), Places))
+			{
+				for (const auto& Value : *Places)
+				{
+					const TSharedPtr<FJsonObject>* Row = nullptr;
+					const TArray<TSharedPtr<FJsonValue>>* Point = nullptr;
+					FString Id;
+					FHamlet Place;
+					if (Value->TryGetObject(Row) && (*Row)->TryGetStringField(TEXT("id"), Id) && Id == TEXT("pl_hewnwood") &&
+						(*Row)->TryGetStringField(TEXT("name"), Place.Name) && !Place.Name.IsEmpty() &&
+						(*Row)->TryGetArrayField(TEXT("cm"), Point) && Point->Num() == 2 &&
+						(*Point)[0]->TryGetNumber(Place.Centre.X) && (*Point)[1]->TryGetNumber(Place.Centre.Y) &&
+						(*Row)->TryGetNumberField(TEXT("radius_cm"), Place.Radius) && Place.Radius > 0.) return Place;
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("Odycer HUD: missing or invalid pl_hewnwood in places.json"));
+			return {};
+		}();
+		if (Hamlet.Radius > 0. && FVector2D::DistSquared(FVector2D(WorldFeet), Hamlet.Centre) <= FMath::Square(Hamlet.Radius))
+			return FBSText::Tr(Hamlet.Name);
+		return TEXT("Dawnglade");
+	}
+}
 
 void ABSOdycerHUD::DrawHUD()
 {
@@ -46,9 +90,49 @@ void ABSOdycerHUD::DrawHUD()
 		const float W = 450 * U, L = (Canvas->SizeX - W) / 2.f;
 		DrawRect(Ink,L,14*U,W,82*U);
 		DrawRect(Gold,L,14*U,W,2*U);
-		Label(bFrenchCrypt ? TEXT("CRYPTE DE L’AUBE") : TEXT("DAWN CRYPT"),L+16*U,24*U,1.15f,Gold);
+		const auto& Dawn = Mode->Dawn;
+		const bool TwoRooms = !Dawn.Phase.IsEmpty();
+		FitLabel(TwoRooms ? Dawn.Title(bFrenchCrypt) : FString(bFrenchCrypt ? TEXT("CRYPTE DE L’AUBE") : TEXT("DAWN CRYPT")),
+			L+16*U,24*U,1.15f,W-32*U,Gold);
+		if (TwoRooms)
+		{
+			for (const auto& Pair : Mode->CryptUnits)
+			{
+				const auto& Hero = Pair.Value;
+				if (Hero.Kind) continue;
+				const FVector P = Project(Mode->Zone.Project(Hero.Feet)+FVector(0,0,205));
+				if (P.Z <= 0) continue;
+				const bool Mine = Pair.Key == Mode->ActorId;
+				const FLinearColor Tint = Hero.Protection ? Gold : (Mine ? FLinearColor(.35f,1.f,.68f) : Mist);
+				DrawRect(Ink,P.X-34*U,P.Y,68*U,8*U);
+				DrawRect(Tint,P.X-32*U,P.Y+2*U,64*U*Hero.HP/100.f,4*U);
+				if (!Hero.HP)
+					Label(bFrenchCrypt ? TEXT("[R] Relever") : TEXT("[R] Revive"),P.X-36*U,P.Y-21*U,.86f,Gold);
+				else if (Hero.Channel)
+					DrawRect(Gold,P.X-32*U,P.Y+9*U,64*U*FMath::Min(1.f,Hero.Held/(Hero.Channel>2 ? 40.f : 50.f)),4*U);
+				else if (Mine) Label(bFrenchCrypt ? TEXT("Vous") : TEXT("You"),P.X-16*U,P.Y-20*U,.85f,Tint);
+			}
+			if (Dawn.Phase == TEXT("shield"))
+			{
+				for (int32 Side : {-1,1})
+				{
+					const FVector P = Project(Mode->Zone.Project(FVector(0,0,12000))+FVector(Side*350,0,150));
+					const bool Lit = (Dawn.Lit & (Side>0 ? 1 : 2)) != 0;
+					DrawRect(Ink,P.X-37*U,P.Y-3*U,74*U,24*U);
+					Label(Lit ? (bFrenchCrypt ? TEXT("Allumé") : TEXT("Lit")) : TEXT("[E]"),P.X-22*U,P.Y,.95f,Lit ? Gold : Mist);
+				}
+			}
+		}
 		const auto* Target = Mode->CryptUnits.Find(Mode->CryptTarget);
-		if (Mode->bCryptWon)
+		if (TwoRooms && !Target && !Dawn.bPaid)
+		{
+			const TCHAR* State = Mode->bCryptWon ? (bFrenchCrypt ? TEXT("Victoire") : TEXT("Victory")) :
+				Dawn.Phase == TEXT("shield") ? (bFrenchCrypt ? TEXT("Bouclier actif") : TEXT("Shield active")) :
+				Dawn.Phase == TEXT("gate") ? (bFrenchCrypt ? TEXT("Porte ouverte") : TEXT("Gate open")) :
+				(bFrenchCrypt ? TEXT("Rassemblement") : TEXT("Assembling"));
+			Label(State,L+16*U,56*U,1.f,Mist);
+		}
+		else if (Mode->bCryptWon)
 		{
 			Label(FString::Printf(TEXT("%s    +%d %s    +%d XP"), bFrenchCrypt ? TEXT("Victoire") : TEXT("Victory"),
 				Mode->CryptGold,bFrenchCrypt ? TEXT("or") : TEXT("gold"),Mode->CryptXP),L+16*U,56*U,1.14f,Mist);
@@ -65,7 +149,8 @@ void ABSOdycerHUD::DrawHUD()
 		DrawRect(Ink,L,Y,W,40*U);
 		const FString Hint = Mode->bCryptWon ? (bFrenchCrypt ? TEXT("[K] Retour au monde") : TEXT("[K] Return to world")) :
 			(bFrenchCrypt ? TEXT("Flèches    [Espace] Attaquer    [K] Sortir") : TEXT("Arrows    [Space] Attack    [K] Leave"));
-		Label(Mode->CryptError.IsEmpty() ? Hint : Mode->CryptError,L+16*U,Y+10*U,1.f,Gold);
+		FitLabel(Mode->CryptError.IsEmpty() ? (TwoRooms ? Dawn.Hint(bFrenchCrypt) : Hint) : Mode->CryptError,
+			L+16*U,Y+10*U,1.f,W-32*U,Gold);
 		return;
 	}
 	if (bReady && !Mode->bBagOpen && !BSProfessions::IsOpen(GetWorld()))
@@ -123,8 +208,10 @@ void ABSOdycerHUD::DrawHUD()
 		for (const auto& Entry : Mode->PeerTitles)
 			if (const FVector* Location = Mode->Peers.Find(Entry.Key)) Banner(*Location, Entry.Value, false);
 	}
+	const FString LocationName = bReady && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerHewnwood"))
+		? OdycerHewnwoodLabel(Mode->Zone.Project(Mode->Confirmed)) : FString(TEXT("Dawnglade"));
 	const FString Status = Mode->bDone ? BSLOCX("Connection closed", "west") : !bReady ? BSLOCX("Joining Dawnglade...", "west") :
-		FString::Printf(TEXT("Dawnglade    /    %s  %d"), *BSLOCX("Nearby", "west"), Mode->Peers.Num());
+		FString::Printf(TEXT("%s    /    %s  %d"), *LocationName, *BSLOCX("Nearby", "west"), Mode->Peers.Num());
 	DrawRect(Ink, Left, Left, U * 238, U * 39);
 	DrawRect(Mist, Left, Left, U * 3, U * 39);
 	FitLabel(Status, Left + 14 * U, Left + 9 * U, 1.1f, 210.f, White);
@@ -163,6 +250,11 @@ void ABSOdycerHUD::DrawHUD()
 #endif
 	APlayerController* PC = GetOwningPlayerController();
 	const bool bPanels = bReady && !Mode->TestDirection && (Mode->bBagOpen || Mode->bShopOpen || Mode->bPartyOpen || Mode->bFactionOpen || bInspecting);
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+	if (bReady && !bOverlay && !bPanels && !Mode->bSheetOpen && !Mode->bFeatsOpen &&
+		!Mode->FriendsPanel && !Mode->EveningPanel && !Mode->IsFallen() && Mode->CryptCopy.IsEmpty())
+		Mode->Zone.Transit.Draw(*this, Canvas->SizeX, Canvas->SizeY, U);
+#endif
 	if (PC && !bOverlay)
 	{
 		if (bPanels && !PC->bShowMouseCursor)
@@ -214,7 +306,7 @@ void ABSOdycerHUD::DrawHUD()
 	if (bReady && !Mode->bBagOpen)
 	{
 		const bool bWest = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"));
-		const bool bEntry = Mode->bPartyOpen && Mode->PartyIds.Num() == 4 && FParse::Param(FCommandLine::Get(), TEXT("BSOdycerCrypt"));
+		const bool bEntry = Mode->bPartyOpen && Mode->PartyIds.Num() == 4 && (FParse::Param(FCommandLine::Get(), TEXT("BSOdycerCrypt")) || FParse::Param(FCommandLine::Get(), TEXT("BSOdycerDawn")));
 		const FString Hint = !bWest ? TEXT("[I] Inventory") : bFrenchCrypt
 			? (bEntry ? TEXT("[I] Sac   [J] Hauts faits   [K] Crypte   [H] Marché") : TEXT("[I] Sac   [J] Hauts faits   [K] Métiers   [H] Marché"))
 			: (bEntry ? TEXT("[I] Bag   [J] Achievements   [K] Crypt   [H] Market") : TEXT("[I] Bag   [J] Achievements   [K] Professions   [H] Market"));
@@ -303,6 +395,8 @@ void ABSOdycerHUD::DrawHUD()
 		const float T = Panel.Y;
 		DrawRect(Ink, L, T, W, H);
 		DrawRect(Gold, L, T, W, 2 * U);
+		if (FParse::Param(FCommandLine::Get(),TEXT("BSOdycerDawn")))
+			Label(bFrenchCrypt ? TEXT("[J] Butin en attente") : TEXT("[J] Pending loot"), L+140*U,T+11*U,.86f,Gold);
 		Label(bFrenchCrypt ? TEXT("GROUPE") : TEXT("PARTY"), L + 15 * U, T + 11 * U, 1.05f, Gold);
 		if (!Mode->PartyResult.IsEmpty())
 			Label(Mode->PartyResult, L + 15 * U, T + 34 * U, .9f, FLinearColor(1.f, .28f, .18f));
@@ -310,7 +404,7 @@ void ABSOdycerHUD::DrawHUD()
 			Label(Mode->bCryptInvited ? (bFrenchCrypt ? TEXT("Invitation reçue   [Y]") : TEXT("Invitation received   [Y]")) : (bFrenchCrypt ? TEXT("Aucun groupe") : TEXT("No party yet")), L + 15 * U, T + 34 * U, .98f, Mist);
 		for (int32 I = 0; I < Rows; ++I)
 			Label(Mode->PartyRows[I], L + 15 * U, T + (34 + I * 26) * U, .95f, White);
-		const FString Prompt = Rows == 4 && FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCrypt")) ? (bFrenchCrypt ? TEXT("[K] Crypte de l’aube    [L] Quitter") : TEXT("[K] Dawn Crypt    [L] Leave")) :
+		const FString Prompt = Rows == 4 && (FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCrypt")) || FParse::Param(FCommandLine::Get(),TEXT("BSOdycerDawn"))) ? (bFrenchCrypt ? TEXT("[K] Crypte de l’aube    [L] Quitter") : TEXT("[K] Dawn Crypt    [L] Leave")) :
 			(bFrenchCrypt ? TEXT("[U] Inviter    [Y] Accepter    [L] Quitter") : TEXT("[U] Invite    [Y] Accept    [L] Leave"));
 		FitLabel(Mode->CryptError.IsEmpty() ? Prompt : Mode->CryptError, L+15*U,T+(34+FMath::Max(1,Rows)*26)*U,.9f,W-25*U,Mist);
 	}
@@ -360,8 +454,35 @@ void ABSOdycerHUD::DrawHUD()
 			FVector::Dist(Mode->Confirmed, *Feet) / 100.) : TEXT("[F]  Loot Driftstone");
 		Label(Hint, X + 12 * U, Y + 6 * U, .95f, Gold);
 	}
+	const bool bGuard = Mode->PrimarySkill == TEXT("sk_hew");
+	const bool bSupport = (bGuard || Mode->PrimarySkill == TEXT("sk_dawn_spark")) && !Mode->bBagOpen && !Mode->bShopOpen &&
+		!Mode->bSheetOpen && !Mode->bPartyOpen && !Mode->bFactionOpen && !Mode->bFeatsOpen &&
+		!bOverlay && !Mode->FriendsPanel.IsValid() && !Mode->IsFallen() && !BSProfessions::IsOpen(GetWorld());
+	const bool bSupporting = bSupport && !Mode->MendCast.IsEmpty();
+	const auto* Patient = bSupport ? Mode->Peers.Find(bSupporting ? Mode->MendCast : Mode->MendTarget) : nullptr;
+	if (bReady && Patient)
+	{
+		const FVector Point = Project(Mode->Zone.Project(*Patient) + FVector(0., 0., 158.));
+		if (Point.Z > 0. && Point.X > 12 * U && Point.X < Canvas->SizeX - 12 * U &&
+			Point.Y > 12 * U && Point.Y < Canvas->SizeY - 112 * U)
+		{
+			DrawRect(Ink, Point.X - 10 * U, Point.Y - 10 * U, 20 * U, 20 * U);
+			if (bGuard)
+			{
+				DrawRect(Gold, Point.X - 7 * U, Point.Y - 7 * U, 14 * U, 10 * U);
+				DrawRect(Gold, Point.X - 5 * U, Point.Y + 3 * U, 10 * U, 2 * U);
+				DrawRect(Gold, Point.X - 2 * U, Point.Y + 5 * U, 4 * U, 2 * U);
+			}
+			else
+			{
+				const FLinearColor Heal(.36f, 1.f, .61f);
+				DrawRect(Heal, Point.X - 7 * U, Point.Y - 2 * U, 14 * U, 4 * U);
+				DrawRect(Heal, Point.X - 2 * U, Point.Y - 7 * U, 4 * U, 14 * U);
+			}
+		}
+	}
 	const bool bFeedback = Mode->bAwaitingBolt || FPlatformTime::Seconds() < Mode->FeedbackUntil;
-	if (bReady && (Mob || bFeedback))
+	if (bReady && (Mob || bFeedback || bSupporting || Patient))
 	{
 		const float W = 328 * U;
 		const float L = (Canvas->SizeX - W) * .5f;
@@ -387,7 +508,24 @@ void ABSOdycerHUD::DrawHUD()
 			DrawRect(Ink, L + 175 * U, Row + 6 * U, 139 * U, 6 * U);
 			DrawRect(Gold, L + 175 * U, Row + 6 * U, 139 * U * Fraction, 6 * U);
 		}
-		else if (bFeedback) Label(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, Gold);
+		else if (bSupporting)
+		{
+			const float Row = T + (Mob ? 65 : 35) * U;
+			const float Fraction = Mode->MendStarted > 0. ? FMath::Clamp(float((FPlatformTime::Seconds() - Mode->MendStarted) / (bGuard ? 3. : 2.)), 0.f, 1.f) : 0.f;
+			const FString Action = bGuard ? (bFrenchCrypt ? TEXT("Garde · 3 m") : TEXT("Guard · 3 m")) : FBSText::Tr(TEXT("Mending Light"));
+			FitLabel(Action, L + 14 * U, Row, .9f, 155.f, Gold);
+			DrawRect(Mist, L + 175 * U, Row + 6 * U, 139 * U * (bGuard ? 1.f - Fraction : Fraction), 6 * U);
+		}
+		else if (bFeedback) FitLabel(Mode->HewResult, L + 14 * U, T + (Mob ? 65 : 35) * U, .98f, 300.f, Gold);
+		else if (Patient)
+		{
+			const FString Action = bGuard ? (bFrenchCrypt ? TEXT("[T] Garde · 3 m") : TEXT("[T] Guard · 3 m")) :
+				FString(TEXT("[2] ")) + FBSText::Tr(TEXT("Mending Light"));
+			const FString Help = FString::Printf(TEXT("[V] %s    %s    %.1f m"),
+				bFrenchCrypt ? TEXT("Cible") : TEXT("Target"), *Action,
+				FVector::Dist(*Patient, Mode->Confirmed) / 100.);
+			FitLabel(Help, L + 14 * U, T + (Mob ? 65 : 35) * U, .92f, 300.f, Mist);
+		}
 	}
 	if (!bReady || !Mode->bWelcome || Mode->QuestPhase.IsEmpty()) return;
 	const bool bComplete = Mode->QuestPhase == TEXT("completed");
@@ -397,26 +535,81 @@ void ABSOdycerHUD::DrawHUD()
 	const float Y = Quest.Y;
 	DrawRect(Ink, X, Y, U * 313, U * 109);
 	DrawRect(Gold, X, Y, U * 313, U * 2);
-	Label(FBSText::Upper(bComplete ? BSLOCX("Quest complete", "west") : FBSText::Tr(BSLOC("Quest"))), X + 16 * U, Y + 12 * U, .85f, Gold);
-	FitLabel(FBSText::Tr(TEXT("The Reeve's Welcome")), X + 16 * U, Y + 34 * U, 1.35f, 281.f, White);
-	const FVector Delta = Mode->QuestPoint - Mode->Confirmed;
-	const float Distance = Delta.Size() / 100.;
-	if (bComplete)
+	const bool bHunt = bComplete && Mode->FirstVictory == TEXT("active");
+	const bool bWon = bComplete && Mode->FirstVictory == TEXT("completed");
+	const bool bField = bHunt || bWon;
+	const FString Heading = bHunt ? FBSText::Tr(TEXT("The West Field")) :
+		bComplete ? BSLOCX("Quest complete", "west") : FBSText::Tr(BSLOC("Quest"));
+	FitLabel(FBSText::Upper(Heading), X + 16 * U, Y + 12 * U, .85f, 281.f, Gold);
+	const FString Title = bField ? FBSText::Tr(TEXT("Driftstone")) + (bWon ? TEXT("   1/1") : TEXT("   0/1")) :
+		FBSText::Tr(TEXT("The Reeve's Welcome"));
+	FitLabel(Title, X + 16 * U, Y + 34 * U, 1.35f, 281.f, White);
+	// Follow a confirmed live creature when in sight. Otherwise point back to the camp.
+	FVector Delta = Mode->QuestPoint - Mode->Confirmed;
+	if (bHunt)
 	{
-		Label(Mode->RewardSummary,
-			X + 16 * U, Y + 73 * U, .98f, Mist);
+		if (Mob) Delta = Mob->Feet - Mode->Confirmed;
+		else
+		{
+			double Nearest = TNumericLimits<double>::Max();
+			for (const auto& Pair : Mode->Zone.GetCreatures())
+			{
+				const FVector Candidate = Pair.Value.Feet - Mode->Confirmed;
+				if (Candidate.SizeSquared() < Nearest)
+				{
+					Nearest = Candidate.SizeSquared();
+					Delta = Candidate;
+				}
+			}
+		}
+	}
+	const double Distance = Delta.Size() / 100.;
+	if (bComplete && !bHunt)
+	{
+		const FString Summary = bWon ? FBSText::Tr(BSLOC("Rewards")) + TEXT("  ·  ") + Mode->RewardSummary :
+			Mode->RewardSummary;
+		FitLabel(Summary, X + 16 * U, Y + 73 * U, .98f, 281.f, Mist);
 	}
 	else
 	{
-		const FString& Target = Mode->Contacts[bOffered ? 0 : 1].Name;
-		if (Target.IsEmpty())
+		if (bHunt)
 		{
-			Label(TEXT("Contact unavailable"), X + 16 * U, Y + 73 * U, 1.f, Mist);
-			return;
+			const FString Help = Patient
+				? (bGuard ? (bFrenchCrypt ? TEXT("Protégez un combattant, même sans groupe") : TEXT("Guard a fighter, even without a party")) :
+					(bFrenchCrypt ? TEXT("Soignez un combattant blessé, même sans groupe") : TEXT("Heal a wounded fighter, even without a party")))
+				: (bFrenchCrypt ? TEXT("Maera · Vaincre seul ou aider sans groupe") :
+					FBSText::Tr(TEXT("Maera · Defeat it solo or help without a party")));
+			FitLabel(Help, X + 16 * U, Y + 60 * U, .86f, 240.f, Mist);
+			FString Hint = FString::Printf(TEXT("%.1f m"), Distance);
+			if (!Mode->Zone.GetCreatures().IsEmpty())
+				Hint += Patient ? (bGuard ? (bFrenchCrypt ? TEXT("    [V] Cible   [T] Garde") : TEXT("    [V] Target   [T] Guard")) :
+					(bFrenchCrypt ? TEXT("    [V] Cible   [2] Soin") : TEXT("    [V] Target   [2] Heal"))) :
+					(Mob && !Mode->PrimarySkill.IsEmpty() ? TEXT("    [1]") : TEXT("    [Tab]"));
+			else if (Distance < 10.)
+				Hint = bFrenchCrypt ? TEXT("Attendez son retour") : FBSText::Tr(TEXT("Wait for a Driftstone"));
+			FitLabel(Hint, X + 16 * U, Y + 82 * U, .9f, 240.f, White);
 		}
-		const FString Hint = Distance <= 3.f ? TEXT("[E]  ") + BSFMT("Talk to {Name}", { TEXT("Name"), Target }) :
-			FString::Printf(TEXT("%s    %.1f m"), *Target, Distance);
-		Label(Hint, X + 16 * U, Y + 73 * U, 1.f, Mist);
+		else
+		{
+			const FString& Target = Mode->Contacts[bOffered ? 0 : 1].Name;
+			if (Target.IsEmpty())
+			{
+				Label(TEXT("Contact unavailable"), X + 16 * U, Y + 73 * U, 1.f, Mist);
+				return;
+			}
+			FString Hint = FString::Printf(TEXT("%s    %.1f m"), *Target, Distance);
+			if (Distance <= 3.)
+			{
+				const auto* Drop = Mode->LootPoints.Find(Mode->LootTarget);
+				const bool bWest = FParse::Param(FCommandLine::Get(), TEXT("BSOdycerWestField"));
+				const auto Action = BSWestInput::Resolve(bWest, false, Mode->bPickup || Mode->bLootPending || Mode->bInteract,
+					Drop && FVector::DistSquared(*Drop, Mode->Confirmed) <= FMath::Square(250.),
+					Mode->NearbyRecipe() != INDEX_NONE, Delta.SizeSquared2D() <= FMath::Square(250.));
+				const TCHAR* Keys = Action == BSWestInput::EAction::Interact ? TEXT("[F/E]  ") : TEXT("[E]  ");
+				Hint = Keys + BSFMT("Talk to {Name}", { TEXT("Name"), Target });
+			}
+			FitLabel(Hint, X + 16 * U, Y + 73 * U, 1.f, 240.f, Mist);
+		}
 		if (Distance > 3.f)
 		{
 			// Fixed north-facing camera. Project east to the right, south down.

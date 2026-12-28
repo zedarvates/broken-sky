@@ -39,18 +39,35 @@ class OdycerTransportTests(unittest.TestCase):
         stream.unwrap.assert_not_called()
         stream.close.assert_called_once_with()
 
-    def test_world_logout_sends_one_alert_without_waiting(self):
+    def test_world_logout_drains_snapshots_and_sends_one_alert(self):
         stream = OdycerSocket.__new__(OdycerSocket)
         with patch.object(stream, "getsockopt", return_value=2**21), \
+             patch.object(stream, "settimeout") as timeout, \
+             patch.object(stream, "recv", side_effect=[b"snapshot", b""]) as read, \
              patch.object(stream, "setblocking") as blocking, \
              patch.object(stream, "unwrap", side_effect=ssl.SSLWantReadError) as alert, \
              patch.object(ssl.SSLSocket, "close") as close:
             prepare_world_stream(stream)
             stream.close()
             stream.close()
+            self.assertEqual(read.call_count, 2)
+            self.assertTrue(all(0 < c.args[0] <= 0.25 for c in timeout.call_args_list))
             blocking.assert_called_once_with(False)
             alert.assert_called_once_with()
             self.assertEqual(close.call_count, 2)
+
+    def test_world_drain_uses_one_deadline_even_with_continuous_updates(self):
+        stream = OdycerSocket.__new__(OdycerSocket)
+        stream._world_session = True
+        with patch("accounts.odycer_transport.time.monotonic", side_effect=[1, 1.1, 1.3]), \
+             patch.object(stream, "settimeout"), patch.object(stream, "setblocking"), \
+             patch.object(stream, "recv", return_value=b"snapshot") as read, \
+             patch.object(stream, "unwrap", side_effect=ssl.SSLWantReadError) as alert, \
+             patch.object(ssl.SSLSocket, "close") as close:
+            stream.close()
+            read.assert_called_once()
+            alert.assert_called_once()
+            close.assert_called_once()
 
     def test_small_world_receive_window_is_expanded(self):
         stream = Mock()
