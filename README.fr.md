@@ -2,6 +2,8 @@
 
 [English](README.md) · **Français** · [Installation](docs/BUILDING.md) · [Guide des menus](docs/MENU_INVENTORY.md) · [Jeu d’origine](https://github.com/witnesstodark/broken-sky)
 
+[Parcourir nos modifications sur la branche `ultimate-odycer`](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer)
+
 Explorez la vallée à pied ou à cheval, acceptez les premières quêtes à Valley Gate et échangez vos trouvailles avec d’autres joueurs. Cette version du jeu de Stefan Vaskevich réunit le mode solo, les royaumes multijoueurs Unreal et une intégration expérimentale d’Ultimate Odycer.
 
 [**▶ Voir la démo · 5:30 · @ProUltimateServeur**](https://youtu.be/GE9-__WU5bk) · Voix anglaise · Sous-titres FR/EN
@@ -30,9 +32,15 @@ Dans les deux essais, Vaenor appuie deux fois sur la touche de saut. Lorsque l�
 |---|---|
 | ![Saelis et Vaenor sur la même place du marché, vus depuis les deux clients](docs/media/odycer/demo/two-clients.webp) | ![Comparaison au ralenti avec et sans double saut](docs/media/odycer/demo/double-jump.webp) |
 
-| [2:55 · Échange entre joueurs](https://youtu.be/GE9-__WU5bk?t=175) | [3:35 · Extension Compact Tracker](https://youtu.be/GE9-__WU5bk?t=215) |
+| [2:55 · Échange entre joueurs](https://youtu.be/GE9-__WU5bk?t=175) | [3:50 · F1 → Extensions](https://youtu.be/GE9-__WU5bk?t=230) |
 |---|---|
-| ![Saelis et Vaenor confirment chacun l’échange de biscuits et de pièces d’argent](docs/media/odycer/demo/trade.webp) | ![Deux quêtes affichées sur les trois du journal](docs/media/odycer/demo/tracker.webp) |
+| ![Saelis et Vaenor confirment chacun l’échange de biscuits et de pièces d’argent](docs/media/odycer/demo/trade.webp) | [![Fenêtre des extensions dans F1, avec les cinq configurations et les trois quêtes suivies](docs/media/odycer/demo/addons.webp)](https://youtu.be/GE9-__WU5bk?t=230) |
+
+### [Extension Compact Tracker](https://youtu.be/GE9-__WU5bk?t=215)
+
+Dans le client autonome de développement, **F1 → Extensions** permet de limiter le suivi à deux quêtes. [Après la relance du client à 4:01](https://youtu.be/GE9-__WU5bk?t=241), le journal contient toujours les trois quêtes.
+
+[![Deux quêtes affichées sur les trois du journal](docs/media/odycer/demo/tracker.webp)](https://youtu.be/GE9-__WU5bk?t=245)
 
 ## Crypte de l’aube · quatre joueurs
 

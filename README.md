@@ -2,6 +2,8 @@
 
 **English** · [Français](README.fr.md) · [Build guide](docs/BUILDING.md) · [Menu guide](docs/MENU_INVENTORY.md) · [Original game](https://github.com/witnesstodark/broken-sky)
 
+[Explore our changes on the `ultimate-odycer` branch](https://github.com/zedarvates/broken-sky/tree/ultimate-odycer)
+
 Explore the valley on foot or horseback, pick up your first quest at Valley Gate and trade what you find with other players. This fork of Stefan Vaskevich’s game brings together solo play, Unreal multiplayer realms and an experimental Ultimate Odycer integration.
 
 [**▶ Watch the demo · 5:30 · @ProUltimateServeur**](https://youtu.be/GE9-__WU5bk) · English audio · EN/FR subtitles
@@ -30,9 +32,15 @@ Vaenor presses jump twice in both runs. When the admin disables double jump in t
 |---|---|
 | ![Saelis and Vaenor in the same market square, seen from both clients](docs/media/odycer/demo/two-clients.webp) | ![Side-by-side replay with double jump enabled and disabled](docs/media/odycer/demo/double-jump.webp) |
 
-| [2:55 · Player trade](https://youtu.be/GE9-__WU5bk?t=175) | [3:35 · Compact Tracker add-on](https://youtu.be/GE9-__WU5bk?t=215) |
+| [2:55 · Player trade](https://youtu.be/GE9-__WU5bk?t=175) | [3:50 · F1 → Addons](https://youtu.be/GE9-__WU5bk?t=230) |
 |---|---|
-| ![Saelis and Vaenor each confirm the exchange of biscuits and silver](docs/media/odycer/demo/trade.webp) | ![Two quests on screen out of three in the journal](docs/media/odycer/demo/tracker.webp) |
+| ![Saelis and Vaenor each confirm the exchange of biscuits and silver](docs/media/odycer/demo/trade.webp) | [![F1 Addons panel with five configurations and three tracked quests](docs/media/odycer/demo/addons.webp)](https://youtu.be/GE9-__WU5bk?t=230) |
+
+### [Compact Tracker add-on](https://youtu.be/GE9-__WU5bk?t=215)
+
+In the standalone development client, we use **F1 → Addons** to limit the tracker to two quests. [After the client restarts at 4:01](https://youtu.be/GE9-__WU5bk?t=241), all three quests are still in the log.
+
+[![Two quests on screen out of three in the journal](docs/media/odycer/demo/tracker.webp)](https://youtu.be/GE9-__WU5bk?t=245)
 
 ## Dawn Crypt · four players
 
