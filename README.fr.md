@@ -72,23 +72,29 @@ Saelis a ensuite retiré le droit de modifier le suivi et délégué les échang
 
 [Configurer les droits et reproduire le test](server/plugins/ADMIN.md) · [Discussion sur les extensions](https://github.com/witnesstodark/broken-sky/issues/1)
 
-## Crypte de l’aube · quatre joueurs
+## Crypte de l’aube · quatre joueurs ou trois avec Hegga
 
-L’[essai privé de la crypte](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) nécessite quatre héros distincts et l’option Unreal `-BSOdycerCrypt` sur chaque client. Le [lanceur standard de West Field](server/odycer/client.py) ne transmet pas cette option.
+La [crypte à deux salles](docs/CRYPTE_P0.md) nécessite la passerelle à jour et le [serveur Zig privé correspondant](server/odycer/dawn.zig.sha256). Ajoutez `--zone --west-field --dawn` au [lanceur](server/odycer/client.py) de chaque joueur pour activer la quête d’accueil et l’option `-BSOdycerDawn`.
 
-Ouvrez le groupe avec **P**, invitez un joueur avec **U** et acceptez avec **Y**. Une fois les quatre héros affichés, chacun appuie sur **K** dans la fenêtre du groupe. Déplacez-vous avec les flèches et maintenez **Espace** pour attaquer. Après la victoire, **K** vous ramène dans la vallée. Consultez le haut fait avec **J** et équipez le titre depuis la fiche **C**.
+1. Ouvrez le groupe avec **P** et invitez l’aventurier le plus proche avec **U**, ou faites un clic droit sur un joueur et confirmez **Inviter** dans le dialogue. L’autre joueur accepte avec **Y** dans le panneau de groupe. À trois joueurs, le chef peut faire un clic droit sur **Hegga** à moins de 3 m et l’inviter comme quatrième combattante.
+2. Une fois les quatre places occupées, chaque joueur appuie sur **K** dans le panneau. Déplacez-vous avec les **flèches**. Appuyez sur **1** à chaque utilisation de votre compétence de classe. Pour briser le bouclier, maintenez **E** à deux sur des braseros opposés. Maintenez **R** près d’un allié à terre pour le relever.
+3. Après la victoire, ouvrez votre coffre avec **E**. Approchez du portail lumineux et confirmez le **retour dans la vallée** avec **Y**, ou appuyez sur **N** pour rester. Près du portail, **E** rouvre le dialogue.
 
-Pour [la partie filmée](https://youtu.be/GE9-__WU5bk?t=255), quatre clients Unreal automatisés sur un même PC ont rejoint le même serveur Zig privé. Chacun affichait le combat. Les quatre héros ont des classes et des armes différentes. Leurs apparences et certaines animations de combat sont propres au tournage.
+**Trois joueurs et Hegga** · Ces captures proviennent du même essai Unreal. Cliquez sur une image pour l’agrandir.
 
-| [4:25 · Les quatre classes](https://youtu.be/GE9-__WU5bk?t=265) | [4:32 · Corps à corps](https://youtu.be/GE9-__WU5bk?t=272) |
+| Inviter un joueur | Recruter Hegga |
 |---|---|
-| ![Le groupe encercle une sentinelle dans la crypte](docs/media/odycer/demo/watchman.webp) | ![Le chevalier et le tirailleur affrontent une sentinelle au corps à corps](docs/media/odycer/demo/melee.webp) |
+| [![Invitation par clic droit sur un autre aventurier](docs/media/odycer/dawn/invite.webp)](docs/media/odycer/dawn/invite.webp) | [![Dialogue pour inviter Hegga en quatrième place](docs/media/odycer/dawn/hegga.webp)](docs/media/odycer/dawn/hegga.webp) |
 
-Chaque héros a gagné **5 pièces d’or et 20 XP** pour avoir terminé la salle. Les quatre avaient toujours leur titre équipé après le redémarrage du serveur de test.
-
-| [4:43 · Victoire](https://youtu.be/GE9-__WU5bk?t=283) | [4:48 · Titre équipé](https://youtu.be/GE9-__WU5bk?t=288) |
+| Affronter le Gardien | Ouvrir son coffre |
 |---|---|
-| ![Le groupe reçoit de l’or et de l’expérience après le combat](docs/media/odycer/demo/rewards.webp) | ![Retour dans la vallée avec le nouveau titre équipé](docs/media/odycer/demo/title.webp) |
+| [![Tir rapide contre le Gardien dans le sanctuaire](docs/media/odycer/dawn/keeper.webp)](docs/media/odycer/dawn/keeper.webp) | [![Récompense personnelle de cinq pièces d’or et vingt XP](docs/media/odycer/dawn/chest.webp)](docs/media/odycer/dawn/chest.webp) |
+
+| Choisir de partir | Retrouver la vallée |
+|---|---|
+| [![Le portail propose de rentrer ou de rester dans la crypte](docs/media/odycer/dawn/portal.webp)](docs/media/odycer/dawn/portal.webp) | [![Retour dans la Clairière de l’Aube](docs/media/odycer/dawn/valley.webp)](docs/media/odycer/dawn/valley.webp) |
+
+La [vidéo à quatre joueurs](https://youtu.be/GE9-__WU5bk?t=255) montre une partie antérieure avec quatre classes et quatre clients Unreal automatisés sur un seul PC.
 
 ## Compiler sur Windows
 

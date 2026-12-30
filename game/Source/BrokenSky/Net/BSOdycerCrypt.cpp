@@ -4,6 +4,14 @@
 #include "Core/BSGameSettings.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
+#include "Engine/GameViewportClient.h"
+#include "UI/BSProfessions.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Text/STextBlock.h"
+#include "Widgets/SBoxPanel.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Camera/CameraActor.h"
@@ -22,6 +30,60 @@
 #include "Engine/PointLight.h"
 #include "Components/PointLightComponent.h"
 
+// The buttons only record a choice. TickCrypt checks the current party, target and
+// server position again before sending anything. A stale widget owns no game object.
+void FBSOdycerDawn::Prompt(APlayerController& PC, const FString& TitleText, const FString& Body, const FString& Confirm, bool Fr)
+{
+	auto* View = PC.GetWorld()->GetGameViewport();
+	if (!View || Dialog) return;
+	Answer = MakeShared<int32>(0);
+	const auto Choice = Answer;
+	const auto Text = [](const FString& S) { return FText::FromString(S); };
+	const FLinearColor Gold(.98f, .72f, .32f);
+	Dialog = SNew(SBox).HAlign(HAlign_Center).VAlign(VAlign_Center)
+	[
+		SNew(SBox).WidthOverride(420.f)
+		[
+			SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Gold).Padding(2)
+			[
+				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+				.BorderBackgroundColor(FLinearColor(.015f,.028f,.055f,.98f)).Padding(22)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight()
+					[ SNew(STextBlock).Text(Text(TitleText)).ColorAndOpacity(Gold).Font(FCoreStyle::GetDefaultFontStyle("Bold",17)) ]
+					+ SVerticalBox::Slot().AutoHeight().Padding(0,12,0,20)
+					[ SNew(STextBlock).Text(Text(Body)).ColorAndOpacity(FLinearColor::White).WrapTextAt(358.f) ]
+					+ SVerticalBox::Slot().AutoHeight()
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().Padding(0,0,5,0)
+						[ SNew(SButton).HAlign(HAlign_Center).ContentPadding(8).Text(Text(Confirm))
+						  .OnClicked_Lambda([Choice](){ *Choice=1; return FReply::Handled(); }) ]
+						+ SHorizontalBox::Slot().Padding(5,0,0,0)
+						[ SNew(SButton).HAlign(HAlign_Center).ContentPadding(8).Text(Text(Fr ? TEXT("Annuler [N]") : TEXT("Cancel [N]")))
+						  .OnClicked_Lambda([Choice](){ *Choice=-1; return FReply::Handled(); }) ]
+					]
+				]
+			]
+		]
+	];
+	bHadCursor = PC.bShowMouseCursor;
+	PC.SetShowMouseCursor(true);
+	PC.SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+	View->AddViewportWidgetContent(Dialog.ToSharedRef(), 150);
+}
+
+void FBSOdycerDawn::Close(APlayerController& PC)
+{
+	if (!Dialog) return;
+	if (auto* View=PC.GetWorld()->GetGameViewport()) View->RemoveViewportWidgetContent(Dialog.ToSharedRef());
+	Dialog.Reset();
+	Answer.Reset();
+	PC.SetShowMouseCursor(bHadCursor);
+	if (!bHadCursor) PC.SetInputMode(FInputModeGameOnly());
+}
+
 // The two-room profile is opt-in. The original film fixture uses E6.
 static bool UseDawnCrypt()
 {
@@ -37,6 +99,7 @@ void ABSOdycerMode::SendCrypt(const FString& Action, int32 Direction)
 	Request->SetStringField(TEXT("action"), Action);
 	Request->SetNumberField(TEXT("sequence"), ++CryptSequence);
 	if (UseDawnCrypt()) Request->SetStringField(TEXT("copy"), CryptCopy.IsEmpty() ? FString(TEXT("0")) : CryptCopy);
+	if (Action == TEXT("recruit")) Request->SetStringField(TEXT("npc"), Dawn.Selected);
 	if (Direction >= 0) Request->SetNumberField(TEXT("direction"), Direction);
 	if (Action == TEXT("attack"))
 	{
@@ -66,6 +129,13 @@ void ABSOdycerMode::ReadCrypt(const FBSNetAnswer& Reply, const FString& Action)
 		return;
 	}
 	CryptError.Reset();
+	if (Action == TEXT("roster") || Action == TEXT("recruit") || Action == TEXT("dismiss"))
+	{
+		Dawn.bCompanion = Status == TEXT("accompanied");
+		if (Action == TEXT("recruit") && !Dawn.bCompanion)
+			CryptError = FBSText::GetLanguage() == TEXT("fr") ? TEXT("Chef et trois joueurs requis") : TEXT("Party leader and three players required");
+		return;
+	}
 	if (UseDawnCrypt() && Action == TEXT("recover"))
 	{
 		const bool French = FBSText::GetLanguage() == TEXT("fr");
@@ -114,7 +184,7 @@ void ABSOdycerMode::ReadCrypt(const FBSNetAnswer& Reply, const FString& Action)
 		Unit.Feet = FVector(Z*100., X*100., 0.);
 		if (UseDawnCrypt())
 		{
-			// Project swaps map axes. The camera faces -Y, screen right is -X.
+			// Project swaps map axes. The camera faces -Y, screen right is +X.
 			Unit.Feet = FVector(X*100., -Z*100., 0.);
 			if (!Unit.Kind && (!(*Row)->TryGetNumberField(TEXT("channel"),Unit.Channel) ||
 				!(*Row)->TryGetNumberField(TEXT("held"),Unit.Held) ||
@@ -139,6 +209,7 @@ void ABSOdycerMode::ReadCrypt(const FBSNetAnswer& Reply, const FString& Action)
 		CryptPhase = 2;
 		CryptAt = 0.;
 		CryptAttacks = 0;
+		Dawn.Primary = PrimarySkill.IsEmpty() ? (FBSText::GetLanguage()==TEXT("fr") ? TEXT("Arme requise") : TEXT("Weapon required")) : FBSText::Tr(PrimaryName());
 		UE_LOG(LogTemp,Display,TEXT("SkyCrypt entered copy=%s actor=%s party=%d"), *Copy,*ActorId,PartyIds.Num());
 	}
 	if (UseDawnCrypt())
@@ -220,6 +291,20 @@ void ABSOdycerMode::ReadCrypt(const FBSNetAnswer& Reply, const FString& Action)
 
 bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 {
+	const bool Fr = FBSText::GetLanguage() == TEXT("fr");
+	auto InviteDialog = [&]()
+	{
+		bPartyOpen=true;
+		NextPartyPoll=0.;
+		const bool Npc=Dawn.bInviteNPC;
+		const bool Dismiss=Npc && Dawn.bCompanion;
+		const FString Who=Npc ? TEXT("Hegga") : (Fr ? TEXT("Aventurier ") : TEXT("Adventurer ")) + Dawn.Selected;
+		Dawn.Prompt(PC,Who, Dismiss ? (Fr ? TEXT("Libérer la quatrième place ?") : TEXT("Free the fourth slot?")) :
+			Npc ? (Fr ? TEXT("À trois joueurs, votre chef peut me recruter à moins de 3 m. Je combattrai à vos côtés.") :
+				TEXT("Leading a party of three? Invite me within 3 m and I’ll fight beside you in the crypt.")) :
+			(Fr ? TEXT("Inviter cet aventurier dans votre groupe ?") : TEXT("Invite this adventurer to your party?")),
+			Dismiss ? (Fr ? TEXT("Libérer [U]") : TEXT("Dismiss [U]")) : (Fr ? TEXT("Inviter [U]") : TEXT("Invite [U]")),Fr);
+	};
 	bool Probe = false;
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	Probe = HonorRole >= 0 && FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCryptProbe"));
@@ -232,13 +317,34 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 	if (Probe)
 	{
 		if (Now-Started > (bFilmTake ? 480. : 300.) || !CryptError.IsEmpty()) { Fail(); return true; }
-		if (CryptPhase == 0 && (Peers.Num() == 3 || PartyIds.Num() == 4) && !bPartyPoll && Now >= CryptNext)
+		const bool Trio = UseDawnCrypt() && FParse::Param(FCommandLine::Get(),TEXT("BSHeggaProbe"));
+		if (CryptPhase == 0 && Dawn.Dialog)
+		{
+			if (Now<CryptAt || FScreenshotRequest::IsScreenshotRequested()) return true;
+			*Dawn.Answer=1;
+		}
+		if (CryptPhase == 0 && !Dawn.Dialog && (Peers.Num() == (Trio ? 2 : 3) || PartyIds.Num() == (Trio ? 3 : 4)) &&
+			!bPartyPoll && !bCryptBusy && Now >= CryptNext)
 		{
 			bPartyOpen = true;
 			NextPartyPoll = Now + 3.;
 			CryptNext = Now + .75;
-			if (PartyIds.Num() == 4)
+			if (Trio && PartyIds.Num()==3 && !Dawn.bCompanion)
 			{
+				if (HonorRole==0 && !Contacts[0].Actor.IsEmpty())
+				{
+					Dawn.Selected=Contacts[0].Actor;
+					Dawn.bInviteNPC=true;
+					InviteDialog();
+					Shot(TEXT("Crypt-recruit"));
+					CryptAt=Now+1.;
+					return true;
+				}
+				else SendCrypt(TEXT("roster"));
+			}
+			else if (PartyIds.Num()==4 || (Trio && PartyIds.Num()==3 && Dawn.bCompanion))
+			{
+				if (Dawn.bCompanion && PartyRows.Num()==3) PartyRows.Add(TEXT("Hegga   ·   PNJ"));
 				UE_LOG(LogTemp,Display,TEXT("SkyCrypt party ready role=%d"),HonorRole);
 				CryptPhase = 1;
 				CryptAt = Now + 1.5;
@@ -254,6 +360,15 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 					for (const auto& Id : Ids)
 						if (!PartyIds.Contains(Id))
 						{
+							if (UseDawnCrypt())
+							{
+								Dawn.Selected=Id;
+								Dawn.bInviteNPC=false;
+								InviteDialog();
+								Shot(*FString::Printf(TEXT("Crypt-invite-%d"), PartyIds.Num()));
+								CryptAt=Now+1.;
+								return true;
+							}
 							SendParty(TEXT("invite"),Id);
 							CryptAt = Now + 2.5;
 							break;
@@ -296,12 +411,94 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 		}
 	}
 #endif
+	if (UseDawnCrypt() && CryptCopy.IsEmpty() && (!Probe || Dawn.Dialog) && !bPartyProbe && !TestDirection && !bResumeProbe)
+	{
+		const bool Free = !bShopOpen && !bBagOpen && !bFactionOpen && !bSheetOpen && !bFeatsOpen && !IsFallen()
+			&& !BSProfessions::IsOpen(GetWorld())
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+			&& !RulesPanel && !MarketWidget && !EveningPanel
+#endif
+			;
+		if (Dawn.Dialog)
+		{
+			if (!Free || PC.WasInputKeyJustPressed(EKeys::N) || PC.WasInputKeyJustPressed(EKeys::Escape))
+				*Dawn.Answer = -1;
+			else if (PC.WasInputKeyJustPressed(EKeys::U)) *Dawn.Answer = 1;
+			if (*Dawn.Answer && ((!bPartyPoll && !bCryptBusy) || *Dawn.Answer < 0))
+			{
+				const bool Yes = *Dawn.Answer > 0;
+				Dawn.Close(PC);
+				if (Yes && Dawn.bInviteNPC && Dawn.Selected==Contacts[0].Actor &&
+					FVector::Dist2D(Confirmed,Contacts[0].Feet)<=300.)
+					SendCrypt(Dawn.bCompanion ? TEXT("dismiss") : TEXT("recruit"));
+				else if (Yes && !Dawn.bInviteNPC && Peers.Contains(Dawn.Selected) && !PartyIds.Contains(Dawn.Selected))
+				{
+					SendParty(TEXT("invite"),Dawn.Selected);
+					if (Probe) CryptAt=Now+2.;
+				}
+				else if (Yes) CryptError=Fr ? TEXT("Cible hors de portée") : TEXT("Target unavailable");
+			}
+			return true;
+		}
+		if (Free && bPartyOpen && !PC.bShowMouseCursor)
+		{
+			Dawn.bPartyCursor=true;
+			PC.SetShowMouseCursor(true);
+			PC.SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+		}
+		if (Dawn.bPartyCursor && Free && !bPartyOpen)
+		{
+			PC.SetShowMouseCursor(false);
+			PC.SetInputMode(FInputModeGameOnly());
+			Dawn.bPartyCursor=false;
+		}
+		if (Free && PC.WasInputKeyJustPressed(EKeys::RightMouseButton))
+		{
+			float X=0.f,Y=0.f;
+			if (!PC.GetMousePosition(X,Y)) return false;
+			double Best=1.;
+			Dawn.Selected.Reset();
+			auto Pick=[&](const FString& Id, const FVector& Position, bool Npc)
+			{
+				if (Id.IsEmpty() || PartyIds.Contains(Id)) return;
+				FVector2D Chest,Feet;
+				const FVector Base=Zone.Project(Position);
+				if (!PC.ProjectWorldLocationToScreen(Base,Feet) || !PC.ProjectWorldLocationToScreen(Base+FVector(0,0,95),Chest)) return;
+				const double Height=FMath::Max(14.,FVector2D::Distance(Chest,Feet));
+				const double Error=FMath::Square((X-Chest.X)/(.55*Height))+FMath::Square((Y-Chest.Y)/Height);
+				if (Error<Best) { Best=Error; Dawn.Selected=Id; Dawn.bInviteNPC=Npc; }
+			};
+			for (const auto& Pair: Peers) Pick(Pair.Key,Pair.Value,false);
+			Pick(Contacts[0].Actor,Contacts[0].Feet,true);
+			if (!Dawn.Selected.IsEmpty())
+			{
+				InviteDialog();
+				return true;
+			}
+		}
+		if (PartyIds.Num()!=3)
+		{
+			if (Dawn.bCompanion && PartyRows.Num()==4 && PartyRows.Last().StartsWith(TEXT("Hegga"))) PartyRows.SetNum(3);
+			Dawn.bCompanion=false;
+		}
+		if (bPartyOpen && PartyIds.Num()==3)
+		{
+			if (Dawn.bCompanion && PartyRows.Num()==3)
+				PartyRows.Add(Fr ? TEXT("Hegga   ·   PNJ de la crypte") : TEXT("Hegga   ·   Crypt companion"));
+			if (PartyRows.Num()==4 && !Dawn.bCompanion) PartyRows.SetNum(3);
+			if (Now>=Dawn.NextRoster && !bCryptBusy && !PC.WasInputKeyJustPressed(EKeys::K) && !PC.WasInputKeyJustPressed(EKeys::J))
+			{
+				Dawn.NextRoster=Now+2.;
+				SendCrypt(TEXT("roster"));
+			}
+		}
+	}
 	if (UseDawnCrypt() && !Probe && bPartyOpen && CryptCopy.IsEmpty() && !bCryptBusy && PC.WasInputKeyJustPressed(EKeys::J))
 	{
 		SendCrypt(TEXT("recover"));
 		return true;
 	}
-	if (!Probe && bPartyOpen && PartyIds.Num()==4 && PC.WasInputKeyJustPressed(EKeys::K) &&
+	if (!Probe && bPartyOpen && (PartyIds.Num()==4 || (Dawn.bCompanion && PartyIds.Num()==3)) && PC.WasInputKeyJustPressed(EKeys::K) &&
 		(UseDawnCrypt() || FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCrypt")))) bCryptEnter = true;
 	if (bCryptEnter)
 	{
@@ -312,10 +509,86 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 		}
 		return true;
 	}
+	// Do not send an overworld input while the server is moving this actor
+	// to the private copy. A stale snapshot would retire the transport.
 	if (CryptCopy.IsEmpty()) return bCryptBusy;
+	if (Dawn.bPartyCursor)
+	{
+		PC.SetShowMouseCursor(false);
+		PC.SetInputMode(FInputModeGameOnly());
+		Dawn.bPartyCursor=false;
+	}
 	if (!RenderCrypt(Delta)) { Fail(); return true; }
-	bool Attack = PC.IsInputKeyDown(EKeys::SpaceBar);
-	if (PC.WasInputKeyJustPressed(EKeys::K)) bCryptExit = true;
+	bool Attack = false;
+	const FVector Mine = CryptUnits.FindRef(ActorId).Feet;
+	if (!Probe && !bCryptWon && PC.WasInputKeyJustPressed(EKeys::One) && !CryptTarget.IsEmpty() && Now>=CryptStrike)
+	{
+		Dawn.QueuedTarget=CryptTarget;
+		Dawn.QueueUntil=Now+.5;
+	}
+	Attack = !Dawn.QueuedTarget.IsEmpty() && Dawn.QueuedTarget==CryptTarget && Now<=Dawn.QueueUntil;
+	if (!bCryptWon && PC.WasInputKeyJustPressed(EKeys::K)) bCryptExit = true;
+	if (bCryptWon && (!Probe || (UseDawnCrypt() && CryptPhase>=5)))
+	{
+		const FVector Exit = UseDawnCrypt() ? FBSOdycerDawn::ExitFeet() : FVector(0.,0.,12000.);
+		Dawn.bNear = FVector::Dist2D(Mine,Exit)<=85.*1.65;
+		// Record a tap even while a poll owns the request lane. A portal tap
+		// must never turn into a chest request when the player walks away.
+		if (Dawn.bNear || Dawn.bPaid) Dawn.bChestRequested = false;
+		if (!Probe && !Dawn.Dialog && PC.WasInputKeyJustPressed(EKeys::E))
+		{
+			if (Dawn.bNear) Dawn.bSuppressed = false;
+			else if (!Dawn.bPaid) Dawn.bChestRequested = true;
+		}
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+		if (Probe && CryptPhase==13 && Now>=CryptAt && !bCryptBusy)
+		{
+			if (!Dawn.bNear || !Dawn.bSuppressed || Dawn.Dialog) { Fail(); return true; }
+			Dawn.bSuppressed=false;
+			CryptPhase=14;
+			CryptAt=Now+1.;
+		}
+#endif
+		if (!Dawn.bNear)
+		{
+			Dawn.bSuppressed=false;
+			Dawn.Close(PC);
+		}
+		else if (!Dawn.Dialog && !Dawn.bSuppressed && !bCryptExit && !bCryptBusy)
+		{
+			Dawn.Prompt(PC,Fr ? TEXT("Retour dans la vallée ?") : TEXT("Return to the valley?"),
+				Fr ? TEXT("Vos alliés peuvent rester ici et ouvrir leur coffre.") :
+					 TEXT("Your allies can stay here to open their chests."),
+				Fr ? TEXT("Retour [Y]") : TEXT("Return [Y]"),Fr);
+		}
+		if (Dawn.Dialog)
+		{
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+			if (Probe && CryptPhase==5) { Shot(TEXT("Crypt-portal")); CryptPhase=12; CryptAt=Now+1.; }
+			if (Probe && CryptPhase==12 && Now>CryptAt)
+			{
+				*Dawn.Answer=-1;
+				CryptPhase=13;
+				CryptAt=Now+1.;
+			}
+			if (Probe && CryptPhase==14 && Now>CryptAt) *Dawn.Answer=1;
+#endif
+			if (PC.WasInputKeyJustPressed(EKeys::N) || PC.WasInputKeyJustPressed(EKeys::Escape)) *Dawn.Answer=-1;
+			else if (PC.WasInputKeyJustPressed(EKeys::Y)) *Dawn.Answer=1;
+			if (*Dawn.Answer)
+			{
+				bCryptExit=*Dawn.Answer>0;
+				Dawn.bSuppressed=true;
+				Dawn.Close(PC);
+				UE_LOG(LogTemp,Display,TEXT("SkyDawn portal choice=%d"),int32(bCryptExit));
+			}
+			if (!bCryptExit)
+			{
+				if (!bCryptBusy && Now>=CryptNext) { CryptNext=Now+.4; SendCrypt(TEXT("poll")); }
+				return true;
+			}
+		}
+	}
 #if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
 	if (Probe)
 	{
@@ -362,10 +635,21 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 				if (!bCryptBusy && Now>=CryptNext)
 				{
 					CryptNext = Now+.2;
-					if (FMath::Abs(CryptUnits.FindRef(ActorId).Feet.Y) < 225.) SendCrypt(TEXT("move"),Dawn.Slot==0 ? 2 : 3);
+					if (FMath::Abs(Mine.X)>140.) SendCrypt(TEXT("move"), Mine.X>0 ? 1:0);
+					else if (Mine.Y*(Dawn.Slot==0 ? 1. : -1.) < 225.) SendCrypt(TEXT("move"),Dawn.Slot==0 ? 2 : 3);
 					else SendCrypt(TEXT("use"));
 				}
 				return true;
+			}
+			if (!bCryptWon && Attack && Enemy && !IsRangedPrimary() && !bCryptBusy && Now>=CryptNext)
+			{
+				const FVector Diff=Enemy->Feet-Mine;
+				if (Diff.Size2D()>200.*1.65)
+				{
+					CryptNext=Now+.2;
+					SendCrypt(TEXT("move"), FMath::Abs(Diff.X)>FMath::Abs(Diff.Y) ? (Diff.X<0 ? 1:0) : (Diff.Y<0 ? 3:2));
+					return true;
+				}
 			}
 			if (bCryptWon && !Dawn.bPaid)
 			{
@@ -375,13 +659,28 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 			if (Dawn.bPaid) DawnProbePaid = true;
 		}
 		if (CryptPhase==4 && Now>=CryptAt) { Shot(TEXT("Crypt-victory")); CryptPhase=5; CryptAt=Now+2.; }
-		if (CryptPhase==5 && Now>=CryptAt) bCryptExit=true;
+		if (CryptPhase==5 && Now>=CryptAt)
+		{
+			if (!UseDawnCrypt()) bCryptExit=true;
+			else if (!Dawn.bNear && !bCryptBusy && Now>=CryptNext)
+			{
+				const FVector Diff=FBSOdycerDawn::ExitFeet()-Mine;
+				CryptNext=Now+.2;
+				SendCrypt(TEXT("move"), FMath::Abs(Diff.X)>FMath::Abs(Diff.Y) ? (Diff.X<0 ? 1:0) : (Diff.Y<0 ? 3:2));
+				return true;
+			}
+		}
 	}
 #endif
 	if (bCryptBusy || Now < CryptNext) return true;
 	CryptNext = Now+.16;
 	if (bCryptExit) { bCryptExit=false; SendCrypt(TEXT("leave")); }
-	else if (UseDawnCrypt() && !Probe && (PC.IsInputKeyDown(EKeys::R) || PC.IsInputKeyDown(EKeys::E)))
+	else if (UseDawnCrypt() && !Probe && bCryptWon && Dawn.bChestRequested)
+	{
+		Dawn.bChestRequested = false;
+		SendCrypt(TEXT("use"));
+	}
+	else if (UseDawnCrypt() && !Probe && !bCryptWon && (PC.IsInputKeyDown(EKeys::R) || PC.IsInputKeyDown(EKeys::E)))
 	{
 		Dawn.bHolding = true;
 		SendCrypt(PC.IsInputKeyDown(EKeys::R) ? TEXT("revive") : TEXT("use"));
@@ -393,14 +692,15 @@ bool ABSOdycerMode::TickCrypt(APlayerController& PC, double Now, float Delta)
 	}
 	else if (!bCryptWon && Attack && !CryptTarget.IsEmpty() && Now>=CryptStrike)
 	{
-		CryptStrike=Now+1.05;
+		Dawn.QueuedTarget.Reset();
+		CryptStrike=Now+1.;
 		SendCrypt(TEXT("attack"));
 	}
 	else
 	{
 		const FKey Keys[] = { EKeys::Right, EKeys::Left, EKeys::Down, EKeys::Up };
 		for (int32 I=0; I<4; ++I)
-			if (!Probe && PC.IsInputKeyDown(Keys[I])) { SendCrypt(TEXT("move"),UseDawnCrypt() ? 3-I : I); return true; }
+			if (!Probe && PC.IsInputKeyDown(Keys[I])) { SendCrypt(TEXT("move"),UseDawnCrypt() ? (I+2)%4 : I); return true; }
 		SendCrypt(TEXT("poll"));
 	}
 	return true;
@@ -485,6 +785,13 @@ bool ABSOdycerMode::RenderCrypt(float Delta)
 			Torch->SetActorLocation(Floor+FVector(Side*415,95,260));
 		}
 	}
+	if (bCryptWon && (!Dawn.Portal.IsValid() || !Dawn.Portal->IsActive()))
+	{
+		auto* FX=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/BrokenSky/VFX/Skills/Demon/NS_Demon_Portal.NS_Demon_Portal"));
+		if (!FX) return false;
+		const FVector Point=UseDawnCrypt() ? Zone.Project(FBSOdycerDawn::ExitFeet()) : Floor;
+		Dawn.Portal=UNiagaraFunctionLibrary::SpawnSystemAtLocation(World,FX,Point+FVector(0,0,5),FRotator::ZeroRotator,FVector(1.25));
+	}
 	for (auto It=CryptModels.CreateIterator();It;++It)
 		if (!CryptUnits.Contains(It.Key()))
 		{
@@ -497,7 +804,60 @@ bool ABSOdycerMode::RenderCrypt(float Delta)
 		const auto& Unit = Pair.Value;
 		if (!Unit.Kind)
 		{
-			if (Pair.Key!=ActorId) Group.Add(Pair.Key,Unit.Feet);
+			if (Pair.Key==FBSOdycerDawn::CompanionId())
+			{
+				auto& Archer=CryptModels.FindOrAdd(Pair.Key);
+				const FVector Feet=Zone.Project(Unit.Feet);
+				if (!Archer.IsValid())
+				{
+					auto* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/BrokenSky/Characters/TownWardenOrcF/SK_TownWardenOrcF.SK_TownWardenOrcF"));
+					const FBSClassGear* Gear=UBSGameSettings::Get()->FindGear(FName(TEXT("cl_archer")));
+					if (!Mesh || !Gear) return false;
+					Archer=World->SpawnActor<ASkeletalMeshActor>(Feet,FRotator::ZeroRotator);
+					if (!Archer.IsValid()) return false;
+					Archer->SetActorEnableCollision(false);
+					auto* Body=Archer->GetSkeletalMeshComponent();
+					Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					Body->SetSkeletalMesh(Mesh);
+					if (auto* Bow=Cast<UStaticMesh>(Gear->MainHand.Mesh.TryLoad()))
+					{
+						auto* Part=NewObject<UStaticMeshComponent>(Archer.Get());
+						Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+						Part->SetStaticMesh(Bow);
+						Part->SetupAttachment(Body,Gear->MainHand.DrawnSocket);
+						Part->RegisterComponent();
+					}
+					Dawn.ShotUntil=1.;
+				}
+				auto* Body=Archer->GetSkeletalMeshComponent();
+				const double Now=FPlatformTime::Seconds();
+				Archer->SetActorLocation(Feet);
+				// For the NPC only, the last byte carries a confirmed shot and its target.
+				if (Unit.Held && Unit.Held!=Dawn.LastShot && Unit.HP>0)
+				{
+					Dawn.LastShot=Unit.Held;
+					const int32 Aim=Unit.Held%4;
+					const FVector Impact=Floor+FVector(Aim==1 ? 235. : Aim==2 ? -235. : 0.,Aim==3 ? -185. : -132.,0.)*1.65;
+					Archer->SetActorRotation(FRotator(0.,(Impact-Feet).Rotation().Yaw-90.,0.));
+					if (auto* Clip=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Shoot.A_Hero_Shoot")))
+					{
+						Body->PlayAnimation(Clip,false);
+						Dawn.ShotUntil=Now+Clip->GetPlayLength();
+					}
+					if (auto* Hit=LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/BrokenSky/VFX/Skills/Archer/NS_QuickShot_Hit.NS_QuickShot_Hit")))
+						UNiagaraFunctionLibrary::SpawnSystemAtLocation(World,Hit,Impact+FVector(0,0,85));
+#if !BS_PUBLIC_BUILD && !UE_BUILD_SHIPPING
+					UE_LOG(LogTemp,Display,TEXT("SkyDawn Hegga Quick Shot target=%d"),Aim);
+#endif
+				}
+				else if (Dawn.ShotUntil>0. && Now>=Dawn.ShotUntil)
+				{
+					Dawn.ShotUntil=0.;
+					if (auto* Idle=LoadObject<UAnimSequence>(nullptr,TEXT("/Game/BrokenSky/Characters/Hero/Animations/A_Hero_Idle.A_Hero_Idle")))
+						Body->PlayAnimation(Idle,true);
+				}
+			}
+			else if (Pair.Key!=ActorId) Group.Add(Pair.Key,Unit.Feet);
 			continue;
 		}
 		auto& View = CryptModels.FindOrAdd(Pair.Key);
@@ -544,6 +904,9 @@ void ABSOdycerMode::ClearCrypt()
 #endif
 	CryptModels.Reset();
 	CryptRoom.Reset();
+	if (Dawn.Portal.IsValid()) Dawn.Portal->DestroyComponent();
+	if (Dawn.Dialog && GetWorld())
+		if (auto* PC=GetWorld()->GetFirstPlayerController()) Dawn.Close(*PC);
 	Dawn = {};
 	CryptUnits.Reset();
 	CryptCopy.Reset();

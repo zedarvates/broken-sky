@@ -72,23 +72,29 @@ Saelis then revoked tracker access and delegated trading. After reconnecting, Va
 
 [Set up permissions and reproduce the test](server/plugins/ADMIN.md) · [Join the add-on discussion](https://github.com/witnesstodark/broken-sky/issues/1)
 
-## Dawn Crypt · four players
+## Dawn Crypt · four players or three with Hegga
 
-The [private crypt test](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) requires four distinct heroes and the Unreal flag `-BSOdycerCrypt` on each client. The standard [West Field launcher](server/odycer/client.py) does not set this flag.
+The [two-room crypt](docs/ODYCER_CLIENT.md#play-the-dawn-crypt-from-unreal) requires the [matching private Zig server and gateway](server/odycer/dawn.zig.sha256). Pass `--zone --west-field --dawn` to the [launcher](server/odycer/client.py) for each player. This enables the welcome quest and `-BSOdycerDawn`.
 
-Open the party panel with **P**, invite with **U** and accept with **Y**. Once all four heroes appear, each player presses **K** with the panel open. Move with the arrow keys and hold **Space** to attack. After victory, press **K** to return to the valley. Check the achievement with **J** and equip the title on the **C** character sheet.
+1. Open **P** and press **U** to invite the nearest adventurer, or right-click a player and confirm **Invite** in the dialogue. The other player accepts with **Y** in the party panel. With three players, the leader can right-click **Hegga** within 3 m and invite her as the fourth fighter.
+2. When all four slots are filled, each player presses **K** in the party panel. Move with the **arrow keys** and press **1** for each use of your equipped class skill. Hold **E** at opposite braziers with a teammate to break the shield. Hold **R** beside a fallen ally to revive them.
+3. After victory, open your chest with **E**. Walk up to the glowing portal and confirm **Return to the valley** with **Y**, or press **N** to stay. Press **E** near the portal to ask again.
 
-For the [recorded run](https://youtu.be/GE9-__WU5bk?t=255), four automated Unreal clients on one PC joined the same private Zig server. All four rendered the fight. The demo uses four classes with distinct weapons. The character skins and some combat animations are specific to the recording.
+**Three players and Hegga** · These screenshots show one Unreal run with the French interface. Click any image to enlarge it.
 
-| [4:25 · The four classes](https://youtu.be/GE9-__WU5bk?t=265) | [4:32 · Close combat](https://youtu.be/GE9-__WU5bk?t=272) |
+| Invite a player | Recruit Hegga |
 |---|---|
-| ![The party surrounds a watchman inside the crypt](docs/media/odycer/demo/watchman.webp) | ![The knight and skirmisher face a watchman at close range](docs/media/odycer/demo/melee.webp) |
+| [![Right-click invitation for another adventurer](docs/media/odycer/dawn/invite.webp)](docs/media/odycer/dawn/invite.webp) | [![Dialogue to recruit Hegga for the fourth slot](docs/media/odycer/dawn/hegga.webp)](docs/media/odycer/dawn/hegga.webp) |
 
-Each hero earned **5 gold and 20 XP** for clearing the room. All four still had their titles equipped after the test server restarted.
-
-| [4:43 · Victory](https://youtu.be/GE9-__WU5bk?t=283) | [4:48 · Title equipped](https://youtu.be/GE9-__WU5bk?t=288) |
+| Fight the Keeper | Claim your chest |
 |---|---|
-| ![The party receives gold and experience after the fight](docs/media/odycer/demo/rewards.webp) | ![Back in the valley with the new title equipped](docs/media/odycer/demo/title.webp) |
+| [![Quick Shot against the Keeper in the sanctuary](docs/media/odycer/dawn/keeper.webp)](docs/media/odycer/dawn/keeper.webp) | [![Personal chest reward of five gold and twenty XP](docs/media/odycer/dawn/chest.webp)](docs/media/odycer/dawn/chest.webp) |
+
+| Choose when to leave | Return to the valley |
+|---|---|
+| [![Portal dialogue offering a choice to leave or stay](docs/media/odycer/dawn/portal.webp)](docs/media/odycer/dawn/portal.webp) | [![Back in Dawnglade after leaving the crypt](docs/media/odycer/dawn/valley.webp)](docs/media/odycer/dawn/valley.webp) |
+
+The [four-player video](https://youtu.be/GE9-__WU5bk?t=255) shows an earlier run with four classes and four automated Unreal clients on one PC.
 
 ## Build on Windows
 

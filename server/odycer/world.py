@@ -336,7 +336,6 @@ class World:
         if not self.runtime:
             raise ProtocolError("No active party session")
         self.send(opcode, payload)
-        time.sleep(0.05)
         return self.party()
 
     def party_invite(self, target):
@@ -353,13 +352,18 @@ class World:
     def party(self):
         if not self.runtime:
             raise ProtocolError("No active party session")
-        # sendSnapshot always answers (count=0 outside a party), so one read
-        # returns the current view without blocking on a revision change.
+        # Heartbeats bypass the world queue and can overtake a snapshot.
+        # The clock echo shares the queue with party updates. Wait for this
+        # request's echo so that an earlier push cannot finish the read.
+        previous = self.party_view
+        stamp = struct.pack("!Q", time.time_ns() // 1_000_000)
         self.send(212)
-        self.receive(212, 4.0)
-        if self.party_view is not None:
-            return self.party_view
-        raise ProtocolError("No party snapshot")
+        self.send(9, stamp)
+        echo = self.receive(9, 4)
+        if (len(echo) != 16 or echo[:8] != stamp or self.party_view is None
+                or self.party_view is previous):
+            raise ProtocolError("Missing party acknowledgement")
+        return self.party_view
 
     def faction(self):
         if not self.runtime:

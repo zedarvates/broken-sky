@@ -115,6 +115,9 @@ class PartyTests(unittest.TestCase):
 
             def sendall(self, data):
                 self.sent += 1
+                if data[4:6] == b"\x00\x09":
+                    self.data = __import__("io").BytesIO(self.data.read() + struct.pack("!IH", 18, 9)
+                                                        + data[6:] + bytes(8))
 
             def recv(self, size):
                 return self.data.read(size)
@@ -124,7 +127,7 @@ class PartyTests(unittest.TestCase):
         session.stream = Stream(frame)
         view = session.party()
         self.assertEqual(view["revision"], 1)
-        self.assertEqual(session.stream.sent, 1)
+        self.assertEqual(session.stream.sent, 2)
 
 
 if __name__ == "__main__":

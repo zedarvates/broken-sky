@@ -870,16 +870,17 @@ Leave it unset elsewhere. This is a one-room test, with no traversal.
 
 ### Play the Dawn Crypt from Unreal
 
-Use the isolated setup above with the updated titles.patch and the gateway
-from this revision. Start four separate West Field clients with
--BSOdycerWelcome -BSOdycerWestField -BSOdycerCrypt. Use four distinct
-heroes. P opens the group, U invites the closest non-member and Y accepts.
-All four press K in the party window. Each enters through 284/285.
-Arrows send short steps via 30. Hold Space to strike (40), watch the
-server HP bar and the reward from 288. K requests exit via 286/287.
-J shows the earned goal. Equip the reward via C, Titles.
-Shift+J harvests nearby resources. K opens professions when the full
-crypt party panel is closed and the player is outside the instance.
+**Update the gateway and private Zig server together.** The [server fingerprints](../server/odycer/dawn.zig.sha256) identify the tested sources. Each party read sends a snapshot request (212) followed by an eight-byte clock value (9). Zig must process both on the world queue and return the same eight bytes followed by its own timestamp. A heartbeat can arrive before the snapshot. The gateway requires a fresh snapshot and the matching clock echo before returning the party.
+
+Use the private Zig server with durable storage, private dungeons and the West Field catalogue. For each existing hero, start a separate Development client with the following command and the appropriate hero name.
+
+```powershell
+python -B -m server.odycer.client --engine "$env:BROKEN_SKY_ENGINE" --zone --west-field --dawn --hero Lunoria
+```
+
+`--dawn` includes the welcome quest and passes `-BSOdycerDawn`. The older film used the separate `-BSOdycerCrypt` profile. Outside a ready party, **K** opens professions. With the party panel open and four members (including Hegga where applicable), **K** takes priority for crypt entry.
+
+Press **P** for the party, **U** to invite and **Y** to accept. To choose a specific player, right-click their character and confirm. A party leader with two other players can recruit Hegga within three metres for the fourth slot. She fights in this dungeon only. She receives no player loot. Each human presses **K** in the party panel. Press **1** per class skill use, move with the arrows and press **E** at the cleared gate. Hold **E** together at opposite braziers for five seconds and **R** near a downed ally for four seconds. After victory, **E** at the chest collects your reward. Approach the glowing portal to bring up the return dialogue. Confirm with **Y** or stay with **N**. Press **E** there to reopen it. The server verifies your position. The five-minute exit timer still applies.
 
 On 27 December 2026, four local Unreal clients entered one copy, moved,
 hit the watchmen and keeper and returned to West Field. Two rendered

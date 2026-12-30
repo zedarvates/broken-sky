@@ -17,6 +17,23 @@ def player(i):
 
 
 class DawnTest(unittest.TestCase):
+    def test_companion_requests(self):
+        w = player(0)
+        base = dict(action="recruit", sequence=1, copy="0")
+        for npc in ("", "00", "-8", "0004", True, None, str(2**64)):
+            with self.assertRaises(ValueError):
+                dawn.request(w, dict(base, npc=npc))
+        req = dawn.request(w, dict(base, npc="81"))
+        self.assertEqual(dawn.REQUEST.unpack(req)[3:], (81, 9, 0))
+        for op in ("roster", "dismiss"):
+            packet = dawn.request(w, dict(base, action=op))
+            for status, expected in ((7, "accompanied"), (8, "unaccompanied")):
+                self.assertEqual(dawn.decode(w, packet, packet+bytes([status])+bytes(92)), {"status": expected})
+            with self.assertRaises(ProtocolError):
+                dawn.decode(w, packet, packet+bytes([7])+bytes(91)+b"x")
+            with self.assertRaises(ValueError):
+                dawn.request(w, dict(base, action=op, npc="81"))
+
     def test_strict_intents(self):
         world = player(0)
         for action, more in (("move", {"direction": True}), ("move", {"direction": -1}),
@@ -147,9 +164,17 @@ class DawnTest(unittest.TestCase):
                 act(i, "attack", target="keeper")
         for i in range(4):
             self.assertEqual(act(i)["remaining"], 300000)
+        for i in range(4):
             act(i, "use")  # drop this reply, then retry with a fresh sequence
             view = act(i, "use")
             self.assertEqual((view["status"], view["paid"], view["gold"], view["xp"]),
                              ("cleared", 1, 5, 20))
+            for _ in range(32):
+                me = next(r for r in act(i)["actors"] if r["actor"] == str(101+i))
+                dx, dz = -1.45-me["x"], 1.60-me["z"]
+                if dx*dx + dz*dz <= .64:
+                    break
+                now += 200
+                act(i, "move", direction=(0 if dx > 0 else 1) if abs(dx) > abs(dz) else (3 if dz > 0 else 2))
             self.assertEqual(act(i, "leave")["status"], "outside")
             self.assertEqual(act(i, "leave")["status"], "outside")

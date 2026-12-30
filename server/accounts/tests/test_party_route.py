@@ -2,6 +2,7 @@
 import io
 import struct
 import unittest
+from unittest.mock import patch
 from types import SimpleNamespace
 
 from accounts.service import AccountGateway
@@ -31,6 +32,9 @@ class Stream:
 
 class PartyRouteTests(unittest.TestCase):
     def setUp(self):
+        clock = patch("odycer.world.time.time_ns", return_value=42_000_000)
+        clock.start()
+        self.addCleanup(clock.stop)
         self.gateway = AccountGateway(SimpleNamespace(game_port=1), "00" * 32)
         self.addCleanup(self.gateway.close)
         self.key = "x" * 43
@@ -44,16 +48,39 @@ class PartyRouteTests(unittest.TestCase):
 
     def test_leave_drains_older_push(self):
         empty = snapshot(revision=8, party=0, leader=0, rights=0, members=())
-        view = self.request("/uo/party/leave", [(212, snapshot(revision=7)), (212, empty), (253, bytes(10))])
-        self.assertEqual(self.stream.sent, [211, 212, 254])
+        with patch("odycer.world.time.sleep") as sleep:
+            view = self.request("/uo/party/leave", [(212, snapshot(revision=7)), (212, empty), (9, struct.pack("!QQ", 42, 99))])
+        sleep.assert_not_called()
+        self.assertEqual(self.stream.sent, [211, 212, 9])
         self.assertEqual((view["revision"], view["members"]), (8, []))
         self.assertEqual(self.stream.data.read(), b"")
 
+    def test_heartbeat_can_overtake_the_snapshot(self):
+        view = self.request("/uo/party", [(253, bytes(10)), (212, snapshot()),
+                                          (9, struct.pack("!QQ", 42, 100))])
+        self.assertEqual(len(view["members"]), 2)
+        self.assertEqual(self.stream.sent, [212, 9])
+
+    def test_wrong_clock_echo_does_not_confirm_a_snapshot(self):
+        with self.assertRaises(OSError):
+            self.request("/uo/party", [(212, snapshot()), (9, struct.pack("!QQ", 41, 100))])
+        self.assertNotIn(self.key, self.gateway.links)
+
     def test_poll_with_same_revision(self):
-        view = self.request("/uo/party", [(212, snapshot()), (212, snapshot()), (253, bytes(10))])
+        view = self.request("/uo/party", [(212, snapshot()), (212, snapshot()), (9, struct.pack("!QQ", 42, 99))])
         self.assertEqual((view["revision"], len(view["members"])), (4, 2))
 
     def test_invalid_fence_does_not_deliver_stale_members(self):
         with self.assertRaises(OSError):
-            self.request("/uo/party/leave", [(212, snapshot()), (253, b"")])
+            self.request("/uo/party/leave", [(212, snapshot()), (9, b"")])
+        self.assertNotIn(self.key, self.gateway.links)
+
+    def test_echo_without_new_snapshot_does_not_return_cached_party(self):
+        self.stream = Stream([(9, struct.pack("!QQ", 42, 99))])
+        world = World(self.stream)
+        world.runtime = 10
+        world.party_view = {"revision": 8}
+        self.gateway.links[self.key] = Link(world)
+        with self.assertRaises(OSError):
+            self.gateway.call("/uo/party", {"session": self.key, "sequence": 1}, lambda _: None)
         self.assertNotIn(self.key, self.gateway.links)

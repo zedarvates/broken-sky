@@ -110,6 +110,7 @@ void ABSOdycerHUD::DrawHUD()
 					Label(bFrenchCrypt ? TEXT("[R] Relever") : TEXT("[R] Revive"),P.X-36*U,P.Y-21*U,.86f,Gold);
 				else if (Hero.Channel)
 					DrawRect(Gold,P.X-32*U,P.Y+9*U,64*U*FMath::Min(1.f,Hero.Held/(Hero.Channel>2 ? 40.f : 50.f)),4*U);
+				else if (Pair.Key==FBSOdycerDawn::CompanionId()) Label(TEXT("Hegga"),P.X-19*U,P.Y-20*U,.85f,Gold);
 				else if (Mine) Label(bFrenchCrypt ? TEXT("Vous") : TEXT("You"),P.X-16*U,P.Y-20*U,.85f,Tint);
 			}
 			if (Dawn.Phase == TEXT("shield"))
@@ -147,8 +148,8 @@ void ABSOdycerHUD::DrawHUD()
 		}
 		const float Y = Canvas->SizeY - 58*U;
 		DrawRect(Ink,L,Y,W,40*U);
-		const FString Hint = Mode->bCryptWon ? (bFrenchCrypt ? TEXT("[K] Retour au monde") : TEXT("[K] Return to world")) :
-			(bFrenchCrypt ? TEXT("Flèches    [Espace] Attaquer    [K] Sortir") : TEXT("Arrows    [Space] Attack    [K] Leave"));
+		const FString Hint = Mode->bCryptWon ? (bFrenchCrypt ? TEXT("Approchez du portail · [Y] Retour") : TEXT("Approach the portal · [Y] Return")) :
+			(bFrenchCrypt ? TEXT("Flèches    [1] Compétence    [K] Sortir") : TEXT("Arrows    [1] Skill    [K] Leave"));
 		FitLabel(Mode->CryptError.IsEmpty() ? (TwoRooms ? Dawn.Hint(bFrenchCrypt) : Hint) : Mode->CryptError,
 			L+16*U,Y+10*U,1.f,W-32*U,Gold);
 		return;
@@ -405,7 +406,7 @@ void ABSOdycerHUD::DrawHUD()
 		for (int32 I = 0; I < Rows; ++I)
 			Label(Mode->PartyRows[I], L + 15 * U, T + (34 + I * 26) * U, .95f, White);
 		const FString Prompt = Rows == 4 && (FParse::Param(FCommandLine::Get(),TEXT("BSOdycerCrypt")) || FParse::Param(FCommandLine::Get(),TEXT("BSOdycerDawn"))) ? (bFrenchCrypt ? TEXT("[K] Crypte de l’aube    [L] Quitter") : TEXT("[K] Dawn Crypt    [L] Leave")) :
-			(bFrenchCrypt ? TEXT("[U] Inviter    [Y] Accepter    [L] Quitter") : TEXT("[U] Invite    [Y] Accept    [L] Leave"));
+			(bFrenchCrypt ? TEXT("Clic droit · [U] Inviter  [Y] Oui  [L] Quitter") : TEXT("Right-click · [U] Invite  [Y] Yes  [L] Leave"));
 		FitLabel(Mode->CryptError.IsEmpty() ? Prompt : Mode->CryptError, L+15*U,T+(34+FMath::Max(1,Rows)*26)*U,.9f,W-25*U,Mist);
 	}
 	if (bReady && Mode->bFactionOpen)

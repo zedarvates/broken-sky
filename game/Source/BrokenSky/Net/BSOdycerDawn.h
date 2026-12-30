@@ -8,7 +8,23 @@ struct FBSOdycerDawn
 	FString Phase;
 	int32 Seconds = 0, Wipes = 0, Lit = 0, Progress = 0, Slot = 0, Ready = 0;
 	bool bEligible = false, bPaid = false, bBlocked = false;
-	bool bHolding = false;
+	bool bHolding = false, bChestRequested = false;
+	bool bCompanion = false, bNear = false, bSuppressed = false, bHadCursor = false;
+	bool bInviteNPC = false, bPartyCursor = false;
+	FString Selected, Primary, QueuedTarget;
+	double NextRoster = 0., QueueUntil = 0., ShotUntil = 0.;
+	int32 LastShot = 0;
+	static const FString& CompanionId()
+	{
+		static const FString Id(TEXT("18446744073709551615"));
+		return Id;
+	}
+	TSharedPtr<class SWidget> Dialog;
+	TSharedPtr<int32> Answer;
+	TWeakObjectPtr<class UNiagaraComponent> Portal;
+	static FVector ExitFeet() { return FVector(-145., -160., 0.) * 1.65 + FVector(0., 0., 12000.); }
+	void Prompt(class APlayerController& PC, const FString& Title, const FString& Body, const FString& Confirm, bool Fr);
+	void Close(class APlayerController& PC);
 
 	bool Sanctuary() const
 	{
@@ -36,16 +52,15 @@ struct FBSOdycerDawn
 		if (Phase == TEXT("chest"))
 		{
 			if (bBlocked) return Fr ? TEXT("Butin en attente · Vérifiez le sac et réessayez [E]") : TEXT("Loot pending · Check bag and retry [E]");
-			if (!bEligible) return Fr ? TEXT("Participation insuffisante     [K] Sortir") : TEXT("No contribution     [K] Leave");
-			if (bPaid) return Fr ? TEXT("Équipement reçu     [K] Retour au monde") : TEXT("Gear received     [K] Return to world");
-			return Fr ? TEXT("[E] Ouvrir le coffre     [K] Récupérer et sortir") : TEXT("[E] Open chest     [K] Collect and leave");
+			if (bNear) return Fr ? TEXT("[E] Portail · Retour dans la vallée") : TEXT("[E] Portal · Return to the valley");
+			if (bPaid || !bEligible) return Fr ? TEXT("Approchez du portail lumineux à gauche") : TEXT("Approach the glowing portal on the left");
+			return Fr ? TEXT("[E] Coffre · Rejoignez le portail à gauche") : TEXT("[E] Chest · Walk to the portal on the left");
 		}
+		const TCHAR* Revive = Fr ? TEXT("Relever") : TEXT("Revive");
 		if (Phase == TEXT("shield"))
-			return FString::Printf(TEXT("%s   %d/2    %.1f / 5 s   [R] %s"),
-				Fr ? TEXT("Maintenez [E] aux deux braseros") : TEXT("Hold [E] at both braziers"),
-				FMath::CountBits(uint32(Lit)), Progress/1000., Fr ? TEXT("Relever") : TEXT("Revive"));
-		if (Phase == TEXT("frenzy"))
-			return Fr ? TEXT("Frénésie !    [Espace] Attaquer    [R] Relever    [K] Sortir") : TEXT("Frenzy!    [Space] Attack    [R] Revive    [K] Leave");
-		return Fr ? TEXT("Flèches    [Espace] Attaquer    [R] Relever    [K] Sortir") : TEXT("Arrows    [Space] Attack    [R] Revive    [K] Leave");
+			return FString::Printf(TEXT("[1] %s    [E] %s %d/2    %.1f / 5 s   [R] %s"),
+				*Primary, Fr ? TEXT("Braseros") : TEXT("Braziers"), FMath::CountBits(uint32(Lit)), Progress/1000., Revive);
+		const TCHAR* Status = Phase == TEXT("frenzy") ? (Fr ? TEXT("Frénésie !") : TEXT("Frenzy!")) : (Fr ? TEXT("Flèches") : TEXT("Arrows"));
+		return FString::Printf(TEXT("%s  [1] %s    [R] %s    [K] %s"), Status, *Primary, Revive, Fr ? TEXT("Sortir") : TEXT("Leave"));
 	}
 };

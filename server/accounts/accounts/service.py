@@ -217,29 +217,6 @@ class AccountGateway(Gateway):
         prepare_world_stream(link.world.stream)
         return result
 
-    def call(self, path, body, count_call):
-        result = super().call(path, body, count_call)
-        if not path.startswith("/uo/party"):
-            return result
-        # The first snapshot may be a push queued before the intent. The
-        # ordered world stream answers our snapshot request before this ping.
-        # receive() applies all intervening snapshots, including unchanged polls.
-        key = body["session"]
-        with self.lock:
-            link = self.links[key]
-        with link.lock:
-            with self.lock:
-                if self.links.get(key) is not link:
-                    raise KeyError
-            try:
-                link.world.send(254)
-                if len(link.world.receive(253, 4)) != 10 or link.world.party_view is None:
-                    raise OSError("Missing party acknowledgement")
-                return link.world.party_view
-            except OSError:
-                self.remove(key)
-                raise
-
 
 class App:
     """The calls, with no HTTP: handle(path, body, address) gives the answer's fields or raises Refused."""

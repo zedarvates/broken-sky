@@ -44,14 +44,35 @@ def exercise(request, sessions, views, mark, *, disposable=False):
     assert sorted(slots) == list(range(4))
     left, right, *attackers = sorted(range(4), key=slots.__getitem__)
     assert len(set(copies)) == 1 and send(0)["phase"] == "watch"
-    for target in ("watch1", "watch2"):
+    def approach(i, x, z, tolerance):
+        # Use only positions acknowledged by the instance, including after a wipe.
+        for _ in range(40):
+            hero = next(r for r in send(i)["actors"] if r["actor"] == views[i]["actor"])
+            dx, dz = x - hero["x"], z - hero["z"]
+            if dx*dx + dz*dz <= tolerance*tolerance:
+                return
+            direction = (0 if dx > 0 else 1) if abs(dx) > abs(dz) else (3 if dz > 0 else 2)
+            send(i, "move", direction=direction)
+            time.sleep(.16)
+        raise AssertionError("Target not reached")
+
+    for target, z in (("watch1", -2.35), ("watch2", 2.35)):
         for i in range(4):
-            send(i, "attack", target=target)
-        time.sleep(1.05)
+            approach(i, -1.32, z, 2.)
+        for _ in range(6):
+            if not any(r["actor"] == target for r in send(0)["actors"]):
+                break
+            for i in range(4):
+                send(i, "attack", target=target)
+            time.sleep(1.05)
     assert send(1)["phase"] == "gate"
     mark("sanctuary")
     assert send(0, "use")["phase"] == "keeper"
-    for _ in range(3):
+    for i in attackers:
+        approach(i, -1.85, 0., 2.)
+    for _ in range(10):
+        if send(1)["phase"] == "shield":
+            break
         for i in range(4):
             send(i, "attack", target="keeper")
         time.sleep(1.05)
@@ -62,6 +83,8 @@ def exercise(request, sessions, views, mark, *, disposable=False):
         send(right, "move", direction=3)
         time.sleep(.2)
     mark("two-braziers")
+    for i in attackers:
+        approach(i, -1.32, -2.35, 2.)
     for _ in range(85):
         send(left, "use")
         view = send(right, "use")
@@ -73,8 +96,10 @@ def exercise(request, sessions, views, mark, *, disposable=False):
         time.sleep(.24)
     assert view["phase"] == "keeper"
     mark("frenzy")
+    for i in range(4):
+        approach(i, -1.85, 0., 2.)
     seen = set()
-    for _ in range(12):
+    for _ in range(24):
         time.sleep(1.05)
         for i in range(4):
             view = send(i, "attack", target="keeper")
@@ -89,6 +114,7 @@ def exercise(request, sessions, views, mark, *, disposable=False):
             send(i, "use")  # ignore the first reply
             view = send(i, "use")
             assert (view["paid"], view["gold"], view["xp"]) == (1, 5, 20)
+        approach(i, -1.45, 1.60, .80)
         assert send(i, "leave")["status"] == "outside"
         assert send(i, "leave")["status"] == "outside"
     mark("return")
